@@ -16,7 +16,20 @@ jobs:
       - uses: ./.github/actions/setup
       - name: Install Android SDK components
         run: |
-          sdkmanager "platforms;android-34" "platforms;android-35" "build-tools;34.0.0" "build-tools;35.0.0" "ndk;26.1.10909125" "cmake;3.22.1"
+          set -euo pipefail
+          manager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          if [[ ! -x "$manager" ]]; then
+            manager=$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | sort -V | tail -1)
+          fi
+          packages=()
+          for item in platforms/android-{34,35} build-tools/{34,35}.0.0 ndk/26.1.10909125 cmake/3.22.1; do
+            if [[ ! -f "$ANDROID_HOME/$item/source.properties" ]]; then
+              packages+=("${item/\//;}")
+            fi
+          done
+          if (( ${#packages[@]} )); then
+            "$manager" --sdk_root="$ANDROID_HOME" "${packages[@]}"
+          fi
       - name: Offline tests
         run: |
           node tests/personal-comments.cjs
