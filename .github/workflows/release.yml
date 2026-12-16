@@ -46,7 +46,11 @@ jobs:
           export ORG_GRADLE_PROJECT_MYAPP_UPLOAD_KEY_ALIAS=personal
           trap 'rm -f "$ORG_GRADLE_PROJECT_MYAPP_UPLOAD_STORE_FILE"' EXIT
           keytool -genkeypair -keystore "$ORG_GRADLE_PROJECT_MYAPP_UPLOAD_STORE_FILE" -storepass:env ORG_GRADLE_PROJECT_MYAPP_UPLOAD_STORE_PASSWORD -alias personal -keyalg RSA -keysize 3072 -validity 3650 -dname "CN=LXN Personal Test"
-          bash gradlew :app:assembleRelease -PreactNativeArchitectures=arm64-v8a --max-workers=3
+          export NODE_OPTIONS=--max-old-space-size=2048
+          bash gradlew :app:assembleRelease -PreactNativeArchitectures=arm64-v8a \
+            --no-parallel --max-workers=1 --no-daemon \
+            -Pkotlin.compiler.execution.strategy=in-process \
+            -Dorg.gradle.jvmargs="-Xmx3072m -XX:MaxMetaspaceSize=1024m -XX:ActiveProcessorCount=2"
           apk=(app/build/outputs/apk/release/*arm64-v8a.apk)
           test "${#apk[@]}" = 1
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "${apk[0]}"
