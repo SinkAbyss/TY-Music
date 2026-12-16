@@ -25,15 +25,15 @@ import java.util.concurrent.Executors;
 public class MusicWidgetProvider extends AppWidgetProvider {
 
     private static final String TAG = "MusicWidget";
-    public static final String ACTION_PLAY_PAUSE = "com.lxnetease.music.mobile.personal.widget.PLAY_PAUSE";
-    public static final String ACTION_PREV = "com.lxnetease.music.mobile.personal.widget.PREV";
-    public static final String ACTION_NEXT = "com.lxnetease.music.mobile.personal.widget.NEXT";
-    public static final String ACTION_UPDATE_WIDGET = "com.lxnetease.music.mobile.personal.widget.UPDATE";
+    public static final String ACTION_PLAY_PAUSE = "com.lxnetease.music.mobile.diagnostics.widget.PLAY_PAUSE";
+    public static final String ACTION_PREV = "com.lxnetease.music.mobile.diagnostics.widget.PREV";
+    public static final String ACTION_NEXT = "com.lxnetease.music.mobile.diagnostics.widget.NEXT";
+    public static final String ACTION_UPDATE_WIDGET = "com.lxnetease.music.mobile.diagnostics.widget.UPDATE";
 
     // Internal actions to forward to JS to avoid loop
-    public static final String INTERNAL_ACTION_PLAY_PAUSE = "com.lxnetease.music.mobile.personal.widget.INTERNAL_PLAY_PAUSE";
-    public static final String INTERNAL_ACTION_PREV = "com.lxnetease.music.mobile.personal.widget.INTERNAL_PREV";
-    public static final String INTERNAL_ACTION_NEXT = "com.lxnetease.music.mobile.personal.widget.INTERNAL_NEXT";
+    public static final String INTERNAL_ACTION_PLAY_PAUSE = "com.lxnetease.music.mobile.diagnostics.widget.INTERNAL_PLAY_PAUSE";
+    public static final String INTERNAL_ACTION_PREV = "com.lxnetease.music.mobile.diagnostics.widget.INTERNAL_PREV";
+    public static final String INTERNAL_ACTION_NEXT = "com.lxnetease.music.mobile.diagnostics.widget.INTERNAL_NEXT";
 
     private static final String PREFS_NAME = "MusicWidgetPrefs";
     private static final String KEY_TITLE = "widget_title";

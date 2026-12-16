@@ -1,3 +1,5 @@
+import { state as apiState } from '@/store/userApi/state'
+import { trace, safeName, failureType } from '@/utils/diagnostics'
 import musicSdk, { findMusic } from '@/utils/musicSdk'
 import {
   // getOtherSource as getOtherSourceFromStore,
@@ -316,6 +318,10 @@ export const getOnlineOtherSourceMusicUrl = async ({
   if (cachedUrl && !isRefresh)
     return { url: cachedUrl, musicInfo, quality: itemQuality, isFromCache: true }
 
+  const started = Date.now()
+  const selected = settingState.setting['common.apiSource']
+  const label = '换源 · ' + safeName(apiState.list.find(a => a.id === selected)?.name ?? '内置') + ' · ' + musicInfo.source + ' · ' + itemQuality
+  trace('音源','信息',label)
   let reqPromise
   try {
     reqPromise = musicSdk[musicInfo.source].getMusicUrl(
@@ -329,9 +335,11 @@ export const getOnlineOtherSourceMusicUrl = async ({
 
   return reqPromise
     .then(({ url, type }: { url: string; type: LX.Quality }) => {
+      trace('音源',url ? '成功' : '警告',label + ' · ' + (Date.now()-started) + ' ms · ' + (url ? safeName(type) : '空链接'))
       return { musicInfo, url, quality: type, isFromCache: false }
     })
     .catch((err: any) => {
+      trace('音源','错误',label + ' · ' + (Date.now()-started) + ' ms · ' + failureType(err))
       if (err.message == requestMsg.tooManyRequests) throw err
       console.log(err)
       return getOnlineOtherSourceMusicUrl({
@@ -370,6 +378,10 @@ export const handleGetOnlineMusicUrl = async ({
   const targetQuality =
     quality ?? getPlayQuality(settingState.setting['player.playQuality'], musicInfo)
 
+  const started = Date.now()
+  const selected = settingState.setting['common.apiSource']
+  const label = '解析 · ' + safeName(apiState.list.find(a => a.id === selected)?.name ?? '内置') + ' · ' + musicInfo.source + ' · ' + targetQuality
+  trace('音源','信息',label)
   let reqPromise
   try {
     reqPromise = musicSdk[musicInfo.source].getMusicUrl(
@@ -381,9 +393,11 @@ export const handleGetOnlineMusicUrl = async ({
   }
   return reqPromise
     .then(({ url, type }: { url: string; type: LX.Quality }) => {
+      trace('音源',url ? '成功' : '警告',label + ' · ' + (Date.now()-started) + ' ms · ' + (url ? safeName(type) : '空链接'))
       return { musicInfo, url, quality: type, isFromCache: false }
     })
     .catch(async (err: any) => {
+      trace('音源','错误',label + ' · ' + (Date.now()-started) + ' ms · ' + failureType(err))
       if (!allowToggleSource || err.message == requestMsg.tooManyRequests) throw err
       onToggleSource()
 

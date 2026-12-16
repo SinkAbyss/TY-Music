@@ -1,3 +1,4 @@
+import { monitorWy } from '@/utils/diagnostics'
 // import needle from 'needle'
 // import progress from 'request-progress'
 import BackgroundTimer from 'react-native-background-timer'
@@ -182,7 +183,7 @@ const blobToBuffer = (blob) => {
 }
 
 const fetchData = (url, { timeout = 15000, ...options }) => {
-  console.log('---start---', url.replace(/([?&](?:api_key|key|token)=)[^&]+/gi, '$1***'))
+  const report = monitorWy(url)
 
   const controller = new global.AbortController()
   let id = BackgroundTimer.setTimeout(() => {
@@ -218,18 +219,19 @@ const fetchData = (url, { timeout = 15000, ...options }) => {
           } else {
             try {
               const parsedBody = JSON.parse(resp.body);
-              if (parsedBody?.code === 301 && url.includes('music.163.com')) {
-                throw new Error('登录状态已过期');
-              }
+
               resp.body = parsedBody;
             } catch (e) {
               if (e.message.startsWith('登录状态已过期')) throw e;
               // 非JSON响应或非登录错误，保持原始body
             }
+            report?.(resp.statusCode, resp.body)
+            if (resp.body?.code === 301 && url.includes('music.163.com')) throw new Error('登录状态已过期')
             return resp;
           }
         })
         .catch((err) => {
+          if (err?.message !== '登录状态已过期') report?.()
           // console.log(err, err.code, err.message)
           return Promise.reject(err)
         })

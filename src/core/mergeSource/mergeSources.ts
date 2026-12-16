@@ -1,3 +1,4 @@
+import { trace, safeName } from '@/utils/diagnostics'
 // 「合并优质源」扫描与生成
 //
 // 规则（与需求一致）：
@@ -272,6 +273,7 @@ export const runMergeSources = async(options: MergeOptions = {}): Promise<MergeR
         if (isCancelled?.()) throw new MergeCancelledError()
         if (getApis()[platform]?.getMusicUrl && !supported[platform]) supported[platform] = api
         const r = await probePlatform(platform, quality, songs[platform])
+        trace('音源', r.ok ? '成功' : '警告', '融合测速 · '+safeName(api.name)+' · '+platform+' · '+quality+' · '+r.ms+' ms')
         attempts++
         report(`${api.name} · ${PLATFORM_LABELS[platform]} ${quality} → ${r.ok ? `${r.ms}ms` : `失败（${r.error ?? '未知'}）`}`)
         if (r.ok && r.ms < speedLimit) {

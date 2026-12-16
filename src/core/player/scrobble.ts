@@ -1,3 +1,4 @@
+import { trace, safeName } from '@/utils/diagnostics'
 import settingState from '@/store/setting/state'
 import playerState from '@/store/player/state'
 import listState from '@/store/list/state'
@@ -10,6 +11,7 @@ export let scrobbleInfo: {
   totalTime: number
   accumulatedPlayedTime: number
   lastReportedTime: number
+  title: string
   sent: boolean
   onEnd: boolean
 } | null = null
@@ -45,9 +47,11 @@ export const updateScrobbleInfo = () => {
     totalTime: 0,
     accumulatedPlayedTime: 0,
     lastReportedTime: 0,
+    title: safeName(musicInfo.name),
     sent: false,
     onEnd: !!settingState.setting['player.wyReportOnEnd'],
   }
+  trace('听歌','信息',scrobbleInfo.title + (scrobbleInfo.onEnd ? ' · 延迟上报' : ' · 达标即报'))
 }
 
 export const updateScrobblePlayTime = (currentTime: number) => {
@@ -75,7 +79,9 @@ export const resetScrobble = () => { scrobbleInfo = null }
 export const finishScrobble = () => {
   const info = scrobbleInfo
   resetScrobble()
-  if (info?.onEnd) reportIfEligible(info)
+  if (!info) return
+  if (info.onEnd) reportIfEligible(info)
+  trace('听歌','信息',info.title+' · 结算 '+Math.floor(info.accumulatedPlayedTime)+' 秒'+(info.sent ? '' : ' · 未上报'))
 }
 
 function reportIfEligible(info: NonNullable<typeof scrobbleInfo>) {
@@ -83,7 +89,12 @@ function reportIfEligible(info: NonNullable<typeof scrobbleInfo>) {
   const played = Math.floor(info.accumulatedPlayedTime)
   if (played < 120 && !(info.totalTime > 0 && played >= info.totalTime / 2)) return
   info.sent = true
-  void wyApi.scrobble(info.songId, info.sourceId, played).catch(() => {})
+  const text = info.title + ' · ' + played + ' 秒'
+  trace('听歌','信息',text+' · 提交上报')
+  void wyApi.scrobble(info.songId, info.sourceId, played).then(
+    () => trace('听歌','成功',text+' · 接口确认成功'),
+    () => trace('听歌','错误',text+' · 上报未确认')
+  )
 }
 
 export const updateScrobbleTotalTime = (time: number) => {

@@ -1,3 +1,4 @@
+import { trace } from '@/utils/diagnostics'
 import { saveLyric, saveMusicUrl, getMusicUrl as getStoreMusicUrl } from '@/utils/data'
 import { updateListMusics } from '@/core/list'
 import settingState from '@/store/setting/state'
@@ -86,7 +87,10 @@ export const getMusicUrl = async ({
   const targetQuality = quality ?? getPlayQuality(preferredQuality, currentMusicInfo);
 
   const cachedUrl = await getStoreMusicUrl(currentMusicInfo, targetQuality)
-  if (cachedUrl && !isRefresh) return cachedUrl
+  if (cachedUrl && !isRefresh) {
+    trace('音源','信息',currentMusicInfo.source + ' · ' + targetQuality + ' · 已缓存地址')
+    return cachedUrl
+  }
 
   // 定义高音质列表
   const highQualityLevels: LX.Quality[] = ['flac', 'hires', 'master', 'atmos', 'atmos_plus'];
@@ -122,10 +126,12 @@ export const getMusicUrl = async ({
   // 默认流程
   if (musicInfo.source == 'wy' && settingState.setting['common.wy_cookie']) {
     try {
+      trace('音源','信息','网易云账号接口 · '+targetQuality)
       const { url } = await wySdk.cookie.getMusicUrl(currentMusicInfo, targetQuality).promise;
       if (url) {
         void saveMusicUrl(currentMusicInfo, targetQuality, url);
         if (currentMusicInfo.id !== musicInfo.id) void saveMusicUrl(musicInfo, targetQuality, url);
+        trace('音源','成功','网易云账号接口返回链接')
         return url;
       }
     } catch (error) {

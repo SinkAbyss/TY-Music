@@ -15,6 +15,7 @@ async function test(){
   const player = {isPlay:true,playMusicInfo:{musicInfo:{source:'wy',meta:{songId:12}},listId:'wy__42'}}
   const settings = { 'player.wyReportOnEnd': true, 'common.wy_cookie': 'mock' }
   const p = load('player/scrobble',{
+    '@/utils/diagnostics':load('../utils/diagnostics'),
     '@/store/setting/state':{default:{setting:settings}},'@/store/player/state':{default:player},'@/store/list/state':{},'@/config/constant':{LIST_IDS:{}},
     '@/utils/musicSdk/wy/user':{default:{scrobble:async(...args)=>calls.push(args)}}
   })
@@ -75,6 +76,7 @@ async function test(){
   global.lx={}
   let hit=false,fail=false,unregistered=false,removed=[]
   const merge=load('mergeSource/mergeSources',{
+    '@/utils/diagnostics':load('../utils/diagnostics'),
     './mergeScript':scripts,'./mergeProbeSongs':{prepareProbeSongs:async()=>Object.fromEntries(scripts.MERGE_PLATFORMS.map(key=>[key,{}]))},
     '@/core/apiSource':{setApiSource:id=>{
       setting['common.apiSource']=id

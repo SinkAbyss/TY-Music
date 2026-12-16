@@ -1,3 +1,4 @@
+import DeveloperCenter from './DeveloperCenter'
 import WyReportMode from './WyReportMode'
 import MergeSources from './MergeSources'
 import { memo } from 'react'
@@ -27,6 +28,7 @@ export default memo(() => {
 
   return (
     <Section title={t('setting_basic')}>
+      <DeveloperCenter />
       <IsStartupAutoPlay />
       {/*<IsStartupPushPlayDetailScreen />*/}
       {global.lx.isCarMode ? (

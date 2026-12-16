@@ -129,7 +129,7 @@ async function submitComment(songmid, content, commentId) {
     ...(reply ? { commentId } : {}),
     csrf_token: csrf,
   }
-  const { body, statusCode } = await httpFetch('https://music.163.com/weapi/resource/comments/' + action, {
+  const { body: rawBody, statusCode } = await httpFetch('https://music.163.com/weapi/resource/comments/' + action, {
     method: 'post',
     headers: {
       'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/60.0.3112.90 Safari/537.36',
@@ -139,10 +139,45 @@ async function submitComment(songmid, content, commentId) {
     },
     form: weapi(payload),
   }).promise
-  if (statusCode === 200 && Number(body?.code) === 200) return body
-  const code = /^-?\d{1,8}$/.test(String(body?.code)) ? String(body.code) : '未知'
+  // Some responses arrive as text even after request.js attempts JSON parsing.
+  let body = rawBody
+  if (typeof body === 'string') {
+    const text = body.trim()
+    if (text.startsWith('{') && text.length < 256000) {
+      try { body = JSON.parse(text) } catch { /* classify below */ }
+    }
+  }
+  const rawCode = body?.code
+  const value = typeof rawCode === 'number' || typeof rawCode === 'string' ? String(rawCode).trim() : ''
+  const code = /^-?\d{1,8}$/.test(value) ? value : ''
+  if (statusCode === 200 && code === '200') return body
   const hint = (code === '301' || statusCode === 401) ? '，请重新登录网易云' : ''
-  throw new Error(`HTTP ${statusCode}，网易云错误码 ${code}${hint}`)
+  let result = code ? '网易云错误码 ' + code : '响应格式异常'
+  if (!code) {
+    if (body == null || (typeof body === 'string' && !body.trim())) result = '空响应'
+    else if (typeof body === 'string') {
+      const text = body.trim()
+      if (/^<(?:!doctype\s+html|html|head|body|script|title|meta|div)\b/i.test(text)) result = '返回网页'
+      else if (/^[{[]/.test(text)) result = '未解析的 JSON 文本'
+      else result = '返回文本'
+    } else if (Array.isArray(body)) result = '返回数组'
+    else if (typeof body === 'object') {
+      if (Object.prototype.hasOwnProperty.call(body, 'code')) result = '错误码格式异常'
+      else if (body.data?.code != null || body.error?.code != null) result = '仅含嵌套错误码'
+      else result = '缺少错误码'
+    }
+  }
+  const error = new Error(`HTTP ${statusCode}，${result}${hint}`)
+  if (code === '512' || !code) {
+    const message = [body?.ext?.msg, body?.message, body?.msg].find(value => {
+      if (typeof value !== 'string' || !value.trim() || value.length > 160) return false
+      if (/[<>\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]|https?:|www\.|cookie|music_[ua]|csrf|token|authorization|[A-Za-z0-9_-]{20,}|\d{7,}/i.test(value)) return false
+      return !value.includes(content) && !value.includes(cookie) && !(csrf && value.includes(csrf))
+    })
+    const fallback = code === '512' ? '网易云未提供具体原因。请在官方客户端查看该歌曲的评论权限和地区提示。' : ''
+    Object.defineProperty(error, 'commentNotice', { value: message?.trim() || fallback, enumerable: false })
+  }
+  throw error
 }
 
 export default {

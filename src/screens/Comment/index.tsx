@@ -1,3 +1,4 @@
+import { trace } from '@/utils/diagnostics'
 import { log as commentLog } from '@/utils/log'
 import { memo, useMemo, useEffect, useRef, useState, useCallback } from 'react'
 import { View, TouchableOpacity, Alert } from 'react-native'
@@ -230,15 +231,22 @@ export default memo(({ componentId }: { componentId: string }) => {
     try {
       if (replyInfo) await replyComment(songmid, content, replyInfo.commentId)
       else await sendComment(songmid, content)
+      trace('评论', '成功', replyInfo ? '回复接口确认成功' : '评论接口确认成功')
       toast(t((replyInfo ? 'comment_reply_success' : 'comment_send_success') as any) as string)
       setTimeout(() => setRefreshKey(k => k + 1), 1500)
       return true
     } catch (err) {
       const msg = err instanceof Error ? err.message : ''
-      const detail = /^(HTTP \d{3}，网易云错误码 (未知|-?\d{1,8})(，请重新登录网易云)?|登录状态已过期|请先登录网易云)$/.test(msg)
-        ? msg : '未确认发送结果，请先查看最新评论，避免重复发送'
-      commentLog.error(replyInfo ? '网易云回复失败' : '网易云评论失败', detail)
-      Alert.alert(t((replyInfo ? 'comment_reply_failed' : 'comment_send_failed') as any) as string, detail)
+      const known = /^(HTTP \d{3}，网易云错误码 -?\d{1,8}(，请重新登录网易云)?|登录状态已过期|请先登录网易云)$/.test(msg)
+      const classified = /^HTTP \d{3}，(空响应|返回网页|未解析的 JSON 文本|返回文本|返回数组|错误码格式异常|仅含嵌套错误码|缺少错误码|响应格式异常)(，请重新登录网易云)?$/.test(msg)
+      const detail = known || classified ? msg : '未取得可识别的评论响应'
+      const label = replyInfo ? '回复' : '评论'
+      trace('评论', known ? '错误' : '警告', label + ' · ' + detail)
+      commentLog.error('网易云' + label + (known ? '失败' : '结果待确认'), detail)
+      const notice = err instanceof Error && (classified || /^HTTP \d{3}，网易云错误码 512$/.test(detail))
+        ? (err as Error & { commentNotice?: string }).commentNotice : undefined
+      const display = [detail, notice, known ? '' : '草稿已保留。请先在网易云查看最新评论，避免重复发送。'].filter(Boolean).join('\n\n')
+      Alert.alert(known ? t((replyInfo ? 'comment_reply_failed' : 'comment_send_failed') as any) as string : label + '发送结果待确认', display)
       return false
     } finally {
       sendingRef.current = false

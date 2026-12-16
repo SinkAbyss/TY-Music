@@ -58,7 +58,7 @@
           <category android:name="android.intent.category.DEFAULT"/>
         </intent-filter>
         <intent-filter>
-          <action android:name="com.lxnetease.music.mobile.personal.action.PLAYER_CONTROL" />
+          <action android:name="com.lxnetease.music.mobile.diagnostics.action.PLAYER_CONTROL" />
           <category android:name="android.intent.category.DEFAULT" />
         </intent-filter>
 
@@ -117,10 +117,10 @@
           <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
         </intent-filter>
         <intent-filter>
-          <action android:name="com.lxnetease.music.mobile.personal.widget.PLAY_PAUSE" />
-          <action android:name="com.lxnetease.music.mobile.personal.widget.PREV" />
-          <action android:name="com.lxnetease.music.mobile.personal.widget.NEXT" />
-          <action android:name="com.lxnetease.music.mobile.personal.widget.UPDATE" />
+          <action android:name="com.lxnetease.music.mobile.diagnostics.widget.PLAY_PAUSE" />
+          <action android:name="com.lxnetease.music.mobile.diagnostics.widget.PREV" />
+          <action android:name="com.lxnetease.music.mobile.diagnostics.widget.NEXT" />
+          <action android:name="com.lxnetease.music.mobile.diagnostics.widget.UPDATE" />
         </intent-filter>
         <meta-data
           android:name="android.appwidget.provider"
