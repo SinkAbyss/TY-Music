@@ -1,3 +1,5 @@
+import WyReportMode from './WyReportMode'
+import MergeSources from './MergeSources'
 import { memo } from 'react'
 
 import Theme from '../Theme'
@@ -43,8 +45,10 @@ export default memo(() => {
       <FontSize />
       <ShareType />
       <Source />
+      <MergeSources />
       <SourceName />
       <WyCookie />
+      <WyReportMode />
     </Section>
   )
 })

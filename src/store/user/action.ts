@@ -1,7 +1,9 @@
 import state, {FollowedArtistInfo, SubscribedAlbumInfo, SubscribedPlaylistInfo} from './state'
 
-export const setWyUid = (uid: string) => {
+export const setWyUid = (uid: string | null) => {
+  if (state.wy_uid === uid) return
   state.wy_uid = uid
+  global.state_event.wyUidChanged()
 }
 export const setWyVipType = (type: number) => {
   state.wy_vip_type = type

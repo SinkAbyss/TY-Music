@@ -1,3 +1,4 @@
+import liveSetting from '@/store/setting/state'
 import { memo, useEffect, useState, useCallback, useRef } from 'react'
 import {View, FlatList, RefreshControl, BackHandler, StyleSheet, Keyboard} from 'react-native'
 import ListItem from './ListItem'
@@ -19,7 +20,7 @@ import commonState from '@/store/common/state'
 import playerState from '@/store/player/state'
 import { LIST_IDS } from '@/config/constant'
 import listState from '@/store/list/state'
-import {setWySubscribedPlaylists} from "@/store/user/action.ts"
+import { refreshWyPlaylists, reloadWyAccount } from '@/core/wyAccount'
 import MusicInfoOnline = LX.Music.MusicInfoOnline;
 
 export default memo(() => {
@@ -68,47 +69,27 @@ export default memo(() => {
     }
   }, [playlists])
 
-  useEffect(() => {
-    if (!cookie || !uid) {
-      setLoading(false)
-      setWySubscribedPlaylists([])
-      return
-    }
-    if (playlists.length > 0) {
-      setLoading(false)
-      return
-    }
+  const refreshRevision = useRef(0)
+  const onRefresh = useCallback(() => {
+    if (!cookie) return
+    const revision = ++refreshRevision.current
+    const valid = () => revision === refreshRevision.current && liveSetting.setting['common.wy_cookie'] === cookie
     setLoading(true)
-    wyApi.getUserPlaylists(uid, cookie)
-      .then(playlists => {
-        setWySubscribedPlaylists(playlists)
-      })
-      .catch(err => {
-        toast(`获取歌单失败: ${err.message}`)
-      })
-      .finally(() => {
-        setLoading(false)
-      })
+    const task = uid && userState.wy_uid === uid ? refreshWyPlaylists(uid, cookie) : reloadWyAccount(cookie)
+    void task.catch(() => {
+      if (valid()) toast('获取歌单失败，请检查网络和网易云登录状态')
+    }).finally(() => {
+      if (valid()) setLoading(false)
+    })
   }, [cookie, uid])
 
-  const onRefresh = useCallback(() => {
-    if (!cookie || !uid) {
-      setLoading(false)
-      setWySubscribedPlaylists([])
-      return
-    }
-    setLoading(true)
-    wyApi.getUserPlaylists(uid, cookie)
-      .then(playlists => {
-        setWySubscribedPlaylists(playlists)
-      })
-      .catch(err => {
-        toast(`刷新歌单失败: ${err.message}`)
-      })
-      .finally(() => {
-        setLoading(false)
-      })
-  }, [cookie, uid])
+  useEffect(() => {
+    setSelectedPlaylist(null)
+    setScrollToMusicInfo(null)
+    if (cookie && uid && !userState.wy_subscribed_playlists.length) onRefresh()
+    else setLoading(false)
+    return () => { refreshRevision.current++ }
+  }, [cookie, uid, onRefresh])
 
   // 处理物理返回键，仅在显示详情时触发
   useEffect(() => {
@@ -175,6 +156,10 @@ export default memo(() => {
     }
   }, [cookie, uid])
 
+  const handleBack = useCallback(() => {
+    setSelectedPlaylist(null)
+    setScrollToMusicInfo(null)
+  }, [])
   if (!cookie) {
     return (
       <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
@@ -183,16 +168,13 @@ export default memo(() => {
     )
   }
 
-  const handleBack = useCallback(() => {
-    setSelectedPlaylist(null)
-    setScrollToMusicInfo(null)
-  }, [])
   return (
     <View style={{ flex: 1 }}>
       <View style={[{ flex: 1 }, selectedPlaylist ? { opacity: 0 } : null]} pointerEvents={selectedPlaylist ? 'none' : 'auto'}>
         <FlatList
           onScrollBeginDrag={Keyboard.dismiss}
           data={playlists}
+          ListEmptyComponent={<Text style={{ padding: 20 }}>{loading ? '正在读取歌单…' : '暂无歌单，下拉重新加载'}</Text>}
           renderItem={({ item }) => <ListItem item={item} onPress={handleItemPress} onHeartbeatPress={handleHeartbeatPress} />}
           keyExtractor={item => String(item.id)}
           refreshControl={

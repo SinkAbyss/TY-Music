@@ -1,10 +1,10 @@
+import { resetScrobble } from '@/core/player/scrobble'
 // import musicSdk from '@/utils/musicSdk'
 // import commonActions from '@/store/common/action'
 import playerState from '@/store/player/state'
 import { prefetch } from '@/components/common/ImageBackground'
 import { setBgPic } from '@/core/common'
-import wyUserApi from '@/utils/musicSdk/wy/user';
-import { setWyFollowedArtists, setWyLikedSongs, setWySubscribedAlbums } from '@/store/user/action';
+import { reloadWyAccount } from '../wyAccount'
 import { toast } from '@/utils/tools';
 
 // const handleUpdateSourceNmaes = () => {
@@ -73,26 +73,10 @@ export default async (setting: LX.AppSetting) => {
 
   const handleWyCookieUpdate = (keys: Array<keyof LX.AppSetting>, setting: Partial<LX.AppSetting>) => {
     if (!keys.includes('common.wy_cookie')) return;
+    resetScrobble()
     const cookie = setting['common.wy_cookie'];
-    if (cookie) {
-      console.log('正在刷新网易云数据...');
-      wyUserApi.getUid(cookie)
-        .then(uid => Promise.all([
-          wyUserApi.getLikedSongList(uid, cookie),
-          wyUserApi.getAllSublist(),
-          wyUserApi.getAllSubAlbumList(),
-        ]))
-        .then(([likedIds, followedArtists, subscribedAlbums]) => {
-          setWyLikedSongs(likedIds);
-          setWyFollowedArtists(followedArtists);
-          setWySubscribedAlbums(subscribedAlbums);
-        })
-        .catch((err: any) => {
-          toast(`网易云数据获取失败: ${err.message}`);
-        });
-    } else {
-    }
-  };
+    void reloadWyAccount(cookie).catch(() => toast('网易云账号加载失败，请检查登录状态'))
+  }
   handlePicUpdate()
   global.state_event.on('playerMusicInfoChanged', handlePicUpdate)
   global.state_event.on('configUpdated', handleConfigUpdate)

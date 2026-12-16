@@ -12,7 +12,6 @@ import { initDeeplink } from './deeplink'
 import { setApiSource } from '@/core/apiSource'
 import commonActions from '@/store/common/action'
 import settingState from '@/store/setting/state'
-import { checkUpdate } from '@/core/version'
 import { bootLog } from '@/utils/bootLog'
 import { cheatTip } from '@/utils/tools'
 import * as networkLyric from '@/core/networkLyric'
@@ -25,7 +24,6 @@ const handlePushedHomeScreen = async () => {
   if (settingState.setting['common.isAgreePact']) {
     if (isFirstPush) {
       isFirstPush = false
-      // void checkUpdate()
       void initDeeplink()
     }
   } else {
@@ -37,11 +35,6 @@ const handlePushedHomeScreen = async () => {
     void initSync(settingState.setting);
     bootLog('Sync service started with a delay.');
   }, 3000)
-  if (settingState.setting['version.autoCheckUpdate']) {
-    void checkUpdate(false)
-  } else {
-    void checkUpdate(true)
-  }
   networkLyric.init()
 }
 

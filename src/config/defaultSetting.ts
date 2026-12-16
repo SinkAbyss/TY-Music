@@ -36,6 +36,8 @@ const defaultSetting: LX.AppSetting = {
   'player.startupPushPlayDetailScreen': false,
   'player.togglePlayMethod': 'listLoop',
   'player.playQuality': '320k',
+  'player.wyReportOnEnd': false,
+  'player.mergeSpeedLimit': 1000,
   'player.isSavePlayTime': false,
   'player.volume': 1,
   'player.playbackRate': 1,
@@ -48,7 +50,7 @@ const defaultSetting: LX.AppSetting = {
   'player.isShowLyricTranslation': true,
   'player.isShowLyricRoma': false,
   'player.isShowNotificationImage': true,
-  'player.isS2t': true,
+  'player.isS2t': false,
   'player.isShowBluetoothLyric': false,
 
   'playDetail.isCoverSpin': true,

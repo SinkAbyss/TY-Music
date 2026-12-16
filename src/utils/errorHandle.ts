@@ -29,7 +29,7 @@ const errorHandler = (e: Error, isFatal: boolean) => {
       )
     }
   }
-  log.error(e.stack)
+  log.error(e?.stack || e?.message || e?.name || '未提供异常信息')
 }
 
 if (process.env.NODE_ENV !== 'development') {

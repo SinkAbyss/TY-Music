@@ -9,7 +9,7 @@ import playerState from '@/store/player/state'
 import settingState from '@/store/setting/state'
 import { onScreenStateChange } from '@/utils/nativeModules/utils'
 import { AppState } from 'react-native'
-import { updateScrobblePlayTime, updateScrobbleTotalTime } from '@/core/player/scrobble'
+import { seekScrobble, updateScrobblePlayTime, updateScrobbleTotalTime } from '@/core/player/scrobble'
 import { LIST_IDS } from "@/config/constant.ts"
 import listState from '@/store/list/state'
 
@@ -103,7 +103,7 @@ export default () => {
   const setProgress = (time: number, maxTime?: number) => {
     if (!playerState.musicInfo.id) return
     setNowPlayTime(time)
-    updateScrobblePlayTime(time)
+    seekScrobble(time)
     void setCurrentTime(time)
     if (maxTime != null) {
       setMaxplayTime(maxTime)
