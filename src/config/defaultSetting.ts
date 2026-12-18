@@ -1,6 +1,6 @@
 const defaultSetting: LX.AppSetting = {
   version: '2.0',
-  'version.autoCheckUpdate': true,
+  'version.autoCheckUpdate': false,
   'common.isAutoTheme': false,
   'common.langId': null,
   'common.apiSource': '',
@@ -18,11 +18,14 @@ const defaultSetting: LX.AppSetting = {
   'common.yt_cookie': '',
   'common.alwaysKeepStatusbarHeight': false,
 
+  'common.navOrder': '',
+  'common.hideNeteaseGroup': false,
   'common.navStatus': {
     nav_songlist: true,
     nav_top: true,
     nav_love: true,
     nav_daily_rec: true,
+    nav_listening_rank: true,
     nav_my_playlist: true,
     nav_followed_artists: true,
     nav_subscribed_albums: true,
@@ -36,6 +39,8 @@ const defaultSetting: LX.AppSetting = {
   'player.startupPushPlayDetailScreen': false,
   'player.togglePlayMethod': 'listLoop',
   'player.playQuality': '320k',
+  'player.wyReportOnEnd': false,
+  'player.mergeSpeedLimit': 1000,
   'player.isSavePlayTime': false,
   'player.volume': 1,
   'player.playbackRate': 1,
@@ -48,7 +53,7 @@ const defaultSetting: LX.AppSetting = {
   'player.isShowLyricTranslation': true,
   'player.isShowLyricRoma': false,
   'player.isShowNotificationImage': true,
-  'player.isS2t': true,
+  'player.isS2t': false,
   'player.isShowBluetoothLyric': false,
 
   'playDetail.isCoverSpin': true,

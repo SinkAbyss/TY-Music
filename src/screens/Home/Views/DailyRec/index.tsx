@@ -11,7 +11,7 @@ import { BorderWidths } from '@/theme'
 import SonglistDetail from '../../../SonglistDetail'
 import { type ListInfoItem } from '@/store/songlist/state'
 import commonState from '@/store/common/state'
-import { COMPONENT_IDS, NAV_MENUS } from '@/config/constant'
+import { useVisibleMenus } from '../../useVisibleMenus'
 import { useSettingValue } from '@/store/setting/hook'
 import { useNavActiveId } from '@/store/common/hook'
 import { setNavActiveId } from '@/core/common'
@@ -99,15 +99,10 @@ export default memo(() => {
   selectedPlaylistRef.current = selectedPlaylist
   const theme = useTheme()
   const isHomePageScrollEnabled = useSettingValue('common.homePageScroll')
-  const navStatus = useSettingValue('common.navStatus')
-  const visibleNavs = useMemo(() => {
-    return NAV_MENUS.filter(
-      menu => menu.id !== 'nav_play_history' && (menu.id === 'nav_search' || menu.id === 'nav_setting' || (navStatus[menu.id] ?? true))
-    )
-  }, [navStatus])
+  const visibleNavs = useVisibleMenus()
   const activeNavId = useNavActiveId()
 
-  const panResponder = useRef(
+  const panResponder = useMemo(() =>
     PanResponder.create({
       onMoveShouldSetPanResponder: (evt, gestureState) => {
         if (!isHomePageScrollEnabled) return false
@@ -123,8 +118,8 @@ export default memo(() => {
           setNavActiveId(visibleNavs[currentIndex + 1].id)
         }
       },
-    })
-  ).current
+    }),
+  [activeTab, activeNavId, visibleNavs, isHomePageScrollEnabled])
 
   const handleTabChange = (newTab: 'songs' | 'playlists') => {
     if (activeTab === newTab) return

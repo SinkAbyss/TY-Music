@@ -1,4 +1,5 @@
-import { memo, useMemo } from 'react'
+import TyMark from '../TyMark'
+import { memo } from 'react'
 import { ScrollView, TouchableOpacity, View } from 'react-native'
 import { useI18n } from '@/lang'
 import { useNavActiveId, useStatusbarHeight } from '@/store/common/hook'
@@ -6,7 +7,7 @@ import { useTheme } from '@/store/theme/hook'
 import { Icon } from '@/components/common/Icon'
 import { SvgIcon } from '@/components/common/SvgIcon'
 import { confirmDialog, createStyle, exitApp as backHome } from '@/utils/tools'
-import { NAV_MENUS } from '@/config/constant'
+import NavMenus from '../NavMenus'
 import type { InitState } from '@/store/common/state'
 // import { navigations } from '@/navigation'
 // import commonState from '@/store/common/state'
@@ -173,9 +174,9 @@ const Header = () => {
       }}
     >
       <View style={styles.header}>
-        <Icon name="logo" color={theme['c-primary-dark-100-alpha-300']} size={28} />
+        <TyMark size={28} />
         <Text style={styles.headerText} size={28} color={theme['c-primary-dark-100-alpha-300']}>
-          LX-N Music
+          TY Music
         </Text>
       </View>
     </View>
@@ -233,7 +234,6 @@ export default memo(() => {
   // console.log('render drawer nav')
   const showBackBtn = useSettingValue('common.showBackBtn')
   const showExitBtn = useSettingValue('common.showExitBtn')
-  const navStatus = useSettingValue('common.navStatus');
   const isShowMyListSubMenu = useSettingValue('list.isShowMyListSubMenu');
 
   const handlePress = (id: IdType) => {
@@ -263,25 +263,20 @@ export default memo(() => {
     global.app_event.changeMenuVisible(false);
     setNavActiveId('nav_play_history');
   };
-  const filteredNavMenus = useMemo(() => {
-    return NAV_MENUS.filter(
-      menu => menu.id !== 'nav_play_history' && (menu.id === 'nav_search' || menu.id === 'nav_setting' || (navStatus[menu.id] ?? true))
-    );
-  }, [navStatus]);
 
   return (
     <View style={{ ...styles.container, backgroundColor: theme['c-content-background'] }}>
       <Header />
       <ScrollView style={styles.menus}>
         <View style={styles.list}>
-          {filteredNavMenus.map((menu) => {
+          <NavMenus renderItem={(menu) => {
             if (menu.id === 'nav_love') {
               return isShowMyListSubMenu
                 ? <CollapsibleMyListItem key={menu.id} />
                 : <MenuItem key={menu.id} id={menu.id} icon={menu.icon} onPress={handlePress} />;
             }
             return <MenuItem key={menu.id} id={menu.id} icon={menu.icon} onPress={handlePress} />;
-          })}
+          }} />
         </View>
       </ScrollView>
 

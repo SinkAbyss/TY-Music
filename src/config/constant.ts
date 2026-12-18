@@ -105,7 +105,7 @@ export const storageDataPrefixOld = {
   notificationTipEnable: '@notification_tip_enable',
 } as const
 
-export const APP_PROVIDER_NAME = 'com.lxnetease.music.mobile.provider'
+export const APP_PROVIDER_NAME = 'com.sinkabyss.tymusic.provider'
 
 export const NAV_MENUS = [
   { id: 'nav_search', icon: 'search-2' },
@@ -114,6 +114,7 @@ export const NAV_MENUS = [
   { id: 'nav_top', icon: 'leaderboard' },
   { id: 'nav_love', icon: 'love' },
   { id: 'nav_daily_rec', icon: 'svg:calendar' },
+  { id: 'nav_listening_rank', icon: 'leaderboard' },
   { id: 'nav_followed_artists', icon: 'svg:artist' },
   { id: 'nav_subscribed_albums', icon: 'svg:album-disc' },
   { id: 'nav_my_playlist', icon: 'album' },

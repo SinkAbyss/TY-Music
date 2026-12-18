@@ -4,27 +4,33 @@
 
 <h1 align="center">天依音乐 · TY Music</h1>
 
-<p align="center">Android 音乐播放器 · 1.0.0 · ARM64</p>
+<p align="center">Android 音乐播放器 · ARM64 · 非官方衍生版</p>
 
 <p align="center">
-  <a href="https://github.com/SinkAbyss/lx-netease-music-mobile/actions/workflows/release.yml?query=branch%3Alx-personal">构建与下载</a> ·
-  <a href="https://github.com/SinkAbyss/lx-netease-music-mobile/blob/lx-personal/CHANGELOG.md">更新日志</a> ·
+  <a href="https://github.com/SinkAbyss/TY-Music/actions/workflows/release.yml?query=branch%3Amain">测试构建</a> ·
+  <a href="https://github.com/SinkAbyss/TY-Music/releases">正式版下载</a> ·
+  <a href="./doc/RELEASE.md">维护指南</a> ·
+  <a href="./CHANGELOG.md">更新日志</a> ·
   <a href="./LICENSE">Apache 2.0</a>
 </p>
 
 天依音乐是由 [SinkAbyss](https://github.com/SinkAbyss) 独立维护的非官方衍生版，基于 LX-N Music v1.8.88 开发。应用支持本地音乐、自定义音源和网易云音乐个人歌单。
 
-[天依音乐源码](https://github.com/SinkAbyss/lx-netease-music-mobile/tree/lx-personal) 在 `lx-personal` 分支，`main` 保留上游代码基线。
+## 主要功能
 
-## 这一版有什么变化
+- **版本信息** 手动检查 GitHub Releases，校验正式版安装包后由 Android 提示安装。
 
 - **我的网易云** 集中展示每日推荐、听歌排行、关注的歌手、收藏的专辑和我的歌单。
 - **听歌排行** 可切换最近一周和所有时间，支持下拉刷新和播放全部。播放次数以接口返回结果为准。
 - **侧边栏管理** 在「设置 → 基本设置」中调整一级菜单和网易云子菜单的顺序，隐藏不常用的栏目。横竖屏共用布局，主页滑动顺序随之调整。
 
-## 安装测试版
+## 安装
 
-1. 登录 GitHub，打开[构建记录](https://github.com/SinkAbyss/lx-netease-music-mobile/actions/workflows/release.yml?query=branch%3Alx-personal)，选择最近一次成功的 ARM64 构建。
+日常使用请优先选择 [Releases](https://github.com/SinkAbyss/TY-Music/releases) 中的 ARM64 APK。如果页面为空，说明尚未发布正式版。
+
+### 测试版
+
+1. 登录 GitHub，打开[构建记录](https://github.com/SinkAbyss/TY-Music/actions/workflows/release.yml?query=branch%3Amain)，选择最近一次成功的 ARM64 构建。
 2. 在页面下方的 Artifacts 下载 `TY-Music-arm64-test`，解压后安装 APK。压缩包内附有 SHA-256 校验文件。
 
 应用包名为 `com.sinkabyss.tymusic`，可与旧版独立安装。构建产物保留 14 天。

@@ -589,6 +589,7 @@ export default {
       console.error(`歌曲打点失败 (尝试 ${retryNum + 1}/${maxRetries}):`, error);
       if (retryNum < maxRetries - 1) {
         await new Promise(resolve => setTimeout(resolve, retryDelay));
+        if (cookie !== settingState.setting['common.wy_cookie']) throw error
         return this.scrobble(songId, sourceId, duration, retryNum + 1);
       } else {
         console.error('歌曲打点失败 (已达最大重试次数)', error);

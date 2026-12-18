@@ -18,7 +18,7 @@ export interface CommentInputType {
 }
 
 export interface CommentInputProps {
-    onSend: (content: string, replyInfo: ReplyInfo | null) => void
+    onSend: (content: string, replyInfo: ReplyInfo | null) => Promise<boolean>
     disabled?: boolean
 }
 
@@ -42,14 +42,14 @@ const CommentInput = forwardRef<CommentInputType, CommentInputProps>(({ onSend, 
         },
     }))
 
-    const handleSend = useCallback(() => {
+    const handleSend = useCallback(async () => {
         const content = text.trim()
-        if (!content) return
-        onSend(content, replyInfo)
+        if (!content || disabled) return
+        if (!await onSend(content, replyInfo)) return
         setText('')
         setReplyInfo(null)
         Keyboard.dismiss()
-    }, [text, replyInfo, onSend])
+    }, [text, replyInfo, onSend, disabled])
 
     const handleCancelReply = useCallback(() => {
         setReplyInfo(null)

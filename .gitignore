@@ -66,3 +66,9 @@ buck-out/
 
 # testing
 /coverage
+
+# TY Music private signing material
+*.p12
+*.jks
+*.pfx
+*.keystore.b64

@@ -1,3 +1,4 @@
+import { log as commentLog } from '@/utils/log'
 import { memo, useMemo, useEffect, useRef, useState, useCallback } from 'react'
 import { View, TouchableOpacity, Alert } from 'react-native'
 import PagerView, { type PagerViewOnPageSelectedEvent } from 'react-native-pager-view'
@@ -220,28 +221,29 @@ export default memo(({ componentId }: { componentId: string }) => {
     return String(comment.userId) === String(currentUid)
   }, [currentUid])
 
-  const handleSendComment = useCallback((content: string, replyInfo: ReplyInfo | null) => {
-    if (!musicInfo || musicInfo.source !== 'wy') return
+  const sendingRef = useRef(false)
+  const handleSendComment = useCallback(async (content: string, replyInfo: ReplyInfo | null) => {
+    if (sendingRef.current || !musicInfo || musicInfo.source !== 'wy') return false
     const songmid = String(musicInfo.meta.songId)
+    sendingRef.current = true
     setIsSending(true)
-
-    const promise = replyInfo
-      ? replyComment(songmid, content, replyInfo.commentId)
-      : sendComment(songmid, content)
-
-    promise
-      .then(() => {
-        toast(t((replyInfo ? 'comment_reply_success' : 'comment_send_success') as any) as string)
-        // Delay refresh to allow server to propagate the new comment
-        setTimeout(() => setRefreshKey(k => k + 1), 1500)
-      })
-      .catch((err: any) => {
-        console.error('Send comment failed:', err)
-        toast(t((replyInfo ? 'comment_reply_failed' : 'comment_send_failed') as any) as string)
-      })
-      .finally(() => {
-        setIsSending(false)
-      })
+    try {
+      if (replyInfo) await replyComment(songmid, content, replyInfo.commentId)
+      else await sendComment(songmid, content)
+      toast(t((replyInfo ? 'comment_reply_success' : 'comment_send_success') as any) as string)
+      setTimeout(() => setRefreshKey(k => k + 1), 1500)
+      return true
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : ''
+      const detail = /^(HTTP \d{3}，网易云错误码 (未知|-?\d{1,8})(，请重新登录网易云)?|登录状态已过期|请先登录网易云)$/.test(msg)
+        ? msg : '未确认发送结果，请先查看最新评论，避免重复发送'
+      commentLog.error(replyInfo ? '网易云回复失败' : '网易云评论失败', detail)
+      Alert.alert(t((replyInfo ? 'comment_reply_failed' : 'comment_send_failed') as any) as string, detail)
+      return false
+    } finally {
+      sendingRef.current = false
+      setIsSending(false)
+    }
   }, [musicInfo, t])
 
   const commentActions = useMemo(() => {
@@ -308,6 +310,7 @@ export default memo(({ componentId }: { componentId: string }) => {
         </PagerView>
         {isWyLoggedIn ? (
           <CommentInput
+            key={musicInfo?.id}
             ref={commentInputRef}
             onSend={handleSendComment}
             disabled={isSending}

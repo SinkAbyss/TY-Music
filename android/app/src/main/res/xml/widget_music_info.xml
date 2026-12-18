@@ -6,6 +6,6 @@
     android:resizeMode="horizontal"
     android:minResizeWidth="180dp"
     android:updatePeriodMillis="0"
-    android:previewImage="@mipmap/ic_launcher"
+    android:previewImage="@mipmap/ty_launcher"
     android:widgetCategory="home_screen"
     android:description="@string/widget_description" />

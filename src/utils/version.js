@@ -1,122 +1,57 @@
-import { httpGet } from '@/utils/request'
-import { author, name } from '../../package.json'
-import { downloadFile, stopDownload, temporaryDirectoryPath } from '@/utils/fs'
+import RNFS from 'react-native-fs'
+import { version as installed } from '../../package.json'
+import { downloadFile, temporaryDirectoryPath } from '@/utils/fs'
 import { getSupportedAbis, installApk } from '@/utils/nativeModules/utils'
 import { APP_PROVIDER_NAME } from '@/config/constant'
+import { parseRelease, repo } from './tyRelease'
 
-const abis = ['arm64-v8a', 'armeabi-v7a', 'x86_64', 'x86', 'universal']
+let verified
+let downloading = false
 
-const address = [
-  [
-    `https://raw.githubusercontent.com/${author.name}/${name}/master/publish/version.json`,
-    'direct',
-  ],
-  // ['https://registry.npmjs.org/lx-music-mobile-version-info/latest', 'npm'],
-  [`https://cdn.jsdelivr.net/gh/${author.name}/${name}/publish/version.json`, 'direct'],
-  [`https://fastly.jsdelivr.net/gh/${author.name}/${name}/publish/version.json`, 'direct'],
-  [`https://gcore.jsdelivr.net/gh/${author.name}/${name}/publish/version.json`, 'direct'],
-  // ['https://registry.npmmirror.com/lx-music-mobile-version-info/latest', 'npm'],
-  // ['http://cdn.stsky.cn/lx-music/mobile/version.json', 'direct'],
-]
-
-const request = async (url, retryNum = 0) => {
-  return new Promise((resolve, reject) => {
-    httpGet(
-      url,
-      {
-        timeout: 10000,
-      },
-      (err, resp, body) => {
-        if (err || resp.statusCode != 200) {
-          ++retryNum >= 3
-            ? reject(err || new Error(resp.statusMessage || resp.statusCode))
-            : request(url, retryNum).then(resolve).catch(reject)
-        } else resolve(body)
-      }
-    )
-  })
-}
-
-const getDirectInfo = async (url) => {
-  return request(url).then((info) => {
-    if (info.version == null) throw new Error('failed')
-    return info
-  })
-}
-
-const getNpmPkgInfo = async (url) => {
-  return request(url).then((json) => {
-    if (!json.versionInfo) throw new Error('failed')
-    const info = JSON.parse(json.versionInfo)
-    if (info.version == null) throw new Error('failed')
-    return info
-  })
-}
-
-export const getVersionInfo = async (index = 0) => {
-  const [url, source] = address[index]
-  let promise
-  switch (source) {
-    case 'direct':
-      promise = getDirectInfo(url)
-      break
-    case 'npm':
-      promise = getNpmPkgInfo(url)
-      break
+export async function getVersionInfo() {
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), 15000)
+  try {
+    const response = await fetch('https://api.github.com/repos/' + repo + '/releases/latest', {
+      headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'TY-Music-Android' },
+      signal: controller.signal,
+    })
+    if (response.status === 404) return { version: installed, desc: '', history: [], available: false, empty: true }
+    if (!response.ok) throw new Error('Release lookup failed')
+    return parseRelease(await response.json(), installed)
+  } finally {
+    clearTimeout(timer)
   }
-
-  return promise.catch(async (err) => {
-    index++
-    if (index >= address.length) throw err
-    return getVersionInfo(index)
-  })
 }
 
-const getTargetAbi = async () => {
-  const supportedAbis = await getSupportedAbis()
-  for (const abi of abis) {
-    if (supportedAbis.includes(abi)) return abi
+export async function downloadNewVersion(version, onDownload = (total, current) => {}) {
+  if (downloading) throw new Error('Already downloading')
+  downloading = true
+  verified = null
+  let path
+  try {
+    const release = await getVersionInfo()
+    if (!release.available || version !== release.version) throw new Error('Release changed')
+    if (!(await getSupportedAbis()).includes('arm64-v8a')) throw new Error('Unsupported ABI')
+    path = temporaryDirectoryPath + '/TY-Music-' + version + '.apk'
+    const result = await downloadFile(release.url, path, {
+      connectionTimeout: 15000, readTimeout: 60000, progressInterval: 400,
+      progress: ({ bytesWritten }) => onDownload(release.size, bytesWritten),
+    }).promise
+    if (result.statusCode !== 200 || result.bytesWritten !== release.size) throw new Error('Incomplete download')
+    verified = { path, digest: release.digest }
+    await updateApp()
+  } catch (error) {
+    verified = null
+    if (path) await RNFS.unlink(path).catch(() => {})
+    throw error
+  } finally {
+    downloading = false
   }
-  return abis[abis.length - 1]
-}
-let downloadJobId = null
-const noop = (total, download) => {}
-let apkSavePath
-
-export const downloadNewVersion = async (version, onDownload = noop) => {
-  const abi = await getTargetAbi()
-  const url = `https://github.com/${author.name}/${name}/releases/download/v${version}/${name}-v${version}-${abi}.apk`
-  let savePath = temporaryDirectoryPath + '/lx-netease-music-mobile.apk'
-
-  if (downloadJobId) stopDownload(downloadJobId)
-
-  const { jobId, promise } = downloadFile(url, savePath, {
-    progressInterval: 500,
-    connectionTimeout: 20000,
-    readTimeout: 30000,
-    begin({ statusCode, contentLength }) {
-      onDownload(contentLength, 0)
-      // switch (statusCode) {
-      //   case 200:
-      //   case 206:
-      //     break
-      //   default:
-      //     onDownload(null, contentLength, 0)
-      //     break
-      // }
-    },
-    progress({ contentLength, bytesWritten }) {
-      onDownload(contentLength, bytesWritten)
-    },
-  })
-  downloadJobId = jobId
-  return promise.then(() => {
-    apkSavePath = savePath
-    return updateApp()
-  })
 }
 
-export const updateApp = async () => {
-  if (!apkSavePath) throw new Error('apk Save Path is null')
-  await installApk(apkSavePath, APP_PROVIDER_NAME)
+export async function updateApp() {
+  const file = verified
+  if (!file || await RNFS.hash(file.path, 'sha256') !== file.digest) throw new Error('APK checksum mismatch')
+  await installApk(file.path, APP_PROVIDER_NAME)
 }

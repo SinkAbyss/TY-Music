@@ -1,3 +1,4 @@
+import settingState from '@/store/setting/state'
 import playerState from '@/store/player/state'
 import listState from '@/store/list/state'
 import { LIST_IDS } from '@/config/constant'
@@ -9,7 +10,8 @@ export let scrobbleInfo: {
   totalTime: number
   accumulatedPlayedTime: number
   lastReportedTime: number
-  isScrobbled?: boolean
+  sent: boolean
+  onEnd: boolean
 } | null = null
 
 
@@ -43,9 +45,9 @@ export const updateScrobbleInfo = () => {
     totalTime: 0,
     accumulatedPlayedTime: 0,
     lastReportedTime: 0,
-    isScrobbled: false,
+    sent: false,
+    onEnd: !!settingState.setting['player.wyReportOnEnd'],
   }
-  console.log('Scrobble info updated for new song:', scrobbleInfo)
 }
 
 export const updateScrobblePlayTime = (currentTime: number) => {
@@ -61,17 +63,27 @@ export const updateScrobblePlayTime = (currentTime: number) => {
   }
 
   scrobbleInfo.lastReportedTime = currentTime
-  
-  // 实时判断是否满足打卡条件，如果满足而且未打过卡，直接上报
-  if (!scrobbleInfo.isScrobbled) {
-    const playedTime = Math.floor(scrobbleInfo.accumulatedPlayedTime)
-    const { totalTime } = scrobbleInfo
-    if (playedTime >= 120 || (totalTime > 0 && playedTime >= totalTime * 0.5)) {
-        scrobbleInfo.isScrobbled = true
-        console.log(`Scrobbling song realtime: ${scrobbleInfo.songId}, Source ID: '${scrobbleInfo.sourceId}', Time: ${playedTime}s`)
-        void wyApi.scrobble(scrobbleInfo.songId, scrobbleInfo.sourceId, playedTime)
-    }
-  }
+  if (!scrobbleInfo.onEnd) reportIfEligible(scrobbleInfo)
+}
+
+export const seekScrobble = (position: number) => {
+  if (scrobbleInfo) scrobbleInfo.lastReportedTime = position
+}
+
+export const resetScrobble = () => { scrobbleInfo = null }
+
+export const finishScrobble = () => {
+  const info = scrobbleInfo
+  resetScrobble()
+  if (info?.onEnd) reportIfEligible(info)
+}
+
+function reportIfEligible(info: NonNullable<typeof scrobbleInfo>) {
+  if (!info.songId || info.sent || !settingState.setting['common.wy_cookie']) return
+  const played = Math.floor(info.accumulatedPlayedTime)
+  if (played < 120 && !(info.totalTime > 0 && played >= info.totalTime / 2)) return
+  info.sent = true
+  void wyApi.scrobble(info.songId, info.sourceId, played).catch(() => {})
 }
 
 export const updateScrobbleTotalTime = (time: number) => {

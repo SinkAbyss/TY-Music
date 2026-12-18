@@ -1,103 +1,61 @@
-import { memo, useState, useEffect } from 'react'
-import { StyleSheet, View } from 'react-native'
-
+import { memo, useState } from 'react'
+import { TouchableOpacity } from 'react-native'
 import Section from '../components/Section'
-import SubTitle from '../components/SubTitle'
-import Button from '../components/Button'
-import { sizeFormate } from '@/utils'
-
-import { useI18n } from '@/lang'
-import { useVersionDownloadProgressUpdated, useVersionInfo } from '@/store/version/hook'
 import Text from '@/components/common/Text'
-import { checkUpdate, showModal } from '@/core/version'
-import IsAutoCheckUpdate from "@/screens/Home/Views/Setting/settings/Version/IsAutoCheckUpdate.tsx";
+import { useTheme } from '@/store/theme/hook'
+import { openUrl } from '@/utils/tools'
+import { getVersionInfo, downloadNewVersion } from '@/utils/version'
+import { releases } from '@/utils/tyRelease'
 
-const currentVer = process.versions.app
 export default memo(() => {
-  const t = useI18n()
-  const versionInfo = useVersionInfo()
-  // const versionStatus = useVrsionUpdateStatus()
-  const [title, setTitle] = useState('')
-  const [tip, setTip] = useState('')
-  const progress = useVersionDownloadProgressUpdated()
-  const handleOpenVersionModal = () => {
-    // setVersionInfo({ showModal: true })
-    showModal()
+  const theme = useTheme()
+  const [next, setNext] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState('')
+  const run = async () => {
+    if (busy) return
+    setBusy(true)
+    try {
+      if (next) {
+        setMessage('正在下载并校验安装包…')
+        await downloadNewVersion(next, (total: number, current: number) => {
+          setMessage('正在下载 ' + Math.floor(current * 100 / total) + '%')
+        })
+        setMessage('安装包校验通过，请在系统安装界面确认。')
+        setNext('')
+      } else {
+        setMessage('正在检查更新…')
+        const info = await getVersionInfo()
+        if (info.available) {
+          setNext(info.version)
+          setMessage('发现新版本 ' + info.version + '\n' + info.desc)
+        } else {
+          setMessage('empty' in info && info.empty ? '暂未发布正式版。' : '当前已是最新版本。')
+        }
+      }
+    } catch {
+      setMessage(next ? '下载、校验或安装失败，请前往发布页核对版本。' : '检查失败，请稍后重试或打开发布页。')
+      setNext('')
+    } finally {
+      setBusy(false)
+    }
   }
 
-  useEffect(() => {
-    if (versionInfo.isLatest) {
-      setTitle(t('version_tip_latest'))
-      setTip('')
-    } else if (versionInfo.isUnknown) {
-      setTitle(t('version_title_unknown'))
-      setTip(t('version_tip_unknown'))
-    } else {
-      switch (versionInfo.status) {
-        case 'downloading':
-          setTitle(t('version_title_new'))
-          setTip(
-            t('version_btn_downloading', {
-              total: sizeFormate(progress.total),
-              current: sizeFormate(progress.current),
-              progress: progress.total
-                ? ((progress.current / progress.total) * 100).toFixed(2)
-                : '0',
-            })
-          )
-          break
-        case 'downloaded':
-          setTitle(t('version_title_update'))
-          setTip('')
-          break
-        case 'checking':
-          setTitle(t('version_title_checking'))
-          setTip('')
-          break
-        case 'error':
-          setTitle(t('version_title_failed'))
-          setTip(t('version_tip_failed'))
-          break
-        // case 'idle':
-        //   break
-        default:
-          setTitle(t('version_title_new'))
-          setTip('')
-          break
-      }
-    }
-  }, [t, versionInfo, progress])
-
   return (
-    <Section title={t('setting_version')}>
-      <SubTitle title={title}>
-        <View style={styles.desc}>
-          <Text size={14}>
-            {t('version_label_latest_ver')}
-            {versionInfo.newVersion?.version}
-          </Text>
-          <Text size={14}>
-            {t('version_label_current_ver')}
-            {currentVer}
-          </Text>
-          {tip ? <Text size={14}>{tip}</Text> : null}
-        </View>
-        <View style={styles.btn}>
-          <Button onPress={handleOpenVersionModal}>{t('setting_version_show_ver_modal')}</Button>
-          <Button onPress={checkUpdate}>{t('version_btn_check_update')}</Button>
-        </View>
-
-        <IsAutoCheckUpdate />
-      </SubTitle>
+    <Section title="版本信息">
+      <Text>天依音乐 · TY Music · {process.versions.app}</Text>
+      <TouchableOpacity disabled={busy} onPress={run} style={{ paddingVertical: 12 }}>
+        <Text color={theme['c-primary-font']}>{next ? '下载并安装 ' + next : '检查更新'}</Text>
+      </TouchableOpacity>
+      {!!message && <Text size={13}>{message}</Text>}
+      <TouchableOpacity onPress={() => { void openUrl(releases).catch(() => setMessage('无法打开发布页')) }} style={{ paddingVertical: 12 }}>
+        <Text color={theme['c-primary-font']}>GitHub Releases ↗</Text>
+      </TouchableOpacity>
+      <Text size={13}>测试版签名与正式版不同。首次切换前请备份本地歌单和设置。</Text>
+      <Text style={{ marginTop: 14 }}>更新日志 · 1.0.1</Text>
+      <Text size={13}>支持手动检查正式版更新，下载后校验 SHA-256 并调用系统安装器。</Text>
+      <Text style={{ marginTop: 14 }}>1.0.0 · 基于 LX-N Music v1.8.88</Text>
+      <Text size={13}>新增「我的网易云」、听歌排行和侧边栏排序。</Text>
     </Section>
   )
-})
-
-const styles = StyleSheet.create({
-  desc: {
-    marginBottom: 8,
-  },
-  btn: {
-    flexDirection: 'row',
-  },
 })

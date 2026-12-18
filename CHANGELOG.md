@@ -1,3 +1,23 @@
+# 天依音乐（TY Music）更新日志
+
+个人版独立编号。每次同步上游时，在对应版本下记录上游版本和提交。
+
+## 1.0.1
+
+- 在「设置 → 版本信息」检查 GitHub 正式版更新，下载后校验安装包大小和 SHA-256，再调用系统安装器。
+- 将测试构建和正式签名分开，正式发布附带校验文件。
+- 首次从临时签名测试包切换到正式版时，请备份本地数据后再卸载旧包。
+
+## 1.0.0
+
+- 同步基线为 LX-N Music [v1.8.88](https://github.com/SinkAbyss/lx-netease-music-mobile/commit/2048457635a57a5ec1bf437bff827859c9ebef3c)。
+- 在「我的网易云」中集中显示每日推荐、听歌排行、关注的歌手、收藏的专辑和我的歌单。
+- 听歌排行支持最近一周和所有时间，可下拉刷新和播放全部歌曲。
+- 在「基本设置 → 侧边栏管理」中调整一级菜单和网易云子菜单的顺序及可见性。横竖屏共用布局，主页滑动顺序随之更新。
+- 应用更名为天依音乐（TY Music），启用独立包名 `com.sinkabyss.tymusic` 和蓝色音符图标，可与旧版并存。
+
+---
+
 # lx-music-mobile change log
 
 All notable changes to this project will be documented in this file.

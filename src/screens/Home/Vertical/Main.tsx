@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react'
+import { useLayoutEffect, useCallback, useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react'
 import {Keyboard, View} from 'react-native'
 import Search from '../Views/Search'
 import SongList from '../Views/SongList'
@@ -13,12 +13,13 @@ import PagerView, {
 } from 'react-native-pager-view'
 import { setNavActiveId } from '@/core/common'
 import settingState from '@/store/setting/state'
+import ListeningRank from '../Views/ListeningRank'
 import DailyRec from '../Views/DailyRec'
 import MyPlaylist from '../Views/MyPlaylist'
 import FollowedArtists from '../Views/FollowedArtists'
 import SubscribedAlbums from '../Views/SubscribedAlbums';
-import {NAV_MENUS, type NAV_ID_Type} from "@/config/constant.ts";
-import {useSettingValue} from "@/store/setting/hook.ts";
+import type { NAV_ID_Type } from '@/config/constant'
+import { useVisibleMenus } from '../useVisibleMenus'
 import PlayHistory from '../Views/PlayHistory'
 import { useTheme } from '@/store/theme/hook'
 import OneDrive from '../Views/OneDrive'
@@ -122,9 +123,6 @@ const PlayHistoryOverlay = () => {
   ) : null
 }
 
-const isMenuVisible = (id: NAV_ID_Type, navStatus: Partial<Record<NAV_ID_Type, boolean>>) => (
-  id !== 'nav_play_history' && (id === 'nav_search' || id === 'nav_setting' || (navStatus[id] ?? true))
-)
 const LeaderboardPage = () => {
   const [visible, setVisible] = useState(commonState.navActiveId == 'nav_top')
   const component = useMemo(() => <Leaderboard />, [])
@@ -399,12 +397,7 @@ const SettingPage = () => {
 const Main = () => {
   const pagerViewRef = useRef<ComponentRef<typeof PagerView>>(null);
   const [activeNavId, setActiveNavIdState] = useState(commonState.navActiveId)
-  const navStatus = useSettingValue('common.navStatus'); // 获取菜单显示状态
-
-  // 根据 navStatus 动态生成可见的菜单项、viewMap 和 indexMap
-  const visibleNavs = useMemo(() => {
-    return NAV_MENUS.filter(menu => isMenuVisible(menu.id, navStatus));
-  }, [navStatus]);
+  const visibleNavs = useVisibleMenus()
 
   const { viewMap, indexMap } = useMemo(() => {
     const viewMap: Partial<Record<NAV_ID_Type, number>> = {};
@@ -416,7 +409,12 @@ const Main = () => {
     return { viewMap, indexMap };
   }, [visibleNavs]);
 
-  const activeIndexRef = useRef(viewMap[commonState.navActiveId] ?? 0);
+  // Recreate the native pager at the same logical page after a layout change.
+  const initialIndex = viewMap[commonState.navActiveId] ?? 0
+  const activeIndexRef = useRef(initialIndex)
+  useLayoutEffect(() => {
+    activeIndexRef.current = viewMap[commonState.navActiveId] ?? 0
+  }, [viewMap])
 
   const onPageSelected = useCallback(({ nativeEvent }: PagerViewOnPageSelectedEvent) => {
     activeIndexRef.current = nativeEvent.position;
@@ -470,6 +468,7 @@ const Main = () => {
       nav_top: <LeaderboardPage />,
       nav_love: <MylistPage />,
       nav_daily_rec: <DailyRecPage />,
+      nav_listening_rank: <ListeningRank />,
       nav_followed_artists: <FollowedArtistsPage />,
       nav_subscribed_albums: <SubscribedAlbumsPage />,
       nav_my_playlist: <MyPlaylistPage />,
@@ -489,7 +488,8 @@ const Main = () => {
     <View style={styles.container}>
       <PagerView
         ref={pagerViewRef}
-        initialPage={activeIndexRef.current}
+        key={indexMap.join(',')}
+        initialPage={initialIndex}
         offscreenPageLimit={1}
         onPageSelected={onPageSelected}
         onPageScrollStateChanged={onPageScrollStateChanged}

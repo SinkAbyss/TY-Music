@@ -1,3 +1,4 @@
+import { finishScrobble } from '@/core/player/scrobble'
 import { addPlayedList, clearPlayedList } from '@/core/player/playedList'
 import { pause, playNext } from '@/core/player/player'
 import { setStatusText, setIsPlay } from '@/core/player/playStatus'
@@ -17,6 +18,7 @@ export default async (setting: LX.AppSetting) => {
   }
 
   const handleEnded = () => {
+    finishScrobble()
     // setTimeout(() => {
     if (global.lx.isPlayedStop) {
       setStatusText(global.i18n.t('player__end'))

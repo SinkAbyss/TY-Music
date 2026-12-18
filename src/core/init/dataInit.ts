@@ -9,14 +9,7 @@ import { getDislikeInfo, setDislikeInfo } from '@/core/dislikeList'
 import { unlink } from '@/utils/fs'
 import { TEMP_FILE_PATH } from '@/utils/tools'
 // import { play, playList } from '../player/player'
-import wyUserApi from '@/utils/musicSdk/wy/user'
-import {
-  setWyFollowedArtists,
-  setWyLikedSongs,
-  setWySubscribedAlbums,
-  setWySubscribedPlaylists,
-  setWyUid
-} from '@/store/user/action.ts'
+import { reloadWyAccount } from '../wyAccount'
 import {getDownloadTasks} from "@/utils/data/download.ts";
 import downloadActions from '@/store/download/action';
 // 账户数据请求等待首次续期检查，但不阻塞其他启动任务。
@@ -53,42 +46,9 @@ export default async (appSetting: LX.AppSetting) => {
   // 获取网易云喜欢列表
   if (appSetting['common.wy_cookie']) {
     bootLog('Wy like list init...')
-    void refreshWySession().then(async () => {
-      // 续期后读取最新凭据；期间退出账号则停止加载。
-      const wy_cookie = settingState.setting['common.wy_cookie']
-      if (!wy_cookie) return
-      // 等待账户校验后再加载各列表，防止使用续期前的旧凭据。
-      const uid = await wyUserApi.getUid(wy_cookie)
-      if (settingState.setting['common.wy_cookie'] !== wy_cookie) return
-      setWyUid(uid)
-      void wyUserApi.getLikedSongList(uid, wy_cookie).then((ids: (string | number)[]) => {
-        setWyLikedSongs(ids)
-        bootLog('Wy like list inited.')
-      }).catch((err: Error) => {
-        // 启动期间获取失败也必须处理，避免未捕获的异步异常。
-        bootLog(`Wy like list init failed: ${err.message}`)
-      })
-      void wyUserApi.getAllSublist().then(artists => {
-        setWyFollowedArtists(artists)
-        bootLog('Wy followed artists inited.')
-      }).catch(err => {
-        bootLog(`Wy followed artists init failed: ${err.message}`)
-      })
-      void wyUserApi.getAllSubAlbumList().then(albums => {
-        setWySubscribedAlbums(albums)
-        bootLog('Wy liked albums inited.')
-      }).catch(err => {
-        bootLog(`Wy liked albums init failed: ${err.message}`)
-      })
-      void wyUserApi.getUserPlaylists(uid, wy_cookie).then((playlists: Parameters<typeof setWySubscribedPlaylists>[0]) => {
-        setWySubscribedPlaylists(playlists)
-        bootLog('Wy subscribed playlists inited.')
-      }).catch((err: Error) => {
-        bootLog(`Wy subscribed playlists init failed: ${err.message}`)
-      })
-    }).catch((err: Error) => {
-      bootLog(`Wy like list init failed: ${err.message}`)
-    })
+    void refreshWySession().then(() => reloadWyAccount(settingState.setting['common.wy_cookie']))
+      .catch(() => bootLog('网易云账户初始化失败'))
+
   }
 
   setNavActiveId((await getViewPrevState()).id)

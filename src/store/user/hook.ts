@@ -2,7 +2,14 @@ import { useEffect, useState } from 'react'
 import state from './state'
 
 export const useWyUid = () => {
-  return state.wy_uid;
+  const [uid, setUid] = useState(() => state.wy_uid)
+  useEffect(() => {
+    const update = () => { setUid(state.wy_uid) }
+    global.state_event.on('wyUidChanged', update)
+    update()
+    return () => { global.state_event.off('wyUidChanged', update) }
+  }, [])
+  return uid
 }
 
 export const useIsWyLiked = (songId: string | number) => {

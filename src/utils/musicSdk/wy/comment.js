@@ -1,3 +1,4 @@
+import { parseCookie } from './loginCookie'
 import { httpFetch } from '../../request'
 import { weapi } from './utils/crypto'
 import { dateFormat2 } from '../../index'
@@ -115,6 +116,35 @@ let cursorTools = {
   },
 }
 
+// A timed-out write may already be visible. Never retry a comment automatically.
+async function submitComment(songmid, content, commentId) {
+  const cookie = settingState.setting['common.wy_cookie']
+  if (!cookie) throw new Error('请先登录网易云')
+  const csrf = parseCookie(cookie).get('__csrf') || ''
+  const reply = commentId !== undefined
+  const action = reply ? 'reply' : 'add'
+  const payload = {
+    threadId: 'R_SO_4_' + songmid,
+    content,
+    ...(reply ? { commentId } : {}),
+    csrf_token: csrf,
+  }
+  const { body, statusCode } = await httpFetch('https://music.163.com/weapi/resource/comments/' + action, {
+    method: 'post',
+    headers: {
+      'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/60.0.3112.90 Safari/537.36',
+      origin: 'https://music.163.com',
+      Referer: 'https://music.163.com',
+      cookie,
+    },
+    form: weapi(payload),
+  }).promise
+  if (statusCode === 200 && Number(body?.code) === 200) return body
+  const code = /^-?\d{1,8}$/.test(String(body?.code)) ? String(body.code) : '未知'
+  const hint = (code === '301' || statusCode === 401) ? '，请重新登录网易云' : ''
+  throw new Error(`HTTP ${statusCode}，网易云错误码 ${code}${hint}`)
+}
+
 export default {
   _requestObj: null,
   _requestObj2: null,
@@ -221,64 +251,11 @@ export default {
         : data
     })
   },
-  async sendComment(songmid, content, retryNum = 0) {
-    const cookie = settingState.setting['common.wy_cookie']
-    if (!cookie) throw new Error('未设置Cookie')
-    const threadId = 'R_SO_4_' + songmid
-    const csrfToken = (cookie.match(/_csrf=([^(;|$)]+)/) || [])[1]
-    const requestObj = httpFetch('https://music.163.com/weapi/resource/comments/add', {
-      method: 'post',
-      headers: {
-        'User-Agent':
-          'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/60.0.3112.90 Safari/537.36',
-        origin: 'https://music.163.com',
-        Referer: 'https://music.163.com',
-        cookie,
-      },
-      form: weapi({
-        threadId,
-        content,
-        csrf_token: csrfToken || '',
-      }),
-    })
-    try {
-      const { body, statusCode } = await requestObj.promise
-      if (statusCode != 200 || body.code !== 200) throw new Error(body.message || '发送评论失败')
-      return body
-    } catch (error) {
-      if (retryNum < 2) return this.sendComment(songmid, content, retryNum + 1)
-      throw error
-    }
+  async sendComment(songmid, content) {
+    return submitComment(songmid, content)
   },
-  async replyComment(songmid, content, commentId, retryNum = 0) {
-    const cookie = settingState.setting['common.wy_cookie']
-    if (!cookie) throw new Error('未设置Cookie')
-    const threadId = 'R_SO_4_' + songmid
-    const csrfToken = (cookie.match(/_csrf=([^(;|$)]+)/) || [])[1]
-    const requestObj = httpFetch('https://music.163.com/weapi/resource/comments/reply', {
-      method: 'post',
-      headers: {
-        'User-Agent':
-          'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/60.0.3112.90 Safari/537.36',
-        origin: 'https://music.163.com',
-        Referer: 'https://music.163.com',
-        cookie,
-      },
-      form: weapi({
-        threadId,
-        content,
-        commentId,
-        csrf_token: csrfToken || '',
-      }),
-    })
-    try {
-      const { body, statusCode } = await requestObj.promise
-      if (statusCode != 200 || body.code !== 200) throw new Error(body.message || '回复评论失败')
-      return body
-    } catch (error) {
-      if (retryNum < 2) return this.replyComment(songmid, content, commentId, retryNum + 1)
-      throw error
-    }
+  async replyComment(songmid, content, commentId) {
+    return submitComment(songmid, content, commentId)
   },
   async deleteComment(songmid, commentId, retryNum = 0) {
     const cookie = settingState.setting['common.wy_cookie']
