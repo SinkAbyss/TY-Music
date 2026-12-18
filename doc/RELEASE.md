@@ -4,7 +4,7 @@
 
 ## 测试构建
 
-向 main 推送代码或在 Actions 手动运行 TY Music ARM64。纯文档更新不触发编译。测试 APK 每次使用临时密钥，签名不同的安装包无法相互覆盖。测试和正式版共用包名，切换前先备份歌单及设置。
+向 main 推送代码或在 Actions 手动运行 TY Music ARM64 并留空 release_tag。纯文档更新不触发编译。测试 APK 每次使用临时密钥，签名不同的安装包无法相互覆盖。测试和正式版共用包名，切换前先备份歌单及设置。
 
 ## 首次配置正式签名
 
@@ -22,7 +22,7 @@ bash scripts/setup-signing.sh
 
 1. 在 main 更新 package.json 和 package-lock.json 的版本，递增 versionCode，在 CHANGELOG.md 添加对应的二级标题和更新内容。
 2. 等待 main 测试构建通过，真机验证。核对签名配置和拟发布提交。
-3. 在确认发布时，为该提交推送形如 `v1.0.1` 的标签。推送标签将公开发布，不要用正式标签做测试。
+3. 在 Actions → TY Music ARM64 → Run workflow 选择 `main`，输入与版本完全匹配的 `release_tag`（如 `v1.0.1`），确认后运行，签名通过后会自动创建标签并公开发布。也可直接为该提交推送版本标签。推送标签将公开发布，不要用正式标签做测试。
 4. 工作流校验标签、版本、更新日志和分支历史，构建 ARM64 APK。独立的签名任务校验指纹，随后上传正式 APK 和 SHA256SUMS.txt 至 Releases。缺少签名配置时不会发布。
 5. 下载 Release 附件，使用 `sha256sum -c SHA256SUMS.txt` 和 `apksigner verify --print-certs` 核对完整性与签名。已发布的版本请勿替换文件，修复后递增版本。
 
