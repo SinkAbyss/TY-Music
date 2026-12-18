@@ -23,6 +23,7 @@ const defaultSetting: LX.AppSetting = {
     nav_top: true,
     nav_love: true,
     nav_daily_rec: true,
+    nav_listening_rank: true,
     nav_my_playlist: true,
     nav_followed_artists: true,
     nav_subscribed_albums: true,

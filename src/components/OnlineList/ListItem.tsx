@@ -1,4 +1,4 @@
-import { memo, useRef } from 'react'
+import { createContext, memo, useContext, useRef } from 'react'
 import { View, TouchableOpacity } from 'react-native'
 import Text from '@/components/common/Text'
 import Badge, { type BadgeType } from '@/components/common/Badge'
@@ -14,6 +14,9 @@ import { useIsWyLiked } from '@/store/user/hook'
 import { handleLikeMusic } from './listAction'
 
 export const ITEM_HEIGHT = scaleSizeH(LIST_ITEM_HEIGHT)
+
+// Only rank views supply this data. Keep personal counts out of player and saved song metadata.
+export const RankContext = createContext<ReadonlyMap<string, { position: number, count: number | null, score: number }> | null>(null)
 
 const useQualityTag = (musicInfo: LX.Music.MusicInfoOnline) => {
   const t = useI18n()
@@ -82,6 +85,8 @@ export default memo(
   }) => {
     const theme = useTheme()
     // 展示换源结果，但播放、菜单和多选仍定位原列表条目。
+    const rank = useContext(RankContext)?.get(item.id)
+    const translate = useI18n()
     const displayInfo = item.meta.toggleMusicInfo ?? item
     const isPlaying = playingId === item.id;
     const isSelected = selectedList.includes(item)
@@ -134,7 +139,12 @@ export default memo(
         >
 
 
-          <View style={showCover ? styles.sn : styles.snIndex}>
+          {rank && (
+            <View style={styles.snIndex}>
+              <Text size={12} color={rank.position <= 3 ? theme['c-primary-font'] : theme['c-font-label']}>{rank.position}</Text>
+            </View>
+          )}
+          {(!rank || showCover) && <View style={showCover ? styles.sn : styles.snIndex}>
             {showCover ? (
               <Image url={displayInfo.meta.picUrl} style={styles.albumArt} />
             ) : isPlaying ? (
@@ -144,7 +154,7 @@ export default memo(
                 {index + 1}
               </Text>
             )}
-          </View>
+          </View>}
           <View style={styles.itemInfo}>
             <Text numberOfLines={1} color={isPlaying ? theme['c-primary-font'] : theme['c-font']}>
               {displayInfo.name}
@@ -166,7 +176,12 @@ export default memo(
               </Text>
             </View>
           </View>
-          {isShowInterval ? (
+          {rank ? (
+            <View style={styles.rankStats}>
+              {rank.count != null && <Text size={11} color={theme['c-500']} numberOfLines={1}>{translate('rank_count', { count: rank.count })}</Text>}
+              {rank.score > 0 && <View style={{ height: 3, marginTop: 3, borderRadius: 2, backgroundColor: theme['c-primary-font-active'], width: `${rank.score}%` }} />}
+            </View>
+          ) : isShowInterval ? (
             <Text size={11} color={isPlaying ? theme['c-primary-alpha-200'] : theme['c-500']} numberOfLines={1}>
               {displayInfo.interval}
             </Text>
@@ -219,6 +234,7 @@ const styles = createStyle({
     flexDirection: 'row',
     alignItems: 'center',
   },
+  rankStats: { width: 64, alignItems: 'flex-end' },
   sn: {
     width: 70,
     justifyContent: 'center',

@@ -5,6 +5,7 @@ import Mylist from '../Views/Mylist'
 import Leaderboard from '../Views/Leaderboard'
 import Setting from '../Views/Setting'
 import commonState, { type InitState as CommonState } from '@/store/common/state'
+import ListeningRank from '../Views/ListeningRank'
 import DailyRec from '../Views/DailyRec'
 import MyPlaylist from '../Views/MyPlaylist'
 import SubscribedAlbums from "@/screens/Home/Views/SubscribedAlbums";
@@ -32,6 +33,8 @@ const Main = () => {
     switch (id) {
       case 'nav_play_history':
         return <PlayHistory />
+      case 'nav_listening_rank':
+        return <ListeningRank />
       case 'nav_daily_rec':
         return <DailyRec />
       case 'nav_my_playlist':

@@ -13,6 +13,7 @@ import PagerView, {
 } from 'react-native-pager-view'
 import { setNavActiveId } from '@/core/common'
 import settingState from '@/store/setting/state'
+import ListeningRank from '../Views/ListeningRank'
 import DailyRec from '../Views/DailyRec'
 import MyPlaylist from '../Views/MyPlaylist'
 import FollowedArtists from '../Views/FollowedArtists'
@@ -470,6 +471,7 @@ const Main = () => {
       nav_top: <LeaderboardPage />,
       nav_love: <MylistPage />,
       nav_daily_rec: <DailyRecPage />,
+      nav_listening_rank: <ListeningRank />,
       nav_followed_artists: <FollowedArtistsPage />,
       nav_subscribed_albums: <SubscribedAlbumsPage />,
       nav_my_playlist: <MyPlaylistPage />,
