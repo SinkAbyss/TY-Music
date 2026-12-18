@@ -2,17 +2,14 @@ import { useState, type ReactElement } from 'react'
 import { TouchableOpacity, View } from 'react-native'
 import Svg, { Path } from 'react-native-svg'
 import Text from '@/components/common/Text'
-import { NAV_MENUS, type NAV_ID_Type } from '@/config/constant'
+import type { NAV_MENUS } from '@/config/constant'
 import { useI18n } from '@/lang'
 import { useNavActiveId } from '@/store/common/hook'
-import { useSettingValue } from '@/store/setting/hook'
+import { useVisibleMenus } from './useVisibleMenus'
+import { neteaseIds } from './navOrder'
 import { useTheme } from '@/store/theme/hook'
 import { scaleSizeW } from '@/utils/pixelRatio'
 import { createStyle } from '@/utils/tools'
-
-const neteaseIds = new Set<NAV_ID_Type>([
-  'nav_daily_rec', 'nav_listening_rank', 'nav_followed_artists', 'nav_subscribed_albums', 'nav_my_playlist',
-])
 
 const styles = createStyle({
   row: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 25, paddingVertical: 13 },
@@ -31,10 +28,7 @@ export default function NavMenus({ compact = false, renderItem }: Props) {
   const t = useI18n()
   const theme = useTheme()
   const activeId = useNavActiveId()
-  const navStatus = useSettingValue('common.navStatus')
-  const visible = NAV_MENUS.filter(({ id }) =>
-    id !== 'nav_play_history' && (id === 'nav_search' || id === 'nav_setting' || (navStatus[id] ?? true))
-  )
+  const visible = useVisibleMenus()
   const children = visible.filter(({ id }) => neteaseIds.has(id))
   const active = children.some(({ id }) => id === activeId)
   const [expanded, setExpanded] = useState(active)

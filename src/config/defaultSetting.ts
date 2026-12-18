@@ -18,6 +18,8 @@ const defaultSetting: LX.AppSetting = {
   'common.yt_cookie': '',
   'common.alwaysKeepStatusbarHeight': false,
 
+  'common.navOrder': '',
+  'common.hideNeteaseGroup': false,
   'common.navStatus': {
     nav_songlist: true,
     nav_top: true,

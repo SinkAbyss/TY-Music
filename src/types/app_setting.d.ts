@@ -82,6 +82,8 @@ declare global {
       'common.alwaysKeepStatusbarHeight': boolean
 
 
+      'common.navOrder': string
+      'common.hideNeteaseGroup': boolean
       'common.navStatus': Partial<Record<NAV_ID_Type, boolean>>;
 
       /**

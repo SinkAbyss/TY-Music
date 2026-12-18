@@ -611,5 +611,13 @@
   "album_detail": "Album Detail",
   "nav_my_playlist": "My Playlists",
   "exit_app_tip_double_press": "Press back again to exit",
-  "setting_basic_nav_menu": "Menu Display Settings"
+  "setting_basic_nav_menu": "Sidebar",
+  "sidebar_edit": "Edit order and visibility",
+  "sidebar_hint": "Drag the handle or tap the arrows to reorder",
+  "sidebar_restore": "Reset",
+  "sidebar_up": "Move up",
+  "sidebar_down": "Move down",
+  "sidebar_main": "Main menu",
+  "sidebar_always": "Always",
+  "sidebar_save": "Save"
 }

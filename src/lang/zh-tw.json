@@ -588,5 +588,13 @@
   "setting_download_path_set_success": "下載路徑設定成功",
   "setting_download_path_reset_success": "已恢復預設路徑",
   "exit_app_tip_double_press": "再按一次離開應用",
-  "setting_basic_nav_menu": "菜單顯示設定"
+  "setting_basic_nav_menu": "側邊欄管理",
+  "sidebar_edit": "調整順序與顯示",
+  "sidebar_hint": "按住左側手柄拖動，或點箭頭微調",
+  "sidebar_restore": "恢復預設",
+  "sidebar_up": "上移",
+  "sidebar_down": "下移",
+  "sidebar_main": "一級選單",
+  "sidebar_always": "常顯",
+  "sidebar_save": "儲存"
 }
