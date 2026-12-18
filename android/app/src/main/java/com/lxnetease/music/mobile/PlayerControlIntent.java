@@ -5,7 +5,7 @@ import android.net.Uri;
 import java.util.Locale;
 
 public final class PlayerControlIntent {
-    public static final String ACTION = "com.lxnetease.music.mobile.personal.action.PLAYER_CONTROL";
+    public static final String ACTION = "com.sinkabyss.tymusic.action.PLAYER_CONTROL";
 
     private PlayerControlIntent() {}
 

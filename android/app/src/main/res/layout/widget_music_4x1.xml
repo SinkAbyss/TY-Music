@@ -14,7 +14,7 @@
         android:layout_width="64dp"
         android:layout_height="64dp"
         android:scaleType="centerCrop"
-        android:src="@mipmap/ic_launcher"
+        android:src="@mipmap/ty_launcher"
         android:contentDescription="Album Art"
         android:background="@drawable/widget_album_bg" />
 
@@ -40,7 +40,7 @@
                 android:id="@+id/widget_song_title"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="LX-N Music"
+                android:text="@string/app_name"
                 android:textColor="#FFFFFF"
                 android:textSize="14sp"
                 android:textStyle="bold"

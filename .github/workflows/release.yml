@@ -1,4 +1,4 @@
-name: LX-N Personal ARM64
+name: TY Music ARM64
 on:
   workflow_dispatch:
   push:
@@ -55,13 +55,13 @@ jobs:
           test "${#apk[@]}" = 1
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "${apk[0]}"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "${apk[0]}" > "$RUNNER_TEMP/badging.txt"
-          grep -F "package: name='com.lxnetease.music.mobile.personal'" "$RUNNER_TEMP/badging.txt"
+          grep -F "package: name='com.sinkabyss.tymusic'" "$RUNNER_TEMP/badging.txt"
           grep -F "native-code: 'arm64-v8a'" "$RUNNER_TEMP/badging.txt"
           cd app/build/outputs/apk/release
           sha256sum *arm64-v8a.apk > SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: LXN-Personal-arm64-test
+          name: TY-Music-arm64-test
           path: |
             android/app/build/outputs/apk/release/*arm64-v8a.apk
             android/app/build/outputs/apk/release/SHA256SUMS.txt

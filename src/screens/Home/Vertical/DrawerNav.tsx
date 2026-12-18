@@ -1,3 +1,4 @@
+import TyMark from '../TyMark'
 import { memo } from 'react'
 import { ScrollView, TouchableOpacity, View } from 'react-native'
 import { useI18n } from '@/lang'
@@ -173,9 +174,9 @@ const Header = () => {
       }}
     >
       <View style={styles.header}>
-        <Icon name="logo" color={theme['c-primary-dark-100-alpha-300']} size={28} />
+        <TyMark size={28} />
         <Text style={styles.headerText} size={28} color={theme['c-primary-dark-100-alpha-300']}>
-          LX-N Music
+          TY Music
         </Text>
       </View>
     </View>

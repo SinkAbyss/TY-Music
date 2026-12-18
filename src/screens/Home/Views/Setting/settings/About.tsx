@@ -24,7 +24,7 @@ export default memo(() => {
   return (
     <Section title={t('setting_about')}>
       <View style={styles.part}>
-        <Text style={styles.text}>本个人版基于 LX-N Music，音源合并功能改编自 LX-N-MUSIC-PLUS。LX-N 上游仓库</Text>
+        <Text style={styles.text}>天依音乐（TY Music）由 SinkAbyss 独立维护，是非官方衍生版本。基于 LX-N Music，音源合并功能改编自 LX-N-MUSIC-PLUS。LX-N 上游仓库</Text>
         <TouchableOpacity onPress={openHomePage}>
           <Text style={textLinkStyle}>https://github.com/souvenp/lx-netease-music-mobile</Text>
         </TouchableOpacity>
@@ -58,9 +58,7 @@ export default memo(() => {
       <View style={styles.part}>
         <Text style={styles.text}>
           若在升级新版本时提示「<Text style={styles.boldText}>签名不一致</Text>
-          」，则表明你手机上的旧版本或者将要安装的新版本中
-          <Text style={styles.boldText}>有一方</Text>是「
-          <Text style={styles.boldText}>第三方修改版</Text>」。
+          」，请核对安装包来源和签名，卸载前请先备份本地数据。
         </Text>
       </View>
     </Section>

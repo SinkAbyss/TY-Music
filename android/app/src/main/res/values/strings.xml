@@ -1,4 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">LX-N Music</string>
-    <string name="widget_description">LX-N Widget</string>
+    <string name="app_name">天依音乐</string>
+    <string name="widget_description">天依音乐小组件</string>
 </resources>
