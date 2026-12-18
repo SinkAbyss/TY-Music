@@ -1,69 +1,35 @@
-import { memo } from 'react'
-import {FlatList, type FlatListProps, ScrollView} from 'react-native'
+import { ScrollView, TouchableOpacity, View } from 'react-native'
+import { Icon } from '@/components/common/Icon'
+import Text from '@/components/common/Text'
+import { useTheme } from '@/store/theme/hook'
+import { useI18n } from '@/lang'
+import Main, { type LayoutProps } from '../Main'
+import NavList from '../Horizontal/NavList'
 
-import Basic from '../settings/Basic'
-import Player from '../settings/Player'
-import LyricDesktop from '../settings/LyricDesktop'
-import Search from '../settings/Search'
-import List from '../settings/List'
-import Sync from '../settings/Sync'
-import Download from '../settings/Download'
-import Backup from '../settings/Backup'
-import Other from '../settings/Other'
-import Version from '../settings/Version'
-import About from '../settings/About'
-import { createStyle } from '@/utils/tools'
-import { SETTING_SCREENS, type SettingScreenIds } from '../Main'
-
-type FlatListType = FlatListProps<SettingScreenIds>
-
-const styles = createStyle({
-  content: {
-    paddingLeft: 15,
-    paddingRight: 15,
-    paddingTop: 15,
-    paddingBottom: 15,
-    flex: 0,
-  },
-})
-
-const ListItem = memo(
-  ({ id }: { id: SettingScreenIds }) => {
-    switch (id) {
-      case 'player':
-        return <Player />
-      case 'lyric_desktop':
-        return <LyricDesktop />
-      case 'search':
-        return <Search />
-      case 'list':
-        return <List />
-      case 'download':
-        return <Download />
-      case 'sync':
-        return <Sync />
-      case 'backup':
-        return <Backup />
-      case 'other':
-        return <Other />
-      case 'version':
-        return <Version />
-      case 'about':
-        return <About />
-      case 'basic':
-        return <Basic />
-    }
-  },
-  () => true
-)
-
-export default () => {
-  const renderItem: FlatListType['renderItem'] = ({ item }) => <ListItem id={item} />
-  const getkey: FlatListType['keyExtractor'] = (item) => item
-
+export default function Vertical({ selected, onSelect, onBack }: LayoutProps) {
+  const theme = useTheme()
+  const t = useI18n()
   return (
-    <ScrollView keyboardShouldPersistTaps={'always'} contentContainerStyle={styles.content}>
-      {SETTING_SCREENS.map(id => <ListItem id={id} key={id} />)}
-    </ScrollView>
+    <View style={{ flex: 1 }}>
+      <View style={{ flex: 1, display: selected ? 'none' : 'flex' }}>
+        <NavList selected={selected} onSelect={onSelect} />
+      </View>
+      {selected && (
+        <View style={{ flex: 1 }}>
+          <TouchableOpacity
+            onPress={onBack}
+            accessibilityRole="button"
+            accessibilityLabel={t('back') + ' · ' + t('nav_setting')}
+            style={{ minHeight: 48, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, alignSelf: 'flex-start' }}
+          >
+            <Icon name="chevron-left" size={18} color={theme['c-primary-font']} />
+            <Text size={15} color={theme['c-primary-font']} style={{ marginLeft: 4 }}>{t('nav_setting')}</Text>
+          </TouchableOpacity>
+          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 15, paddingBottom: 24 }}>
+            <Main id={selected} />
+          </ScrollView>
+        </View>
+      )}
+    </View>
   )
 }

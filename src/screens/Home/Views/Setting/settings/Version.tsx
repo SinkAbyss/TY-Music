@@ -1,5 +1,6 @@
 import { memo, useState } from 'react'
 import { TouchableOpacity } from 'react-native'
+import { useI18n } from '@/lang'
 import Section from '../components/Section'
 import Text from '@/components/common/Text'
 import { useTheme } from '@/store/theme/hook'
@@ -8,6 +9,7 @@ import { getVersionInfo, downloadNewVersion } from '@/utils/version'
 import { releases } from '@/utils/tyRelease'
 
 export default memo(() => {
+  const t = useI18n()
   const theme = useTheme()
   const [next, setNext] = useState('')
   const [busy, setBusy] = useState(false)
@@ -42,7 +44,7 @@ export default memo(() => {
   }
 
   return (
-    <Section title="版本信息">
+    <Section title={t('setting_version')}>
       <Text>天依音乐 · TY Music · {process.versions.app}</Text>
       <TouchableOpacity disabled={busy} onPress={run} style={{ paddingVertical: 12 }}>
         <Text color={theme['c-primary-font']}>{next ? '下载并安装 ' + next : '检查更新'}</Text>

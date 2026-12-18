@@ -1,9 +1,6 @@
-import { forwardRef, useImperativeHandle, useMemo, useState } from 'react'
-
-import Basic from './settings/Basic'
+import Basic, { Appearance, NetEase, Sources } from './settings/Basic'
 import Player from './settings/Player'
 import LyricDesktop from './settings/LyricDesktop'
-import Search from './settings/Search'
 import List from './settings/List'
 import Download from './settings/Download'
 import Sync from './settings/Sync'
@@ -12,71 +9,38 @@ import Other from './settings/Other'
 import Version from './settings/Version'
 import About from './settings/About'
 
-export const SETTING_SCREENS = [
-  'basic',
-  'player',
-  'lyric_desktop',
-  // 'search',
-  'list',
-  'download',
-  'sync',
-  'backup',
-  'other',
-  'version',
-  'about',
+export const pages = {
+  player: [Player, 'play-outline', 'setting_h_player'],
+  lyric_desktop: [LyricDesktop, 'lyric-on'],
+  netease: [NetEase, 'music_time', 'setting_h_netease'],
+  sources: [Sources, 'album', 'setting_h_sources'],
+  appearance: [Appearance, 'menu', 'setting_h_appearance'],
+  list: [List, 'list-order'],
+  basic: [Basic, 'setting', 'setting_h_basic'],
+  download: [Download, 'download-2'],
+  sync: [Sync, 'list-loop'],
+  backup: [Backup, 'sd-card'],
+  other: [Other, 'slider', 'setting_h_other'],
+  version: [Version, 'available_updates'],
+  about: [About, 'help'],
+} as const
+
+export type SettingScreenIds = keyof typeof pages
+export const groups = [
+  ['setting_group_music', ['player', 'lyric_desktop', 'netease', 'sources']],
+  ['setting_group_app', ['appearance', 'list', 'basic']],
+  ['setting_group_data', ['download', 'sync', 'backup', 'other', 'version', 'about']],
 ] as const
 
-export type SettingScreenIds = (typeof SETTING_SCREENS)[number]
+export const SETTING_SCREENS = Object.keys(pages) as SettingScreenIds[]
 
-// interface MainProps {
-//   onUpdateActiveId: (id: string) => void
-// }
-export interface MainType {
-  setActiveId: (id: SettingScreenIds) => void
+export interface LayoutProps {
+  selected: SettingScreenIds | null
+  onSelect: (id: SettingScreenIds) => void
+  onBack: () => void
 }
 
-const Main = forwardRef<MainType, {}>((props, ref) => {
-  const [id, setId] = useState(global.lx.settingActiveId)
-
-  useImperativeHandle(ref, () => ({
-    setActiveId(id) {
-      requestAnimationFrame(() => {
-        requestAnimationFrame(() => {
-          setId(id)
-        })
-      })
-    },
-  }))
-
-  const component = useMemo(() => {
-    switch (id) {
-      case 'player':
-        return <Player />
-      case 'lyric_desktop':
-        return <LyricDesktop />
-      case 'search':
-        return <Search />
-      case 'list':
-        return <List />
-      case 'download':
-        return <Download />
-      case 'sync':
-        return <Sync />
-      case 'backup':
-        return <Backup />
-      case 'other':
-        return <Other />
-      case 'version':
-        return <Version />
-      case 'about':
-        return <About />
-      case 'basic':
-      default:
-        return <Basic />
-    }
-  }, [id])
-
-  return component
-})
-
-export default Main
+export default function Main({ id }: { id: SettingScreenIds }) {
+  const Page = pages[id][0]
+  return <Page />
+}
