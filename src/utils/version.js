@@ -3,34 +3,37 @@ import { version as installed } from '../../package.json'
 import { downloadFile, temporaryDirectoryPath } from '@/utils/fs'
 import { getSupportedAbis, installApk } from '@/utils/nativeModules/utils'
 import { APP_PROVIDER_NAME } from '@/config/constant'
-import { parseRelease, repo } from './tyRelease'
+import { parseRelease, selectRelease, repo } from './tyRelease'
 
 let verified
 let downloading = false
 
-export async function getVersionInfo() {
+export const betaBuild = installed.includes('-beta.')
+
+export async function getVersionInfo(includeBeta = betaBuild) {
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), 15000)
   try {
-    const response = await fetch('https://api.github.com/repos/' + repo + '/releases/latest', {
+    const response = await fetch('https://api.github.com/repos/' + repo + (includeBeta ? '/releases?per_page=100' : '/releases/latest'), {
       headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'TY-Music-Android' },
       signal: controller.signal,
     })
     if (response.status === 404) return { version: installed, desc: '', history: [], available: false, empty: true }
     if (!response.ok) throw new Error('Release lookup failed')
-    return parseRelease(await response.json(), installed)
+    const data = await response.json()
+    return includeBeta ? selectRelease(data, installed) : parseRelease(data, installed)
   } finally {
     clearTimeout(timer)
   }
 }
 
-export async function downloadNewVersion(version, onDownload = (total, current) => {}) {
+export async function downloadNewVersion(version, onDownload = (total, current) => {}, includeBeta = betaBuild) {
   if (downloading) throw new Error('Already downloading')
   downloading = true
   verified = null
   let path
   try {
-    const release = await getVersionInfo()
+    const release = await getVersionInfo(includeBeta)
     if (!release.available || version !== release.version) throw new Error('Release changed')
     if (!(await getSupportedAbis()).includes('arm64-v8a')) throw new Error('Unsupported ABI')
     path = temporaryDirectoryPath + '/TY-Music-' + version + '.apk'

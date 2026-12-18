@@ -21,6 +21,20 @@ for (const patch of [{ draft: true }, { prerelease: true }, { tag_name: 'v1.10.0
   { assets: [{ ...asset, digest: null }] }, { assets: [{ ...asset, browser_download_url: 'https://example.org/test.apk' }] }]) {
   assert.throws(() => parseRelease({ ...data, ...patch }, '1.0.0'))
 }
+const beta = '1.1.0-beta.1'
+const betaName = 'TY-Music-v' + beta + '-arm64-v8a.apk'
+const preview = { tag_name: 'v' + beta, prerelease: true, assets: [{ ...asset, name: betaName,
+  browser_download_url: releases + '/download/v' + beta + '/' + betaName }] }
+assert.ok(isNewer(beta, '1.0.1'))
+assert.ok(isNewer('1.1.0-beta.10', '1.1.0-beta.2'))
+assert.ok(isNewer('1.1.0', beta))
+assert.ok(!isNewer(beta, '1.1.0'))
+assert.throws(() => isNewer('1.1.0-beta.0', beta))
+assert.throws(() => parseRelease(preview, '1.0.1'))
+assert.equal(api.selectRelease([preview], '1.0.1').version, beta)
+assert.equal(api.selectRelease([preview], beta).available, false)
+assert.equal(api.selectRelease([data, preview], beta).version, '1.10.0')
+assert.throws(() => api.selectRelease([{ ...preview, assets: [] }], '1.0.1'))
 async function test() {
   let digest = 'b'.repeat(64), installs = 0, removed = 0, bytesWritten = 42
   const updater = load('version', {
@@ -42,6 +56,9 @@ async function test() {
   bytesWritten = 42
   await updater.downloadNewVersion('1.10.0')
   assert.equal(installs, 1)
+  global.fetch = async () => ({ ok: true, json: async () => [preview] })
+  await updater.downloadNewVersion(beta, undefined, true)
+  assert.equal(installs, 2)
   console.log('Release checks passed')
 }
 test().catch(error => { console.error(error); process.exitCode = 1 })

@@ -1,6 +1,6 @@
 const fs = require('node:fs')
 const { version } = require('../package.json')
-if (!/^\d+\.\d+\.\d+$/.test(version) || process.argv[2] !== 'v' + version) {
+if (!/^\d+\.\d+\.\d+(?:-beta\.[1-9]\d*)?$/.test(version) || process.argv[2] !== 'v' + version) {
   throw new Error('Expected v' + version)
 }
 const sections = fs.readFileSync('CHANGELOG.md', 'utf8').split(/^## /m)
