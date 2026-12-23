@@ -74,7 +74,16 @@ jobs:
           keytool -genkeypair -keystore "$ORG_GRADLE_PROJECT_MYAPP_UPLOAD_STORE_FILE" -storepass:env ORG_GRADLE_PROJECT_MYAPP_UPLOAD_STORE_PASSWORD -alias personal -keyalg RSA -keysize 3072 -validity 3650 -dname "CN=TY Music Test"
           export NODE_OPTIONS=--max-old-space-size=2048
           trap 'for file in hs_err_pid*.log; do if [[ -f "$file" ]]; then head -n 18 "$file"; fi; done' ERR
+          extra_gradle_args=()
+          expected_package="com.sinkabyss.tymusic"
+          expected_label="天依音乐"
+          if [[ -z "${RELEASE_TAG:-}" ]]; then
+            extra_gradle_args+=("-PTY_TEST_BUILD=true")
+            expected_package="com.sinkabyss.tymusic.test"
+            expected_label="天依音乐测试"
+          fi
           bash gradlew :app:assembleRelease -PreactNativeArchitectures=arm64-v8a \
+            "${extra_gradle_args[@]}" \
             --no-parallel --max-workers=1 --no-daemon \
             -Pkotlin.compiler.execution.strategy=in-process \
             -Dorg.gradle.jvmargs="-Xmx3072m -XX:MaxMetaspaceSize=1024m -XX:ActiveProcessorCount=2 -XX:TieredStopAtLevel=1 -XX:+UseParallelGC"
@@ -82,13 +91,13 @@ jobs:
           test "${#apk[@]}" = 1
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "${apk[0]}"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "${apk[0]}" > "$RUNNER_TEMP/badging.txt"
-          grep -F "package: name='com.sinkabyss.tymusic'" "$RUNNER_TEMP/badging.txt"
+          grep -F "package: name='${expected_package}'" "$RUNNER_TEMP/badging.txt"
           grep -F "native-code: 'arm64-v8a'" "$RUNNER_TEMP/badging.txt"
           version=$(node -p "require('../package.json').version")
           code=$(node -p "require('../package.json').versionCode * 1000 + 3")
           grep -F "versionCode='$code'" "$RUNNER_TEMP/badging.txt"
           grep -F "versionName='$version'" "$RUNNER_TEMP/badging.txt"
-          grep -F "application-label:'天依音乐'" "$RUNNER_TEMP/badging.txt"
+          grep -F "application-label:'${expected_label}'" "$RUNNER_TEMP/badging.txt"
           cd app/build/outputs/apk/release
           if [[ -n "$RELEASE_TAG" ]]; then
             cp "$GITHUB_WORKSPACE/release-notes.md" .

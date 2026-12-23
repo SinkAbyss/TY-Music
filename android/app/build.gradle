@@ -100,7 +100,8 @@ def getNpmPackageJson() {
 def npmPackageJson = getNpmPackageJson()
 def verCode = npmPackageJson["versionCode"]
 def verName = npmPackageJson["version"]
-def applicationName = "TY-Music"
+def isTestBuild = project.hasProperty('TY_TEST_BUILD') && project.property('TY_TEST_BUILD').toString() == 'true'
+def applicationName = isTestBuild ? "TY-Music-test" : "TY-Music"
 
 android {
     ndkVersion rootProject.ext.ndkVersion
@@ -110,7 +111,8 @@ android {
 
     namespace "com.lxnetease.music.mobile"
     defaultConfig {
-        applicationId "com.sinkabyss.tymusic"
+        applicationId isTestBuild ? "com.sinkabyss.tymusic.test" : "com.sinkabyss.tymusic"
+        manifestPlaceholders = [appLabel: isTestBuild ? "天依音乐测试" : "@string/app_name"]
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode verCode

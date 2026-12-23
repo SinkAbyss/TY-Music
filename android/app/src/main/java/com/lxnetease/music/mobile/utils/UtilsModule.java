@@ -191,12 +191,13 @@ public class UtilsModule extends ReactContextBaseJavaModule {
     if (Build.VERSION.SDK_INT >= 24) {
       // API24 and up has a package installer that can handle FileProvider content:// URIs
       Uri contentUri;
+      String authority = getReactApplicationContext().getPackageName() + ".provider";
       try {
-        contentUri = FileProvider.getUriForFile(getReactApplicationContext(), fileProviderAuthority, file);
+        contentUri = FileProvider.getUriForFile(getReactApplicationContext(), authority, file);
       } catch (Exception e) {
         // FIXME should be a Promise.reject really
-        Log.e("Utils", "installApk exception with authority name '" + fileProviderAuthority + "'", e);
-        promise.reject("Utils", "installApk exception with authority name '" + fileProviderAuthority + "'");
+        Log.e("Utils", "installApk exception with authority name '" + authority + "'", e);
+        promise.reject("Utils", "installApk exception with authority name '" + authority + "'");
         return;
         // throw e;
       }
