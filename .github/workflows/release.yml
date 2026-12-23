@@ -7,7 +7,7 @@ on:
         type: string
         required: false
   push:
-    branches: [main]
+    branches: [main, 'feat/**']
     tags: ['v*']
     paths-ignore: ['**/*.md', 'doc/**']
 permissions:
