@@ -1,4 +1,5 @@
 import { isOneDriveMusicInfo } from '@/core/oneDrive/utils'
+import { resolvePortableLocalPath } from '@/core/localMusic'
 import {
   getListeningLogIndex,
   getListeningLogMonth,
@@ -48,6 +49,18 @@ let activeSession: ActiveListeningSession | null = null
 let storageQueue: Promise<void> = Promise.resolve()
 let sessionSeq = 0
 let cachedOverview: LX.Player.ListeningOverview | null = null
+let cachedSongStatsMap: Map<string, LX.Player.SongListeningStats> | null = null
+
+const invalidateCaches = () => {
+  cachedOverview = null
+  cachedSongStatsMap = null
+}
+
+const normalizeSongLookupId = (songId: string): string => {
+  const trimmed = String(songId || '').trim()
+  if (!trimmed) return ''
+  return trimmed.startsWith('content://') ? resolvePortableLocalPath(trimmed) : trimmed
+}
 
 const isValidTimestamp = (ts: number): boolean => {
   if (!Number.isFinite(ts) || ts <= 0 || ts > MAX_VALID_TIMESTAMP_MS) return false
@@ -238,7 +251,7 @@ const mergeLegacyGroupsInternal = async (
     seededFromPlayHistory: true,
   }
   await saveListeningLogIndex(nextIndex)
-  if (changed) cachedOverview = null
+  if (changed) invalidateCaches()
   return { index: nextIndex, changed }
 }
 
@@ -307,7 +320,7 @@ const upsertRecordInternal = async (
     await saveListeningLogIndex(index)
   }
 
-  cachedOverview = null
+  invalidateCaches()
   emitUpdated()
 }
 
@@ -624,6 +637,152 @@ export const computeListeningOverview = (
   }
 }
 
+export const computeSongListeningStats = (
+  records: LX.Player.ListeningLogRecord[],
+  songId: string
+): LX.Player.SongListeningStats => {
+  const targetId = normalizeSongLookupId(songId)
+  if (!targetId) {
+    return {
+      songId: '',
+      playCount: 0,
+      totalSeconds: 0,
+      firstPlayedAt: null,
+      lastPlayedAt: null,
+    }
+  }
+
+  let playCount = 0
+  let totalSeconds = 0
+  let firstPlayedAt: number | null = null
+  let lastPlayedAt: number | null = null
+
+  for (const item of records) {
+    if (!item || normalizeSongLookupId(item.songId) !== targetId) continue
+    playCount++
+    totalSeconds += Math.max(0, Number(item.listenedSec) || 0)
+    const ts = Number(item.playedAt)
+    if (isValidTimestamp(ts)) {
+      if (firstPlayedAt === null || ts < firstPlayedAt) firstPlayedAt = ts
+      if (lastPlayedAt === null || ts > lastPlayedAt) lastPlayedAt = ts
+    }
+  }
+
+  return {
+    songId: targetId,
+    playCount,
+    totalSeconds,
+    firstPlayedAt,
+    lastPlayedAt,
+  }
+}
+
+const buildSongStatsCache = (
+  records: LX.Player.ListeningLogRecord[]
+): Map<string, LX.Player.SongListeningStats> => {
+  const map = new Map<string, LX.Player.SongListeningStats>()
+  for (const item of records) {
+    if (!item) continue
+    const key = normalizeSongLookupId(item.songId)
+    if (!key) continue
+    let entry = map.get(key)
+    if (!entry) {
+      entry = {
+        songId: key,
+        playCount: 0,
+        totalSeconds: 0,
+        firstPlayedAt: null,
+        lastPlayedAt: null,
+      }
+      map.set(key, entry)
+    }
+    entry.playCount++
+    entry.totalSeconds += Math.max(0, Number(item.listenedSec) || 0)
+    const ts = Number(item.playedAt)
+    if (isValidTimestamp(ts)) {
+      if (entry.firstPlayedAt === null || ts < entry.firstPlayedAt) entry.firstPlayedAt = ts
+      if (entry.lastPlayedAt === null || ts > entry.lastPlayedAt) entry.lastPlayedAt = ts
+    }
+  }
+  return map
+}
+
+export const formatFirstListenMoment = (
+  timestamp: number
+): { period: string; timeText: string } => {
+  if (!isValidTimestamp(timestamp)) return { period: '', timeText: '' }
+  const date = new Date(timestamp)
+  const month = date.getMonth() + 1
+  const hour = date.getHours()
+
+  const season =
+    month >= 3 && month <= 5
+      ? '春日'
+      : month >= 6 && month <= 8
+        ? '长夏'
+        : month >= 9 && month <= 11
+          ? '秋日'
+          : '冬日'
+
+  const slot =
+    hour >= 5 && hour <= 8
+      ? '清晨'
+      : hour >= 9 && hour <= 11
+        ? '上午'
+        : hour >= 12 && hour <= 13
+          ? '午间'
+          : hour >= 14 && hour <= 17
+            ? '午后'
+            : hour >= 18 && hour <= 20
+              ? '傍晚'
+              : hour >= 21 && hour <= 23
+                ? '晚上'
+                : '深夜'
+
+  const y = date.getFullYear()
+  const m = `${month}`.padStart(2, '0')
+  const d = `${date.getDate()}`.padStart(2, '0')
+  const hh = `${hour}`.padStart(2, '0')
+  const mm = `${date.getMinutes()}`.padStart(2, '0')
+
+  return {
+    period: `${season}的${slot}`,
+    timeText: `${y}.${m}.${d} ${hh}:${mm}`,
+  }
+}
+
+export const getSongListeningStats = async (
+  songId: string
+): Promise<LX.Player.SongListeningStats> => {
+  const targetId = normalizeSongLookupId(songId)
+  if (!targetId) {
+    return {
+      songId: '',
+      playCount: 0,
+      totalSeconds: 0,
+      firstPlayedAt: null,
+      lastPlayedAt: null,
+    }
+  }
+  if (cachedSongStatsMap) {
+    const hit = cachedSongStatsMap.get(targetId)
+    return hit
+      ? { ...hit }
+      : { songId: targetId, playCount: 0, totalSeconds: 0, firstPlayedAt: null, lastPlayedAt: null }
+  }
+  return enqueueStorageOp(async () => {
+    if (!cachedSongStatsMap) {
+      const records = await readAllLogsInternal()
+      cachedOverview = computeListeningOverview(records)
+      cachedSongStatsMap = buildSongStatsCache(records)
+    }
+    const hit = cachedSongStatsMap.get(targetId)
+    return hit
+      ? { ...hit }
+      : { songId: targetId, playCount: 0, totalSeconds: 0, firstPlayedAt: null, lastPlayedAt: null }
+  })
+}
+
 const readAllLogsInternal = async (): Promise<LX.Player.ListeningLogRecord[]> => {
   const index = await ensureSeededInternal()
   const generation = normalizeGeneration(index.generation)
@@ -662,11 +821,13 @@ export const getListeningLogsByDay = async (
 }
 
 export const getListeningOverview = async (): Promise<LX.Player.ListeningOverview> => {
+  if (cachedOverview) return { ...cachedOverview }
   return enqueueStorageOp(async () => {
     if (cachedOverview) return { ...cachedOverview }
     const records = await readAllLogsInternal()
     const overview = computeListeningOverview(records)
     cachedOverview = overview
+    cachedSongStatsMap = buildSongStatsCache(records)
     return { ...overview }
   })
 }
@@ -711,6 +872,7 @@ export const replaceAllListeningLogs = async (
     }
 
     cachedOverview = computeListeningOverview(validRecords)
+    cachedSongStatsMap = buildSongStatsCache(validRecords)
     emitUpdated()
     return validRecords.length
   })

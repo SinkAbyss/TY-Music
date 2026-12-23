@@ -1,4 +1,4 @@
-import { LIST_IDS } from '@/config/constant'
+import { LIST_IDS, storageDataPrefix } from '@/config/constant'
 import {
   createList,
   getListMusics,
@@ -6,8 +6,19 @@ import {
   overwriteListFull,
   overwriteListMusics,
 } from '@/core/list'
-import { updateSetting } from '@/core/common'
-import { filterSensitiveSettingsForSync, getAllDataForSync } from '@/core/sync/syncHelpers'
+import { setLanguage as applyLanguage } from '@/lang/i18n'
+import { setApiSource } from '@/core/apiSource'
+import { getAllDataForSync } from '@/core/sync/syncHelpers'
+import {
+  normalizeBackupSearchHistory,
+  normalizeBackupSettingsForRestore,
+  normalizeLocalBackupDownloadTasks,
+  upgradeRestoredListsLocalPaths,
+  upgradeRestoredPlayHistoryLocalPaths,
+  validateBackupLists,
+  validateBackupUserApis,
+  validateBackupUserThemes,
+} from '@/core/backupData'
 import { overwriteUserApis } from '@/core/userApi'
 import {
   getAllListeningLogs,
@@ -15,13 +26,82 @@ import {
   replaceAllListeningLogs,
   validateListeningLogsForRestore,
 } from '@/core/player/listeningLog'
+import { overwirteDislikeInfo } from '@/core/dislikeList'
+import { clearLocalMusicCache } from '@/core/localMusicCache'
+import { normalizeLocalMusicPathsForBackup, resolvePortableLocalPath } from '@/core/localMusic'
+import { applyTheme } from '@/core/theme'
+import { reloadWyAccount } from '@/core/wyAccount'
+import { setWyCookie } from '@/core/wySession'
+import { getTheme, replaceUserThemes } from '@/theme/themes'
+import { saveDataAtomic } from '@/plugins/storage'
 import { filterMusicList, fixNewMusicInfoQuality, toNewMusicInfo } from '@/utils'
-import { savePlayHistory } from '@/utils/data'
-import { normalizeRemoteSyncedDownloadTasks, saveDownloadTasks } from '@/utils/data/download'
+import {
+  existsFile,
+  mkdir,
+  privateStorageDirectoryPath,
+  readFile,
+  stat,
+  unlink,
+  writeFile,
+} from '@/utils/fs'
+import {
+  getDislikeListRules,
+  getFontSize,
+  getSearchHistory,
+  getUserTheme,
+  saveFontSize,
+  savePlayHistory,
+  saveSearchHistoryAtomic,
+} from '@/utils/data'
+import { saveDownloadTasks } from '@/utils/data/download'
 import { log } from '@/utils/log'
 import { confirmDialog, handleReadFile, handleSaveFile, showImportTip, toast } from '@/utils/tools'
+import commonActions from '@/store/common/action'
 import listState from '@/store/list/state'
 import downloadState from '@/store/download/state'
+import searchActions from '@/store/search/action'
+import settingActions from '@/store/setting/action'
+import settingState from '@/store/setting/state'
+
+const BG_PIC_DIR = `${privateStorageDirectoryPath}/backgrounds`
+const MAX_BACKUP_BG_BYTES = 10 * 1024 * 1024
+const SAFE_BG_EXT_RXP = /^(jpg|jpeg|png|webp)$/i
+
+const readCustomBgForBackup = async (
+  rawPath?: string
+): Promise<{ pic?: { ext: string; base64: string }; skippedReason?: string }> => {
+  if (!rawPath) return {}
+  const fsPath = rawPath.startsWith('file://') ? rawPath.slice('file://'.length) : rawPath
+  try {
+    if (!(await existsFile(fsPath))) return { skippedReason: '背景图片文件不存在，未打包进备份' }
+    const info = await stat(fsPath)
+    if (!info || info.size <= 0) return { skippedReason: '背景图片不可读，未打包进备份' }
+    if (info.size > MAX_BACKUP_BG_BYTES) {
+      return { skippedReason: '自定义背景图超过 10MB，未打包进备份' }
+    }
+    const rawExt = fsPath.split('.').pop()?.split('?')[0]?.toLowerCase() || 'jpg'
+    const ext = SAFE_BG_EXT_RXP.test(rawExt) ? rawExt : 'jpg'
+    const base64 = await readFile(fsPath, 'base64')
+    if (!base64) return { skippedReason: '背景图片读取为空，未打包进备份' }
+    return { pic: { ext, base64 } }
+  } catch {
+    return { skippedReason: '背景图片读取失败，未打包进备份' }
+  }
+}
+
+const stageCustomBgFromBackup = async (
+  customBgPic: LX.ConfigFile.AllDataV3['data']['customBgPic']
+): Promise<{ uri: string; fsPath: string } | null> => {
+  if (!customBgPic || typeof customBgPic.base64 !== 'string' || !customBgPic.base64) return null
+  const ext =
+    typeof customBgPic.ext === 'string' && SAFE_BG_EXT_RXP.test(customBgPic.ext)
+      ? customBgPic.ext.toLowerCase()
+      : 'jpg'
+  await mkdir(BG_PIC_DIR)
+  const nextFsPath = `${BG_PIC_DIR}/bg_restored_${Date.now()}.${ext}`
+  await writeFile(nextFsPath, customBgPic.base64, 'base64')
+  return { uri: `file://${nextFsPath}`, fsPath: nextFsPath }
+}
 
 const getAllLists = async () => {
   const lists = []
@@ -174,34 +254,158 @@ const showConfirm = async () => {
 const importBackupData = async (data: LX.ConfigFile.AllDataV3['data']) => {
   if (!(await showConfirm())) return true
 
-  // 写入任何本机数据前先校验长期听歌档案，避免备份损坏时把歌单和近期历史半途覆写。
+  // 写入任何本机数据前先完成全部结构校验，避免损坏备份半途覆写本机数据。
   if (Array.isArray(data.listeningLogs)) {
     validateListeningLogsForRestore(data.listeningLogs)
   }
+  const userThemes = validateBackupUserThemes(data.userThemes)
+  const validLists = validateBackupLists(data.lists)
+  const validUserApis = validateBackupUserApis(data.userApis)
 
-  if (data.lists) await overwriteListFull(data.lists)
+  const normalizedSettingsResult = data.settings
+    ? normalizeBackupSettingsForRestore(data.settings)
+    : { settings: {} as Partial<LX.AppSetting>, hasUnmappedContentPaths: false }
+  const nextSettings: Partial<LX.AppSetting> = { ...normalizedSettingsResult.settings }
 
-  if (Array.isArray(data.playHistory)) {
-    await savePlayHistory(data.playHistory)
-    global.app_event.playHistoryUpdated()
+  const prevBgPath = settingState.setting['theme.customBgPicPath']
+  const stagedBg = await stageCustomBgFromBackup(data.customBgPic)
+  if (stagedBg) {
+    nextSettings['theme.customBgPicPath'] = stagedBg.uri
+  } else if (
+    typeof nextSettings['theme.customBgPicPath'] === 'string' &&
+    nextSettings['theme.customBgPicPath']
+  ) {
+    const rawBg = nextSettings['theme.customBgPicPath']
+    const fsPath = rawBg.startsWith('file://') ? rawBg.slice('file://'.length) : rawBg
+    const exists = await existsFile(fsPath).catch(() => false)
+    if (!exists) {
+      nextSettings['theme.customBgPicPath'] = ''
+    }
   }
 
-  if (Array.isArray(data.listeningLogs)) {
-    await replaceAllListeningLogs(data.listeningLogs)
-  } else if (Array.isArray(data.playHistory)) {
-    await importLegacyPlayHistoryToListeningLogs(data.playHistory)
+  try {
+    if (validLists) {
+      await overwriteListFull(upgradeRestoredListsLocalPaths(validLists))
+    }
+
+    if (Array.isArray(data.playHistory)) {
+      await savePlayHistory(upgradeRestoredPlayHistoryLocalPaths(data.playHistory))
+      global.app_event.playHistoryUpdated()
+    }
+
+    if (Array.isArray(data.listeningLogs)) {
+      await replaceAllListeningLogs(data.listeningLogs)
+    } else if (Array.isArray(data.playHistory)) {
+      await importLegacyPlayHistoryToListeningLogs(data.playHistory)
+    }
+
+    if (Array.isArray(data.downloadTasks)) {
+      const tasks = normalizeLocalBackupDownloadTasks(data.downloadTasks)
+      downloadState.tasks = tasks
+      await saveDownloadTasks(tasks)
+      global.app_event.download_list_changed()
+    }
+
+    if (userThemes) {
+      await replaceUserThemes(userThemes)
+    }
+
+    if (typeof data.fontSize === 'number' && Number.isFinite(data.fontSize) && data.fontSize > 0) {
+      await saveFontSize(data.fontSize)
+      commonActions.setFontSize(data.fontSize)
+    }
+
+    if (typeof data.dislikeRules === 'string') {
+      await overwirteDislikeInfo(data.dislikeRules)
+    }
+
+    const searchHistory = normalizeBackupSearchHistory(data.searchHistory)
+    if (searchHistory) {
+      await saveSearchHistoryAtomic(searchHistory)
+      searchActions.setHistoryWord(searchHistory)
+    }
+
+    if (validUserApis) await overwriteUserApis(validUserApis)
+
+    const prevCookie = settingState.setting['common.wy_cookie']
+    const prevLocalPaths = settingState.setting['localMusic.paths']
+    const prevDownloadPath = settingState.setting['download.path']
+    const hasSettings = Object.keys(nextSettings).length > 0
+
+    if (hasSettings) {
+      const nextCookie =
+        'common.wy_cookie' in nextSettings
+          ? String(nextSettings['common.wy_cookie'] ?? '')
+          : undefined
+      const settingsToPersist = { ...nextSettings }
+      delete settingsToPersist['common.wy_cookie']
+
+      if (Object.keys(settingsToPersist).length > 0) {
+        settingActions.updateSetting(settingsToPersist)
+      }
+
+      if (nextCookie !== undefined) {
+        await setWyCookie(nextCookie).catch(() => {})
+      }
+
+      // 单次原子落盘，避免恢复后立即重启丢失设置。
+      await saveDataAtomic(storageDataPrefix.setting, settingState.setting)
+
+      if (nextSettings['common.langId']) {
+        const langId = nextSettings['common.langId']
+        global.state_event.languageChanged(langId)
+        requestAnimationFrame(() => {
+          applyLanguage(langId)
+        })
+      }
+
+      if (
+        nextSettings['localMusic.paths'] !== prevLocalPaths ||
+        nextSettings['download.path'] !== prevDownloadPath
+      ) {
+        await clearLocalMusicCache()
+      }
+
+      if (nextCookie !== undefined || settingState.setting['common.wy_cookie'] !== prevCookie) {
+        void reloadWyAccount(settingState.setting['common.wy_cookie'] || '')
+      }
+    }
+
+    // 仅在新设置完全落盘后再清理旧私有背景图，避免中途失败丢失原图。
+    if (stagedBg && prevBgPath && prevBgPath.startsWith(`file://${BG_PIC_DIR}`)) {
+      const oldFsPath = prevBgPath.slice('file://'.length)
+      if (oldFsPath !== stagedBg.fsPath) {
+        await unlink(oldFsPath).catch(() => {})
+      }
+    }
+
+    if (validUserApis || (hasSettings && 'common.apiSource' in nextSettings)) {
+      const activeApiSource = settingState.setting['common.apiSource']
+      if (typeof activeApiSource === 'string') {
+        setApiSource(activeApiSource)
+      }
+    }
+
+    if (
+      userThemes ||
+      (hasSettings &&
+        ('theme.id' in nextSettings ||
+          'theme.lightId' in nextSettings ||
+          'theme.darkId' in nextSettings))
+    ) {
+      void getTheme().then(applyTheme).catch(() => {})
+    }
+
+    if (normalizedSettingsResult.hasUnmappedContentPaths) {
+      toast('恢复完成；部分外置系统授权目录需在「音乐库」重新授权后扫描', 'long')
+      return true
+    }
+  } catch (err) {
+    if (stagedBg) {
+      await unlink(stagedBg.fsPath).catch(() => {})
+    }
+    throw err
   }
-
-  if (Array.isArray(data.downloadTasks)) {
-    const tasks = normalizeRemoteSyncedDownloadTasks(data.downloadTasks)
-    downloadState.tasks = tasks
-    await saveDownloadTasks(tasks)
-    global.app_event.download_list_changed()
-  }
-
-  if (data.settings) updateSetting(filterSensitiveSettingsForSync(data.settings))
-
-  if (data.userApis) await overwriteUserApis(data.userApis)
 }
 
 const importPlayList = async (path: string) => {
@@ -285,23 +489,47 @@ export const handleImportList = (path: string) => {
     })
 }
 
-const exportAllList = async (path: string) => {
-  const [syncData, listeningLogs] = await Promise.all([
-    getAllDataForSync(),
-    getAllListeningLogs(),
-  ])
+const exportAllList = async (path: string): Promise<string | undefined> => {
+  const [syncData, listeningLogs, userThemes, fontSize, dislikeRules, searchHistory, bgResult] =
+    await Promise.all([
+      getAllDataForSync(),
+      getAllListeningLogs(),
+      getUserTheme(),
+      getFontSize(),
+      getDislikeListRules(),
+      getSearchHistory(),
+      readCustomBgForBackup(settingState.setting['theme.customBgPicPath']),
+    ])
+  // 本地全量备份导出完整设置（包含网易云 Cookie、本地音乐库路径、下载目录等），不走云端脱敏。
+  const fullSettings: Partial<LX.AppSetting> = { ...settingState.setting }
+  if (typeof fullSettings['localMusic.paths'] === 'string') {
+    fullSettings['localMusic.paths'] = normalizeLocalMusicPathsForBackup(
+      fullSettings['localMusic.paths']
+    ).serialized
+  }
+  if (typeof fullSettings['download.path'] === 'string' && fullSettings['download.path'].trim()) {
+    fullSettings['download.path'] = resolvePortableLocalPath(fullSettings['download.path'])
+  }
   const data: LX.ConfigFile.AllDataV3 = JSON.parse(
     JSON.stringify({
       type: 'allData_v3',
       data: {
         ...syncData,
+        downloadTasks: normalizeLocalBackupDownloadTasks(downloadState.tasks),
+        settings: fullSettings,
         listeningLogs,
+        userThemes,
+        fontSize,
+        dislikeRules,
+        searchHistory,
+        ...(bgResult.pic ? { customBgPic: bgResult.pic } : {}),
       },
     })
   )
 
   try {
     await handleSaveFile(path + '/lx_backup.lxmc', data)
+    return bgResult.skippedReason
   } catch (error: any) {
     log.error(error.stack)
     throw error
@@ -310,8 +538,12 @@ const exportAllList = async (path: string) => {
 export const handleExportList = (path: string) => {
   toast(global.i18n.t('setting_backup_part_export_list_tip_zip'))
   void exportAllList(path)
-    .then(() => {
-      toast(global.i18n.t('setting_backup_part_export_list_tip_success'))
+    .then((warning) => {
+      if (warning) {
+        toast(`${global.i18n.t('setting_backup_part_export_list_tip_success')}（${warning}）`, 'long')
+      } else {
+        toast(global.i18n.t('setting_backup_part_export_list_tip_success'))
+      }
     })
     .catch((err: any) => {
       log.error(err.message)

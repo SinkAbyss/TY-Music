@@ -72,3 +72,7 @@ buck-out/
 *.jks
 *.pfx
 *.keystore.b64
+
+# Local downloaded CI/release APKs
+/artifacts/
+/release/

@@ -37,12 +37,59 @@ export const getLocalMusicScanKey = (paths: string[], tasks: LX.Download.Downloa
 // 保留 URI 原样；普通路径统一末尾分隔符，避免重复扫描同一目录。
 export const normalizeLocalPath = (path: string) => path.startsWith('content://') ? path : path.replace(/\/+$/, '') || '/'
 
+const EXTERNAL_STORAGE_URI_PREFIX = 'content://com.android.externalstorage.documents/'
+
+// 将 Android 主存储 SAF 目录 URI 尽可能转换为标准路径 /storage/emulated/0/...，
+// 避免卸载重装或清除数据后因系统收回 SAF 持久授权导致本地音乐库路径失效。
+export const resolvePortableLocalPath = (rawPath: string): string => {
+  const trimmed = rawPath.trim()
+  if (!trimmed) return ''
+  if (!trimmed.startsWith('content://')) return normalizeLocalPath(trimmed)
+  if (!trimmed.startsWith(EXTERNAL_STORAGE_URI_PREFIX)) return trimmed
+
+  const withoutQuery = trimmed.split('?')[0].split('#')[0]
+  const docIdx = withoutQuery.indexOf('/document/')
+  const treeIdx = withoutQuery.indexOf('/tree/')
+  let encodedId = ''
+  if (docIdx > -1) {
+    encodedId = withoutQuery.slice(docIdx + '/document/'.length)
+  } else if (treeIdx > -1) {
+    encodedId = withoutQuery.slice(treeIdx + '/tree/'.length)
+  }
+  if (!encodedId) return trimmed
+
+  let decoded: string
+  try {
+    decoded = decodeURIComponent(encodedId)
+  } catch {
+    return trimmed
+  }
+  if (!decoded.startsWith('primary:')) return trimmed
+
+  const rel = decoded.slice('primary:'.length).replace(/^\/+|\/+$/g, '')
+  if (!rel) return '/storage/emulated/0'
+  const segments = rel.split('/').filter(Boolean)
+  if (segments.some(seg => seg === '.' || seg === '..' || seg.includes('\\'))) return trimmed
+  return `/storage/emulated/0/${segments.join('/')}`
+}
+
 export const parseLocalPaths = (value: string): string[] => {
   try {
     const paths: unknown = JSON.parse(value)
     return Array.isArray(paths) ? [...new Set(paths.filter((path): path is string => typeof path === 'string' && !!path.trim()).map(normalizeLocalPath))] : []
   } catch {
     return []
+  }
+}
+
+export const normalizeLocalMusicPathsForBackup = (
+  value: string
+): { serialized: string; hasUnmappedContentPaths: boolean } => {
+  const parsed = parseLocalPaths(value)
+  const portable = [...new Set(parsed.map(resolvePortableLocalPath).filter(Boolean))]
+  return {
+    serialized: JSON.stringify(portable),
+    hasUnmappedContentPaths: portable.some(path => path.startsWith('content://')),
   }
 }
 

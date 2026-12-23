@@ -77,12 +77,12 @@ const saveViewPrevStateThrottle = throttle((state) => {
 
 export const getFontSize = async () => (await getData<number>(fontSizeKey)) ?? 1
 export const saveFontSize = async (size: number) => {
-  await saveData(fontSizeKey, size)
+  await saveDataAtomic(fontSizeKey, size)
 }
 
 export const getUserTheme = async () => (await getData<LX.Theme[]>(themeKey)) ?? []
 export const saveUserTheme = async (themes: LX.Theme[]) => {
-  await saveData(themeKey, themes)
+  await saveDataAtomic(themeKey, themes)
 }
 
 const initPosition = async () => {
@@ -250,6 +250,10 @@ export const saveSearchHistory = async (historyList: typeof searchHistoryList) =
   // if (!searchHistoryList) await getSearchHistory()
   searchHistoryList = historyList
   saveSearchHistoryThrottle()
+}
+export const saveSearchHistoryAtomic = async (historyList: typeof searchHistoryList) => {
+  searchHistoryList = [...historyList]
+  await saveDataAtomic(searchHistoryListKey, searchHistoryList)
 }
 
 export const getSongListSetting = async () => {

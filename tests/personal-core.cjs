@@ -142,10 +142,16 @@ async function test(){
   }
   let logUpdates = 0
   global.app_event = { listeningLogUpdated() { logUpdates++ } }
+  const localMusicMod = load('localMusic', {
+    '@/utils/fs': { readDir: async () => [] },
+    '@/utils/localMediaMetadata': { readMetadata: async () => null, readPic: async () => '' },
+    '@/utils': { formatPlayTime2: v => String(v) },
+  })
   const ll = load('player/listeningLog', {
     '@/core/oneDrive/utils': {
       isOneDriveMusicInfo: info => !!info && info.source === 'local' && !!info.meta?.oneDrive,
     },
+    '@/core/localMusic': localMusicMod,
     '@/utils/data': {
       getListeningLogIndex: async () => (store.index ? JSON.parse(JSON.stringify(store.index)) : null),
       saveListeningLogIndex: async idx => { store.index = JSON.parse(JSON.stringify(idx)) },
@@ -241,13 +247,14 @@ async function test(){
   // Backup import validates listeningLogs BEFORE overwriting lists/playHistory.
   const backupActionsSrc = fs.readFileSync('src/screens/Home/Views/Setting/settings/Backup/actions.ts', 'utf8')
   const validatePos = backupActionsSrc.indexOf('validateListeningLogsForRestore(data.listeningLogs)')
-  const overwriteListsPos = backupActionsSrc.indexOf('await overwriteListFull(data.lists)')
+  const overwriteListsPos = backupActionsSrc.indexOf('await overwriteListFull(upgradeRestoredListsLocalPaths(validLists))')
   assert.ok(validatePos > -1 && overwriteListsPos > -1 && validatePos < overwriteListsPos)
 
   // Copy-on-Write generation switch: failing mid-restore on second month must NOT overwrite existing active month shard.
   let failOnMonth = '2026-07__g2'
   const llCow = load('player/listeningLog', {
     '@/core/oneDrive/utils': { isOneDriveMusicInfo: () => false },
+    '@/core/localMusic': localMusicMod,
     '@/utils/data': {
       getListeningLogIndex: async () => (store.index ? JSON.parse(JSON.stringify(store.index)) : null),
       saveListeningLogIndex: async idx => { store.index = JSON.parse(JSON.stringify(idx)) },
@@ -317,6 +324,7 @@ async function test(){
   const tSeed = new Date(2026, 6, 15, 10, 0, 0).getTime()
   const llSeedGuard = load('player/listeningLog', {
     '@/core/oneDrive/utils': { isOneDriveMusicInfo: () => false },
+    '@/core/localMusic': localMusicMod,
     '@/utils/data': {
       getListeningLogIndex: async () => (retryStore.index ? JSON.parse(JSON.stringify(retryStore.index)) : null),
       saveListeningLogIndex: async idx => { retryStore.index = JSON.parse(JSON.stringify(idx)) },
@@ -346,6 +354,7 @@ async function test(){
   let failNextMonthSave = true
   const llRetry = load('player/listeningLog', {
     '@/core/oneDrive/utils': { isOneDriveMusicInfo: () => false },
+    '@/core/localMusic': localMusicMod,
     '@/utils/data': {
       getListeningLogIndex: async () => (store.index ? JSON.parse(JSON.stringify(store.index)) : null),
       saveListeningLogIndex: async idx => { store.index = JSON.parse(JSON.stringify(idx)) },
@@ -385,6 +394,151 @@ async function test(){
   assert.equal(importedLegacy, true)
   assert.equal((await ll.getListeningLogsByDay('2026-08-01')).length, 1)
 
-  console.log('Playback, account switch, merge routing, listening log and rollback passed')
+  // Per-song listening stats (first listen timestamp + play count + total seconds) & moment formatting.
+  const songAStats = await ll.getSongListeningStats('wy_100')
+  assert.equal(songAStats.playCount, 4) // 2x test (30s) + playing switch (30s) + cross-midnight (35s) + retry test (30s)
+  assert.equal(songAStats.totalSeconds, 30 + 30 + 35 + 30)
+  assert.equal(songAStats.firstPlayedAt, t2 + 20000 + 1000)
+  const moment = ll.formatFirstListenMoment(new Date(2026, 5, 6, 21, 43, 0).getTime())
+  assert.equal(moment.period, '长夏的晚上')
+  assert.equal(moment.timeText, '2026.06.06 21:43')
+
+  // Portable local music path conversion (Android primary SAF URI -> /storage/emulated/0/...) & backup settings preservation.
+  assert.equal(
+    localMusicMod.resolvePortableLocalPath('content://com.android.externalstorage.documents/tree/primary%3AMusic%2FLocal/document/primary%3AMusic%2FLocal'),
+    '/storage/emulated/0/Music/Local',
+  )
+  assert.equal(
+    localMusicMod.resolvePortableLocalPath('content://com.android.externalstorage.documents/tree/primary%3A..%2Fsecret'),
+    'content://com.android.externalstorage.documents/tree/primary%3A..%2Fsecret',
+  )
+  assert.equal(
+    localMusicMod.resolvePortableLocalPath('content://com.android.externalstorage.documents/tree/1234-5678%3AMusic'),
+    'content://com.android.externalstorage.documents/tree/1234-5678%3AMusic',
+  )
+
+  // Local song listening stats match seamlessly across legacy SAF URI and converted standard path.
+  const safSongStats = ll.computeSongListeningStats([
+    {
+      id: 'saf_log_1',
+      songId: 'content://com.android.externalstorage.documents/tree/primary%3AMusic/document/primary%3AMusic%2Fhaibian.flac',
+      name: '海边城',
+      singer: '洛天依',
+      album: '海边城',
+      source: 'local',
+      day: '2026-12-20',
+      playedAt: new Date(2026, 11, 20, 20, 0, 0).getTime(),
+      endedAt: new Date(2026, 11, 20, 20, 3, 0).getTime(),
+      listenedSec: 180,
+      durationSec: 200,
+    },
+  ], '/storage/emulated/0/Music/haibian.flac')
+  assert.equal(safSongStats.playCount, 1)
+  assert.equal(safSongStats.totalSeconds, 180)
+
+  const backupDataMod = load('backupData', {
+    '@/core/localMusic': localMusicMod,
+  })
+  const restoredSettings = backupDataMod.normalizeBackupSettingsForRestore({
+    'common.wy_cookie': 'MUSIC_U=secret_local_only;',
+    'sync.webdav.password': 'wd_pass',
+    'localMusic.paths': JSON.stringify([
+      'content://com.android.externalstorage.documents/tree/primary%3AMusic%2FFlac',
+      '/storage/emulated/0/Music/Flac/',
+    ]),
+    'download.path': 'content://com.android.externalstorage.documents/tree/ABCD-1234%3ADownloads',
+  })
+  assert.equal(restoredSettings.settings['common.wy_cookie'], 'MUSIC_U=secret_local_only;')
+  assert.equal(restoredSettings.settings['sync.webdav.password'], 'wd_pass')
+  assert.deepEqual(JSON.parse(restoredSettings.settings['localMusic.paths']), [
+    '/storage/emulated/0/Music/Flac',
+  ])
+  assert.equal(restoredSettings.hasUnmappedContentPaths, true)
+
+  // Corrupted user theme missing themeColors/extInfo must be rejected before restore; real LX.Theme structure (c-primary/c-850/c-450 + extInfo) must pass.
+  assert.throws(
+    () => backupDataMod.validateBackupUserThemes([{ id: 'bad', name: '坏主题', isDark: false, config: {} }]),
+    /损坏/,
+  )
+  const validThemes = backupDataMod.validateBackupUserThemes([
+    {
+      id: 'ty_custom',
+      name: '天依',
+      isDark: false,
+      config: {
+        themeColors: {
+          'c-primary': '#66ccff',
+          'c-850': '#222222',
+          'c-450': '#666666',
+        },
+        extInfo: {
+          'c-main-background': '#ffffff',
+        },
+      },
+    },
+  ])
+  assert.equal(validThemes.length, 1)
+
+  // Corrupted lists / userApis must be rejected upfront; optional tempList must stay undefined when omitted.
+  assert.throws(() => backupDataMod.validateBackupLists({ defaultList: [], loveList: [], userList: 'bad' }), /损坏/)
+  assert.throws(() => backupDataMod.validateBackupUserApis({ list: [] }), /不完整/)
+
+  const upgradedLists = backupDataMod.upgradeRestoredListsLocalPaths({
+    defaultList: [{
+      id: 'content://com.android.externalstorage.documents/tree/primary%3AMusic/document/primary%3AMusic%2Fa.mp3',
+      name: 'a',
+      singer: 'b',
+      source: 'local',
+      meta: { filePath: 'content://com.android.externalstorage.documents/tree/primary%3AMusic/document/primary%3AMusic%2Fa.mp3', songId: 'content://com.android.externalstorage.documents/tree/primary%3AMusic/document/primary%3AMusic%2Fa.mp3', ext: 'mp3', albumName: '' },
+    }],
+    loveList: [],
+    userList: [],
+  })
+  assert.equal(upgradedLists.defaultList[0].id, '/storage/emulated/0/Music/a.mp3')
+  assert.equal(upgradedLists.defaultList[0].meta.filePath, '/storage/emulated/0/Music/a.mp3')
+  assert.equal(upgradedLists.tempList, undefined)
+
+  // PlayHistory local SAF paths are upgraded too.
+  const upgradedHistory = backupDataMod.upgradeRestoredPlayHistoryLocalPaths([
+    {
+      id: 'h1',
+      musicInfo: {
+        id: 'content://com.android.externalstorage.documents/tree/primary%3AMusic/document/primary%3AMusic%2Fb.flac',
+        name: 'b',
+        singer: 'c',
+        source: 'local',
+        meta: { filePath: 'content://com.android.externalstorage.documents/tree/primary%3AMusic/document/primary%3AMusic%2Fb.flac', songId: 'content://com.android.externalstorage.documents/tree/primary%3AMusic/document/primary%3AMusic%2Fb.flac', ext: 'flac', albumName: '' },
+      },
+      playedAt: 1000,
+      playTime: 60,
+      maxTime: 180,
+      listId: null,
+      source: 'List',
+    },
+  ])
+  assert.equal(upgradedHistory[0].musicInfo.id, '/storage/emulated/0/Music/b.flac')
+  assert.equal(upgradedHistory[0].musicInfo.meta.filePath, '/storage/emulated/0/Music/b.flac')
+
+  // Local backup tasks keep remote ownership intact (never turn remote tasks into local ones) and convert local SAF filePaths.
+  const localTasks = backupDataMod.normalizeLocalBackupDownloadTasks([
+    { id: 't1', status: 'downloading', isRemoteSynced: false, filePath: 'content://com.android.externalstorage.documents/tree/primary%3AMusic/document/primary%3AMusic%2Fdl.mp3', musicInfo: { id: 'm1', source: 'wy' }, progress: { percent: 0.5, downloaded: 10, total: 20, speed: '1MB/s' } },
+    { id: 't2', status: 'completed', isRemoteSynced: true, filePath: '/other-device/song.mp3', musicInfo: { id: 'm2', source: 'wy' }, progress: { percent: 1, downloaded: 20, total: 20, speed: '' } },
+  ])
+  assert.equal(localTasks[0].status, 'paused')
+  assert.equal(localTasks[0].isRemoteSynced, false)
+  assert.equal(localTasks[0].filePath, '/storage/emulated/0/Music/dl.mp3')
+  assert.equal(localTasks[1].status, 'completed')
+  assert.equal(localTasks[1].isRemoteSynced, true)
+  assert.equal(localTasks[1].filePath, '/other-device/song.mp3')
+
+  // Verify Backup/actions.ts performs upfront validation for themes/lists/userApis and syncs wySession/apiSource/searchActions.
+  assert.ok(backupActionsSrc.indexOf('validateBackupUserThemes(data.userThemes)') < overwriteListsPos)
+  assert.ok(backupActionsSrc.indexOf('validateBackupLists(data.lists)') < overwriteListsPos)
+  assert.ok(backupActionsSrc.indexOf('validateBackupUserApis(data.userApis)') < overwriteListsPos)
+  assert.ok(backupActionsSrc.includes('setWyCookie(nextCookie)'))
+  assert.ok(backupActionsSrc.includes("typeof activeApiSource === 'string'"))
+  assert.ok(backupActionsSrc.includes('searchActions.setHistoryWord(searchHistory)'))
+
+  console.log('Playback, account switch, merge routing, listening log, song stats, full backup and rollback passed')
 }
 test().catch(e=>{console.error(e);process.exitCode=1})

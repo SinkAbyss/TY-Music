@@ -1,4 +1,4 @@
-import { getData, saveData } from '@/plugins/storage'
+import { getData, removeData, saveData } from '@/plugins/storage'
 import { getLocalAudioIndex } from '@/utils/nativeModules/localMedia'
 import { getLocalMusicScanKey, localMusicCache, normalizeLocalPath, scanLocalMusic, type LocalMusicSnapshot } from './localMusic'
 
@@ -48,6 +48,19 @@ const getExcludedPaths = (tasks: LX.Download.DownloadTask[]) => new Set(tasks
 const sameMediaIndex = (left: Record<string, string> | null, right: Record<string, string> | null) =>
   left !== null && right !== null && Object.keys(left).length === Object.keys(right).length &&
   Object.keys(left).every(path => left[path] === right[path])
+
+export const clearLocalMusicCache = async (): Promise<void> => {
+  Object.assign(localMusicCache, {
+    key: '',
+    paths: [],
+    entries: [],
+    errors: [],
+    mediaIndex: null,
+    checkedAt: 0,
+  })
+  writeQueue = writeQueue.catch(() => {}).then(() => removeData(CACHE_KEY))
+  await writeQueue.catch(() => {})
+}
 
 // 后台检查索引变化；必要时才枚举目录，并只重读新增或变化歌曲的标签与封面。
 export const refreshLocalMusicCache = async (

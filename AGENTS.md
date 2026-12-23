@@ -15,11 +15,11 @@
 
 | 任务 | 优先阅读 | 修改时一起核对 |
 | --- | --- | --- |
-| 首页与侧边栏 | `config/constant.ts`、`screens/Home/navOrder.ts` | 一级与网易云子菜单、隐藏项、横竖屏和滑动顺序 |
-| 设置 | `screens/Home/Views/Setting/Main.tsx`、同目录的 `index.tsx` | 分类注册、返回行为、`config/defaultSetting.ts` 和 `config/migrateSetting.ts` |
+| 首页与导航 | `config/constant.ts`、`screens/Home/tabs.ts`、`screens/Home/Vertical/BottomTabBar.tsx`、`screens/Home/Tabs/` | 底部 4 Tab、顶部全局搜索、启动默认页、返回目标与横竖屏；侧边栏与 OneDrive 入口已移除 |
+| 设置 | `screens/Home/Views/Setting/Main.tsx`、同目录的 `index.tsx` | 分类注册（同步入口已隐藏）、返回行为、`config/defaultSetting.ts` 和 `config/migrateSetting.ts` |
 | 网易云 | `core/wyAccount.ts`、`core/wySession.ts`、`utils/musicSdk/wy/` | 切换账号时的旧请求、登录失效、`screens/Comment/` 中的发送状态 |
-| 播放与音源 | `core/player/`、`core/mergeSource/`、`core/userApi.ts` | 切歌、暂停、拖动、后台播放、合并失败后的原音源 |
-| 备份与同步 | `screens/Home/Views/Setting/settings/Backup/actions.ts`、`core/sync/syncHelpers.ts` | 旧格式、覆盖范围、凭据过滤及自定义音源脚本 |
+| 播放与听歌档案 | `core/player/`（含 `listeningLog.ts`）、`core/mergeSource/`、`core/userApi.ts` | 切歌、暂停、拖动、倍速、后台播放、单曲循环、长期听歌日志分片及合并失败后的原音源 |
+| 备份与同步 | `screens/Home/Views/Setting/settings/Backup/actions.ts`、`core/sync/syncHelpers.ts` | 旧格式、长期听歌档案前置校验与原子恢复（不耦合 WebDAV）、凭据过滤及自定义音源脚本 |
 | 检查更新 | `screens/Home/Views/Setting/settings/Version.tsx`、`utils/tyRelease.js`、`utils/version.js` | 正式版与 Beta 的选择、下载校验、失败时禁止安装 |
 
 ## 实现原则
@@ -52,8 +52,14 @@ node node_modules/react-native/cli.js bundle --platform android --dev false --en
 
 离线测试、Metro 打包、Actions 编译和真机验证分别报告。交付时说明改动、实际运行的检查、失败或未测部分。真机相关问题给出设备条件、操作步骤和预期结果。
 
+## 推送前审查与 CI 协作
+
+- 代码改动通过离线测试和 Metro 打包后，推送前默认通过本机 Codex（`gpt-6.2-sol`，思考深度 `high`）做推送前代码审查，逐条回代码核实并修复高/中级别问题后再提交推送。
+- 按授权推送后，用提交 SHA 通过 `gh` 定位 `TY Music ARM64` 运行并持续监测；失败时拉取 `--log-failed` 日志定位修复；成功后核对产物类型与签名属性，汇报提交、构建链接、下载方式及待验证项。
+- 本地下载的产物统一分目录保存至已忽略的 `/artifacts/`（临时签名测试包）与 `/release/`（长期签名发布包），避免混装或误提交；仅在明确授权真机安装时执行 `adb`。
+
 ## 构建与发布边界
 
-- 仅在任务授权范围内推送、触发工作流或发布。测试构建手动运行 `TY Music ARM64` 时留空 `release_tag`。向 `main` 推送前核对工作流中 `RELEASE_TAG` 的取值条件。推送 `v*` 标签或填写发布标签可能直接公开发布。仅改 `*.md` 或 `doc/` 下文件时，当前 `main` 推送规则跳过构建。
-- 测试包与发布包共用包名，测试包每次使用临时签名。切勿以卸载用户日用版本作为默认测试步骤。验证覆盖升级时，核对新旧 APK 的签名证书指纹、包名及版本代码。
+- 仅在任务授权范围内推送、触发工作流或发布。测试构建向 `feat/**` 或 `main` 推送代码，或手动运行 `TY Music ARM64` 并留空 `release_tag`。向 `main` 推送前核对工作流中 `RELEASE_TAG` 的取值条件；推送 `v*` 标签或填写发布标签可能直接公开发布。仅改 `**/*.md` 或 `doc/**` 下文件时，分支推送跳过构建。
+- 测试构建启用独立共存包名 `com.sinkabyss.tymusic.test`（应用名「天依音乐测试」），可与正式版 `com.sinkabyss.tymusic` 并存，但每次测试包使用临时签名，跨次测试包之间无法直接覆盖（更新测试包时只卸载旧测试版，切勿误删日用正式版）。验证正式版覆盖升级时，核对新旧 APK 的签名证书指纹、包名及版本代码。
 - 只有明确要求发布时才按[维护指南](doc/RELEASE.md)同步版本、递增 `versionCode`、更新日志并核对目标提交。Beta 与正式版沿用同一发布密钥。不得擅自重建或替换密钥，不得用正式标签试跑。

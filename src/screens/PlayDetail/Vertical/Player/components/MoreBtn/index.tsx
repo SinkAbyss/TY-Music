@@ -16,6 +16,7 @@ import MusicDownloadModal, { type MusicDownloadModalType } from '@/screens/Home/
 import settingState from '@/store/setting/state'
 import {getMvUrl} from "@/utils/musicSdk/wy/mv.js";
 import SimilarSongsModal, { type SimilarSongsModalType } from '@/components/SimilarSongsModal'
+import SongInfoModal, { type SongInfoModalType } from '@/components/SongInfoModal'
 import { isOneDriveMusicInfo } from '@/core/oneDrive/utils'
 import { usePlayMusicInfo } from '@/store/player/hook'
 
@@ -26,6 +27,7 @@ export default memo(({ componentId }: { componentId: string }) => {
   const musicAddModalRef = useRef<MusicAddModalType>(null);
   const musicDownloadModalRef = useRef<MusicDownloadModalType>(null);
   const similarSongsModalRef = useRef<SimilarSongsModalType>(null);
+  const songInfoModalRef = useRef<SongInfoModalType>(null);
   const playMusicInfo = usePlayMusicInfo();
   const isOneDrive = isOneDriveMusicInfo(playMusicInfo.musicInfo);
   // 本地文件不显示评论和歌曲更多菜单，OneDrive 保持原有操作。
@@ -49,7 +51,7 @@ export default memo(({ componentId }: { componentId: string }) => {
 
   const handleShowMenu = useCallback(() => {
     const musicInfo = playerState.playMusicInfo.musicInfo;
-    if (!musicInfo || (!('progress' in musicInfo) && musicInfo.source === 'local' && !isOneDriveMusicInfo(musicInfo))) return;
+    if (!musicInfo) return;
 
     moreBtnRef.current?.measure((fx, fy, width, height, px, py) => {
       const position: Position = {
@@ -61,6 +63,10 @@ export default memo(({ componentId }: { componentId: string }) => {
       menuRef.current?.show({ musicInfo: 'progress' in musicInfo ? musicInfo.metadata.musicInfo : musicInfo }, position);
     });
   }, []);
+
+  const onSongInfo = (info: SelectInfo) => {
+    songInfoModalRef.current?.show(info.musicInfo);
+  };
 
   const onAdd = (info: SelectInfo) => {
     musicAddModalRef.current?.show({
@@ -127,11 +133,12 @@ export default memo(({ componentId }: { componentId: string }) => {
         <MusicAddBtn />
         <PlayModeBtn />
         {isOneDrive || isLocal ? null : <CommentBtn />}
-        {isLocal ? null : <Btn icon="dots-vertical" onPress={handleShowMenu} ref={moreBtnRef} />}
+        {musicInfo ? <Btn icon="dots-vertical" onPress={handleShowMenu} ref={moreBtnRef} /> : null}
       </View>
 
-      {!isLocal && <PlayDetailMenu
+      <PlayDetailMenu
         ref={menuRef}
+        onSongInfo={onSongInfo}
         onAdd={onAdd}
         onLike={onLike}
         onDownload={onDownload}
@@ -142,10 +149,11 @@ export default memo(({ componentId }: { componentId: string }) => {
         onMusicSourceDetail={onMusicSourceDetail}
         onDislikeMusic={onDislikeMusic}
         onPlayMv={onPlayMv}
-      />}
+      />
       <MusicAddModal ref={musicAddModalRef} />
       {settingState.setting['download.enable'] && <MusicDownloadModal ref={musicDownloadModalRef} onDownloadInfo={() => {}} />}
       <SimilarSongsModal ref={similarSongsModalRef} />
+      <SongInfoModal ref={songInfoModalRef} />
     </>
   )
 })

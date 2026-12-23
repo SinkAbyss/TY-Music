@@ -13,6 +13,7 @@ export interface SelectInfo {
 const initSelectInfo = {}
 
 export interface PlayDetailMenuProps {
+  onSongInfo: (selectInfo: SelectInfo) => void
   onAdd: (selectInfo: SelectInfo) => void
   onDownload: (selectInfo: SelectInfo) => void
   onCopyName: (selectInfo: SelectInfo) => void
@@ -36,6 +37,7 @@ export default forwardRef<PlayDetailMenuType, PlayDetailMenuProps>((props, ref) 
   const [visible, setVisible] = useState(false);
   const menuRef = useRef<MenuType>(null);
   const selectInfoRef = useRef<SelectInfo>(initSelectInfo as SelectInfo);
+  const [currentMusicInfo, setCurrentMusicInfo] = useState<LX.Music.MusicInfo | null>(null);
   const [isLiked, setIsLiked] = useState(false);
 
   const menuSetting = {
@@ -47,8 +49,11 @@ export default forwardRef<PlayDetailMenuType, PlayDetailMenuProps>((props, ref) 
   useImperativeHandle(ref, () => ({
     show(selectInfo, position) {
       selectInfoRef.current = selectInfo;
+      setCurrentMusicInfo(selectInfo.musicInfo);
       if (selectInfo.musicInfo.source === 'wy') {
         setIsLiked(userState.wy_liked_song_ids.has(String(selectInfo.musicInfo.meta.songId)));
+      } else {
+        setIsLiked(false);
       }
       if (visible) {
         menuRef.current?.show(position);
@@ -62,10 +67,12 @@ export default forwardRef<PlayDetailMenuType, PlayDetailMenuProps>((props, ref) 
   }));
 
   const menus = useMemo((): Menus => {
-    const musicInfo = selectInfoRef.current.musicInfo;
+    const musicInfo = currentMusicInfo ?? selectInfoRef.current.musicInfo;
     const isOneDrive = isOneDriveMusicInfo(musicInfo);
+    const isLocal = !!musicInfo && musicInfo.source === 'local' && !isOneDrive;
     const menuItems: Menus[number][] = [];
-    if (!isOneDrive) menuItems.push({ action: 'download', label: t('download') });
+    if (musicInfo) menuItems.push({ action: 'songInfo', label: t('song_info') });
+    if (!isOneDrive && !isLocal) menuItems.push({ action: 'download', label: t('download') });
     if (menuSetting.share) menuItems.push({ action: 'copyName', label: t('copy_name') });
 
     if (musicInfo?.source === 'wy') {
@@ -84,11 +91,14 @@ export default forwardRef<PlayDetailMenuType, PlayDetailMenuProps>((props, ref) 
     }
 
     return menuItems;
-  }, [t, isLiked, selectInfoRef.current.musicInfo, menuSetting]);
+  }, [t, isLiked, currentMusicInfo, menuSetting]);
 
   const handleMenuPress = ({ action }: (typeof menus)[number]) => {
     const selectInfo = selectInfoRef.current;
     switch (action) {
+      case 'songInfo':
+        props.onSongInfo(selectInfo);
+        break;
       case 'like':
         props.onLike(selectInfo);
         break;

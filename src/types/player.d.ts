@@ -119,6 +119,14 @@ declare global {
         activeDays: number
       }
 
+      interface SongListeningStats {
+        songId: string
+        playCount: number
+        totalSeconds: number
+        firstPlayedAt: number | null
+        lastPlayedAt: number | null
+      }
+
       interface Track extends RNTrack {
         musicId: string
         // original: PlayMusic

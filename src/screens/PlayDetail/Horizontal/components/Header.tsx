@@ -11,6 +11,7 @@ import commonState from '@/store/common/state'
 import CommentBtn from './CommentBtn'
 import Btn from './Btn'
 import SettingPopup, { type SettingPopupType } from '../../components/SettingPopup'
+import SongInfoModal, { type SongInfoModalType } from '@/components/SongInfoModal'
 import DesktopLyricBtn from './DesktopLyricBtn'
 import { isOneDriveMusicInfo } from '@/core/oneDrive/utils'
 
@@ -92,16 +93,21 @@ const Title = () => {
 
 export default memo(() => {
   const popupRef = useRef<SettingPopupType>(null)
+  const songInfoModalRef = useRef<SongInfoModalType>(null)
   const playMusicInfo = usePlayMusicInfo()
   const isOneDrive = isOneDriveMusicInfo(playMusicInfo.musicInfo)
   // 横屏同样隐藏本地文件的评论入口。
   const musicInfo = playMusicInfo.musicInfo
+  const rawMusicInfo = musicInfo ? ('progress' in musicInfo ? musicInfo.metadata.musicInfo : musicInfo) : null
   const isLocal = !!musicInfo && !('progress' in musicInfo) && musicInfo.source === 'local'
   const back = () => {
     void pop(commonState.componentIds[commonState.componentIds.length - 1]?.id!)
   }
   const showSetting = () => {
     popupRef.current?.show()
+  }
+  const showSongInfo = () => {
+    if (rawMusicInfo) songInfoModalRef.current?.show(rawMusicInfo)
   }
   return (
     <View style={{ height: HEADER_HEIGHT }} nativeID={NAV_SHEAR_NATIVE_IDS.playDetail_header}>
@@ -112,9 +118,11 @@ export default memo(() => {
         <Title />
         <DesktopLyricBtn />
         {isOneDrive || isLocal ? null : <CommentBtn />}
+        {rawMusicInfo ? <Btn icon="help" onPress={showSongInfo} /> : null}
         <Btn icon="slider" onPress={showSetting} />
       </View>
       <SettingPopup ref={popupRef} position="left" direction="horizontal" />
+      <SongInfoModal ref={songInfoModalRef} />
     </View>
   )
 })

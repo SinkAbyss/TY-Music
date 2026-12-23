@@ -183,9 +183,12 @@ export const handleSaveFile = async (path: string, data: any) => {
   // if (!path.endsWith('.json')) path += '.json'
   // const buffer = gzip(data)
   const tempFilePath = `${temporaryDirectoryPath}/tempFile.json`
-  await writeFile(tempFilePath, JSON.stringify(data))
-  await gzipFile(tempFilePath, path)
-  await unlink(tempFilePath)
+  try {
+    await writeFile(tempFilePath, JSON.stringify(data))
+    await gzipFile(tempFilePath, path)
+  } finally {
+    await unlink(tempFilePath).catch(() => {})
+  }
 }
 export const handleReadFile = async <T = unknown>(path: string): Promise<T> => {
   let isJSON = path.endsWith('.json')
@@ -194,9 +197,12 @@ export const handleReadFile = async <T = unknown>(path: string): Promise<T> => {
     data = await readFile(path)
   } else {
     const tempFilePath = `${temporaryDirectoryPath}/tempFile.json`
-    await unGzipFile(path, tempFilePath)
-    data = await readFile(tempFilePath)
-    await unlink(tempFilePath)
+    try {
+      await unGzipFile(path, tempFilePath)
+      data = await readFile(tempFilePath)
+    } finally {
+      await unlink(tempFilePath).catch(() => {})
+    }
   }
   data = JSON.parse(data)
 

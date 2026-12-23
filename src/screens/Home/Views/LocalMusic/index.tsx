@@ -11,7 +11,7 @@ import { useTheme } from '@/store/theme/hook'
 import commonState from '@/store/common/state'
 import downloadState from '@/store/download/state'
 import { updateSetting } from '@/core/common'
-import { normalizeLocalPath, parseLocalPaths, type LocalMusicEntry } from '@/core/localMusic'
+import { normalizeLocalPath, parseLocalPaths, resolvePortableLocalPath, type LocalMusicEntry } from '@/core/localMusic'
 import { groupLocalEntries, type LocalGroup, type LocalViewMode } from './grouping'
 // 首屏恢复磁盘缓存，媒体索引和文件差异检查在后台完成。
 import { getCachedLocalMusic, refreshLocalMusicCache, restoreLocalMusicCache } from '@/core/localMusicCache'
@@ -148,7 +148,8 @@ export default memo(() => {
 
   const addPath = () => fileSelect.current?.show({ title: '添加本地音乐扫描目录', dirOnly: true }, path => {
     if (!path) return
-    const normalized = normalizeLocalPath(path)
+    const normalized = resolvePortableLocalPath(path)
+    if (!normalized) return
     if (paths.includes(normalized)) { toast('此目录已在扫描列表中'); return }
     updateSetting({ 'localMusic.paths': JSON.stringify([...extraPaths, normalized]) })
   })

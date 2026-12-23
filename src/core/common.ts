@@ -11,7 +11,7 @@ import commonActions from '@/store/common/action'
 import commonState, { type InitState as CommonStateType } from '@/store/common/state'
 
 import { storageDataPrefix } from '@/config/constant'
-import { saveData } from '@/plugins/storage'
+import { saveDataAtomic } from '@/plugins/storage'
 import { throttle } from '@/utils/common'
 import {
   getSelectedManagedFolder,
@@ -24,7 +24,7 @@ import { hideDesktopLyricView } from '@/utils/nativeModules/lyricDesktop'
 import { getPersistedUriList, selectManagedFolder } from '@/utils/fs'
 import { isOverlayNavId } from '@/screens/Home/tabs'
 const throttleSaveSetting = throttle(() => {
-  void saveData(storageDataPrefix.setting, settingState.setting)
+  void saveDataAtomic(storageDataPrefix.setting, settingState.setting)
 })
 
 /**

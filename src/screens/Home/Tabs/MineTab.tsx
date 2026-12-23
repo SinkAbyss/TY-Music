@@ -13,14 +13,12 @@ import TyMark from '../TyMark'
 import { createStyle } from '@/utils/tools'
 
 interface HistoryStats {
-  totalPlays: number
   uniqueSongs: number
   totalMinutes: number
   activeDays: number
 }
 
 const emptyStats: HistoryStats = {
-  totalPlays: 0,
   uniqueSongs: 0,
   totalMinutes: 0,
   activeDays: 0,
@@ -44,7 +42,6 @@ export default memo(() => {
     void getListeningOverview()
       .then(overview => {
         setStats({
-          totalPlays: overview.totalPlays,
           uniqueSongs: overview.uniqueSongs,
           totalMinutes: Math.round(overview.totalSeconds / 60),
           activeDays: overview.activeDays,
@@ -114,12 +111,6 @@ export default memo(() => {
           <Text size={11} color={theme['c-font-label']}>{t('mine_listening_archive_subtitle')}</Text>
         </View>
         <View style={styles.statsRow}>
-          <View style={styles.statItem}>
-            <Text size={18} color={theme['c-primary-font']} style={styles.statNum}>
-              {stats.totalPlays}
-            </Text>
-            <Text size={11} color={theme['c-font-label']}>播放次数</Text>
-          </View>
           <View style={styles.statItem}>
             <Text size={18} color={theme['c-primary-font']} style={styles.statNum}>
               {formatDuration(stats.totalMinutes)}

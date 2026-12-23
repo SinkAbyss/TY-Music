@@ -16,6 +16,14 @@ declare namespace LX {
           list: LX.UserApi.UserApiInfo[]
           scripts: Record<string, string>
         }
+        userThemes?: LX.Theme[]
+        fontSize?: number
+        dislikeRules?: string
+        searchHistory?: string[]
+        customBgPic?: {
+          ext: string
+          base64: string
+        }
       }
     }
   }
