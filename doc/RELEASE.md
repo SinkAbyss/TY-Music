@@ -4,7 +4,7 @@
 
 ## 测试构建
 
-向 `main` 或 `feat/**` 推送代码，或在 Actions 手动运行 `TY Music ARM64` 并留空 `release_tag`。仅修改 `**/*.md` 或 `doc/**` 时跳过构建。测试 APK 启用独立共存包名 `com.sinkabyss.tymusic.test`（应用名「天依音乐测试」），可与正式版共存；但每次构建使用临时密钥，跨次测试包之间无法直接覆盖，升级测试包时卸载旧测试版即可。
+向 `main` 或 `feat/**` 推送代码，或在 Actions 手动运行 `TY Music ARM64` 并留空 `release_tag`。仅修改 `**/*.md` 或 `doc/**` 时跳过构建。测试 APK 启用独立共存包名 `com.sinkabyss.tymusic.test`（应用名「天依音乐测试」），使用仓库固定 `android/app/debug.keystore` 签名且文件名附带 7 位短提交号，可与正式版共存；在版本代码不降级的前提下，测试包之间可直接覆盖更新（首次从早期随机签名测试包切换时需卸载旧测试版一次）。
 
 ## 首次配置正式签名
 

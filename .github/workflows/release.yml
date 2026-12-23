@@ -66,21 +66,27 @@ jobs:
           DISABLE_SVG: '1'
         run: |
           set -euo pipefail
-          export ORG_GRADLE_PROJECT_MYAPP_UPLOAD_STORE_FILE="$RUNNER_TEMP/lxn.p12"
-          export ORG_GRADLE_PROJECT_MYAPP_UPLOAD_STORE_PASSWORD=$(openssl rand -hex 24)
-          export ORG_GRADLE_PROJECT_MYAPP_UPLOAD_KEY_PASSWORD="$ORG_GRADLE_PROJECT_MYAPP_UPLOAD_STORE_PASSWORD"
-          export ORG_GRADLE_PROJECT_MYAPP_UPLOAD_KEY_ALIAS=personal
-          trap 'rm -f "$ORG_GRADLE_PROJECT_MYAPP_UPLOAD_STORE_FILE"' EXIT
-          keytool -genkeypair -keystore "$ORG_GRADLE_PROJECT_MYAPP_UPLOAD_STORE_FILE" -storepass:env ORG_GRADLE_PROJECT_MYAPP_UPLOAD_STORE_PASSWORD -alias personal -keyalg RSA -keysize 3072 -validity 3650 -dname "CN=TY Music Test"
           export NODE_OPTIONS=--max-old-space-size=2048
           trap 'for file in hs_err_pid*.log; do if [[ -f "$file" ]]; then head -n 18 "$file"; fi; done' ERR
           extra_gradle_args=()
           expected_package="com.sinkabyss.tymusic"
           expected_label="天依音乐"
           if [[ -z "${RELEASE_TAG:-}" ]]; then
+            # 测试构建使用固定 debug.keystore，确保后续测试包可直接覆盖安装并保留本机数据。
+            export ORG_GRADLE_PROJECT_MYAPP_UPLOAD_STORE_FILE="$GITHUB_WORKSPACE/android/app/debug.keystore"
+            export ORG_GRADLE_PROJECT_MYAPP_UPLOAD_STORE_PASSWORD=android
+            export ORG_GRADLE_PROJECT_MYAPP_UPLOAD_KEY_PASSWORD=android
+            export ORG_GRADLE_PROJECT_MYAPP_UPLOAD_KEY_ALIAS=androiddebugkey
             extra_gradle_args+=("-PTY_TEST_BUILD=true")
             expected_package="com.sinkabyss.tymusic.test"
             expected_label="天依音乐测试"
+          else
+            export ORG_GRADLE_PROJECT_MYAPP_UPLOAD_STORE_FILE="$RUNNER_TEMP/lxn.p12"
+            export ORG_GRADLE_PROJECT_MYAPP_UPLOAD_STORE_PASSWORD=$(openssl rand -hex 24)
+            export ORG_GRADLE_PROJECT_MYAPP_UPLOAD_KEY_PASSWORD="$ORG_GRADLE_PROJECT_MYAPP_UPLOAD_STORE_PASSWORD"
+            export ORG_GRADLE_PROJECT_MYAPP_UPLOAD_KEY_ALIAS=personal
+            trap 'rm -f "$ORG_GRADLE_PROJECT_MYAPP_UPLOAD_STORE_FILE"' EXIT
+            keytool -genkeypair -keystore "$ORG_GRADLE_PROJECT_MYAPP_UPLOAD_STORE_FILE" -storepass:env ORG_GRADLE_PROJECT_MYAPP_UPLOAD_STORE_PASSWORD -alias personal -keyalg RSA -keysize 3072 -validity 3650 -dname "CN=TY Music Test"
           fi
           bash gradlew :app:assembleRelease -PreactNativeArchitectures=arm64-v8a \
             "${extra_gradle_args[@]}" \
@@ -101,6 +107,10 @@ jobs:
           cd app/build/outputs/apk/release
           if [[ -n "$RELEASE_TAG" ]]; then
             cp "$GITHUB_WORKSPACE/release-notes.md" .
+          else
+            short_sha="${GITHUB_SHA:0:7}"
+            src_apk=$(basename "${apk[0]}")
+            mv "$src_apk" "${src_apk%-arm64-v8a.apk}-${short_sha}-arm64-v8a.apk"
           fi
           sha256sum *arm64-v8a.apk > SHA256SUMS.txt
       - name: Upload build

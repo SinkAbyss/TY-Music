@@ -31,14 +31,14 @@
 
 ### Beta 与日常构建
 
-Releases 标注 Pre-release 的 Beta 与正式版使用相同签名，按版本代码递增覆盖安装。在「设置 → 版本与更新」可以选择本次检查是否包含 Beta。请勿使用下面的临时签名包覆盖 Releases 版本。
+Releases 标注 Pre-release 的 Beta 与正式版使用相同长期签名，包名为 `com.sinkabyss.tymusic`，按版本代码递增覆盖安装。在「设置 → 版本与更新」可以选择本次检查是否包含 Beta。
 
 1. 登录 GitHub，打开[构建记录](https://github.com/SinkAbyss/TY-Music/actions/workflows/release.yml?query=branch%3Amain)，选择最近一次成功的 ARM64 构建。
 2. 在页面下方的 Artifacts 下载 `TY-Music-arm64-test`，解压后安装 APK。压缩包内附有 SHA-256 校验文件。
 
-应用包名为 `com.sinkabyss.tymusic`，可与旧版独立安装。构建产物保留 14 天。
+Actions 日常测试包使用独立包名 `com.sinkabyss.tymusic.test`（应用名「天依音乐测试」），可与正式版共存，APK 文件名附带 7 位短提交号。构建产物保留 14 天。
 
-> Actions 日常构建包每次构建都会使用新的签名，跨构建可能无法覆盖安装。卸载前请先备份本地歌单和设置。同步和备份功能尚未经过充分测试。
+> 日常测试包使用固定测试签名（`debug.keystore`），版本代码不降级时可直接覆盖更新（首次从早期随机签名测试包切换时需卸载旧测试版，卸载前可先导出全量本地备份）。正式版与测试版互不覆盖。
 
 ## 项目来源
 
