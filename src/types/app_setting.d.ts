@@ -85,6 +85,10 @@ declare global {
       'common.navOrder': string
       'common.hideNeteaseGroup': boolean
       'common.navStatus': Partial<Record<NAV_ID_Type, boolean>>;
+      /**
+       * 启动默认进入的底部标签页
+       */
+      'common.startupTab': 'last' | 'discover' | 'netease' | 'library' | 'mine'
 
       /**
        * 主题id

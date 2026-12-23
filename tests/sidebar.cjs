@@ -1,8 +1,7 @@
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const ts = require('typescript')
-const constants = fs.readFileSync('src/config/constant.ts', 'utf8')
-const menuSource = constants.match(/export const NAV_MENUS = \[[\s\S]*?\] as const/)[0]
+
 function load(source, mocks = {}) {
   const code = ts.transpileModule(source, {
     compilerOptions: { target: ts.ScriptTarget.ES2020, module: ts.ModuleKind.CommonJS },
@@ -11,35 +10,151 @@ function load(source, mocks = {}) {
   new Function('require', 'exports', code)(key => mocks[key], exports)
   return exports
 }
+
+const constants = fs.readFileSync('src/config/constant.ts', 'utf8')
+const menuSource = constants.match(/export const NAV_MENUS = \[[\s\S]*?\] as const/)[0]
 const { NAV_MENUS } = load(menuSource)
-const api = load(fs.readFileSync('src/screens/Home/navOrder.ts', 'utf8'), {
+
+// OneDrive removed from active navigation menus; new 4-Tab IDs registered.
+const navIds = NAV_MENUS.map(item => item.id)
+assert.equal(navIds.includes('nav_onedrive'), false)
+for (const required of ['nav_mine', 'nav_liked_songs', 'nav_download', 'nav_daily_rec', 'nav_local_music']) {
+  assert.equal(navIds.includes(required), true, `Missing NAV_MENUS id: ${required}`)
+}
+
+// 4-Tab routing model tests.
+const tabs = load(fs.readFileSync('src/screens/Home/tabs.ts', 'utf8'), {
   '@/config/constant': { NAV_MENUS },
 })
-const { readOrder, move, visibleMenus, group } = api
-const ids = (order = '', status = {}, hidden = false) => visibleMenus(order, status, hidden).map(item => item.id)
-const { top, children } = readOrder('')
-assert.equal(top.length, 8)
-assert.equal(children.length, 5)
-assert.deepEqual(ids(), NAV_MENUS.map(m => m.id).filter(id => id !== 'nav_play_history'))
-const reordered = move(top, top.indexOf(group), 0)
-const nested = move(children, children.length - 1, 0)
-const saved = [...reordered, ...nested].join(',')
-assert.deepEqual(readOrder(saved), { top: reordered, children: nested })
-assert.deepEqual(ids(saved).slice(0, nested.length), nested)
-assert.deepEqual(ids(saved, {}, true), reordered.slice(1))
-assert.deepEqual(ids(saved, Object.fromEntries(children.map(id => [id, false]))), reordered.slice(1))
-assert.deepEqual(ids(saved, { nav_search: false, nav_setting: false }), ids(saved))
-assert.deepEqual(ids(saved, { nav_listening_rank: false }), ids(saved).filter(id => id !== 'nav_listening_rank'))
-assert.deepEqual(readOrder('unknown,nav_top,nav_top,nav_play_history').top, ['nav_top', ...top.filter(id => id !== 'nav_top')])
-assert.deepEqual(readOrder(null), readOrder(''))
-assert.equal(move(top, 0, -1), top)
-assert.equal(move(top, 0, top.length), top)
-for (let i = 0; i < top.length; i++) {
-  for (let j = 0; j < top.length; j++) {
-    const order = move(top, i, j)
-    assert.equal(order[j], top[i])
-    assert.deepEqual(move(order, j, i), top)
-    assert.deepEqual(ids(order.join(',')).sort(), ids().sort())
+
+assert.deepEqual(
+  tabs.PRIMARY_TABS.map(item => item.id),
+  ['discover', 'netease', 'library', 'mine'],
+)
+assert.equal(tabs.getPrimaryTabForNavId('nav_daily_rec'), 'discover')
+assert.equal(tabs.getPrimaryTabForNavId('nav_songlist'), 'discover')
+assert.equal(tabs.getPrimaryTabForNavId('nav_top'), 'discover')
+assert.equal(tabs.getPrimaryTabForNavId('nav_my_playlist'), 'netease')
+assert.equal(tabs.getPrimaryTabForNavId('nav_liked_songs'), 'netease')
+assert.equal(tabs.getPrimaryTabForNavId('nav_followed_artists'), 'netease')
+assert.equal(tabs.getPrimaryTabForNavId('nav_subscribed_albums'), 'netease')
+assert.equal(tabs.getPrimaryTabForNavId('nav_local_music'), 'library')
+assert.equal(tabs.getPrimaryTabForNavId('nav_love'), 'library')
+assert.equal(tabs.getPrimaryTabForNavId('nav_download'), 'library')
+assert.equal(tabs.getPrimaryTabForNavId('nav_mine'), 'mine')
+assert.equal(tabs.getPrimaryTabForNavId('nav_search'), null)
+assert.equal(tabs.getPrimaryTabForNavId('nav_setting'), null)
+
+assert.equal(tabs.isOverlayNavId('nav_search'), true)
+assert.equal(tabs.isOverlayNavId('nav_setting'), true)
+assert.equal(tabs.isOverlayNavId('nav_listening_rank'), true)
+assert.equal(tabs.isOverlayNavId('nav_play_history'), true)
+assert.equal(tabs.isOverlayNavId('nav_daily_rec'), false)
+assert.equal(tabs.isOverlayNavId('nav_mine'), false)
+
+// Startup tab resolution tests.
+assert.equal(tabs.resolveStartupNavId('discover', 'nav_mine'), 'nav_daily_rec')
+assert.equal(tabs.resolveStartupNavId('netease', 'nav_daily_rec'), 'nav_my_playlist')
+assert.equal(tabs.resolveStartupNavId('library', 'nav_daily_rec'), 'nav_local_music')
+assert.equal(tabs.resolveStartupNavId('mine', 'nav_daily_rec'), 'nav_mine')
+assert.equal(tabs.resolveStartupNavId('last', 'nav_top'), 'nav_top')
+assert.equal(tabs.resolveStartupNavId('last', 'nav_liked_songs'), 'nav_liked_songs')
+assert.equal(tabs.resolveStartupNavId('last', 'nav_download'), 'nav_download')
+assert.equal(tabs.resolveStartupNavId('last', 'nav_play_history'), 'nav_mine')
+assert.equal(tabs.resolveStartupNavId('last', 'nav_listening_rank'), 'nav_mine')
+assert.equal(tabs.resolveStartupNavId('last', 'nav_onedrive'), 'nav_daily_rec')
+assert.equal(tabs.resolveStartupNavId('last', 'nav_search'), 'nav_daily_rec')
+assert.equal(tabs.resolveStartupNavId('last', 'nav_setting'), 'nav_daily_rec')
+assert.equal(tabs.resolveStartupNavId('last', null), 'nav_daily_rec')
+
+// Back navigation target resolution tests.
+assert.equal(tabs.getBackTargetNavId('nav_listening_rank', 'nav_daily_rec'), 'nav_mine')
+assert.equal(tabs.getBackTargetNavId('nav_play_history', 'nav_love'), 'nav_mine')
+assert.equal(tabs.getBackTargetNavId('nav_search', 'nav_my_playlist'), 'nav_my_playlist')
+assert.equal(tabs.getBackTargetNavId('nav_setting', 'nav_mine'), 'nav_mine')
+assert.equal(tabs.getBackTargetNavId('nav_search', 'nav_onedrive'), 'nav_daily_rec')
+assert.equal(tabs.getBackTargetNavId('nav_daily_rec', 'nav_mine'), null)
+assert.equal(tabs.getBackTargetNavId('nav_mine', 'nav_daily_rec'), null)
+
+// Local music 4D grouping tests.
+const grouping = load(fs.readFileSync('src/screens/Home/Views/LocalMusic/grouping.ts', 'utf8'))
+const sampleEntries = [
+  {
+    musicInfo: {
+      id: 'local_1',
+      name: '海边城',
+      singer: '洛天依',
+      meta: { albumName: '海边城', filePath: '/storage/emulated/0/Music/Vocaloid/haibian.flac', picUrl: 'file:///a.jpg' },
+    },
+    modifiedAt: 1,
+    bitrate: 900,
+  },
+  {
+    musicInfo: {
+      id: 'local_2',
+      name: '勾指起誓',
+      singer: '洛天依',
+      meta: { albumName: '十年', filePath: '/storage/emulated/0/Music/Vocaloid/gouzhi.mp3', picUrl: '' },
+    },
+    modifiedAt: 2,
+    bitrate: 320,
+  },
+  {
+    musicInfo: {
+      id: 'local_3',
+      name: '成都',
+      singer: '赵雷',
+      meta: { albumName: '', filePath: 'content://com.android.externalstorage.documents/tree/primary%3AMusic/document/primary%3AMusic%2FFolk%2Fchengdu.mp3', picUrl: '' },
+    },
+    modifiedAt: 3,
+    bitrate: 128,
+  },
+]
+
+const byArtists = grouping.groupLocalEntries(sampleEntries, 'artists')
+assert.equal(byArtists.length, 2)
+assert.equal(byArtists[0].title, '洛天依')
+assert.equal(byArtists[0].count, 2)
+assert.equal(byArtists[0].pic, 'file:///a.jpg')
+assert.equal(byArtists[1].title, '赵雷')
+
+const byAlbums = grouping.groupLocalEntries(sampleEntries, 'albums')
+assert.equal(byAlbums.length, 3)
+assert.equal(byAlbums.some(item => item.title === '未知专辑'), true)
+
+const byFolders = grouping.groupLocalEntries(sampleEntries, 'folders')
+assert.equal(byFolders.length, 2)
+assert.equal(byFolders[0].title, 'Vocaloid')
+assert.equal(byFolders[0].count, 2)
+assert.equal(byFolders[1].title, 'Folk')
+
+// Settings visibility check: sync hidden from visible groups.
+const settingMain = fs.readFileSync('src/screens/Home/Views/Setting/Main.tsx', 'utf8')
+const groupsBlock = settingMain.match(/export const groups = \[[\s\S]*?\] as const/)[0]
+assert.equal(groupsBlock.includes("'sync'"), false)
+
+// i18n keys check across zh-cn, zh-tw, en-us.
+const requiredKeys = [
+  'tab_discover',
+  'tab_netease',
+  'tab_library',
+  'tab_mine',
+  'nav_mine',
+  'nav_liked_songs',
+  'nav_download',
+  'setting_startup_tab',
+  'setting_startup_tab_last',
+  'local_view_songs',
+  'local_view_albums',
+  'local_view_artists',
+  'local_view_folders',
+]
+for (const langFile of ['src/lang/zh-cn.json', 'src/lang/zh-tw.json', 'src/lang/en-us.json']) {
+  const dict = JSON.parse(fs.readFileSync(langFile, 'utf8'))
+  for (const key of requiredKeys) {
+    assert.equal(typeof dict[key], 'string', `Missing key ${key} in ${langFile}`)
+    assert.ok(dict[key].length > 0, `Empty key ${key} in ${langFile}`)
   }
 }
-console.log('Sidebar order tests passed')
+
+console.log('4-Tab navigation & grouping tests passed')

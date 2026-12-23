@@ -10,15 +10,13 @@ import Language from './Language'
 import FontSize from './FontSize'
 import ShareType from './ShareType'
 import IsStartupAutoPlay from './IsStartupAutoPlay'
-import IsHomePageScroll from './IsHomePageScroll'
 import IsShowBackBtn from './IsShowBackBtn'
 import IsShowExitBtn from './IsShowExitBtn'
 import IsUseSystemFileSelector from './IsUseSystemFileSelector'
 import IsAlwaysKeepStatusbarHeight from './IsAlwaysKeepStatusbarHeight'
-import DrawerLayoutPosition from './DrawerLayoutPosition'
 import { useI18n } from '@/lang/i18n'
 import WyCookie from './WyCookie'
-import NavMenu from './NavMenu'
+import StartupTab from './StartupTab'
 
 export const Appearance = memo(() => {
   const t = useI18n()
@@ -26,8 +24,7 @@ export const Appearance = memo(() => {
     <Section title={t('setting_appearance')}>
       <Theme />
       <FontSize />
-      <NavMenu />
-      <DrawerLayoutPosition />
+      <StartupTab />
     </Section>
   )
 })
@@ -64,7 +61,6 @@ export default memo(() => {
           <IsShowExitBtn />
         </>
       ) : null}
-      <IsHomePageScroll />
       <IsUseSystemFileSelector />
       <IsAlwaysKeepStatusbarHeight />
       <Language />

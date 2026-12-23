@@ -1,195 +1,130 @@
-import {View, TouchableOpacity, PanResponder} from 'react-native'
-// import Button from '@/components/common/Button'
-// import { navigations } from '@/navigation'
-// import { BorderWidths } from '@/theme'
+import { memo, useCallback } from 'react'
+import { TouchableOpacity, View } from 'react-native'
 import { useTheme } from '@/store/theme/hook'
 import { useNavActiveId, useStatusbarHeight } from '@/store/common/hook'
 import { useI18n } from '@/lang'
 import { createStyle } from '@/utils/tools'
-import { Icon } from '@/components/common/Icon'
+import { SvgIcon } from '@/components/common/SvgIcon'
 import Text from '@/components/common/Text'
 import StatusBar from '@/components/common/StatusBar'
-import { useSettingValue } from '@/store/setting/hook'
 import { scaleSizeH } from '@/utils/pixelRatio'
 import { HEADER_HEIGHT } from '@/config/constant'
-import { type InitState as CommonState } from '@/store/common/state'
+import commonState from '@/store/common/state'
+import { setNavActiveId } from '@/core/common'
 import SearchTypeSelector from '@/screens/Home/Views/Search/SearchTypeSelector'
-import GlobalSearch from '@/components/GlobalSearch'
-import React, {useRef} from "react";
+import {
+  PRIMARY_TABS,
+  getBackTargetNavId,
+  getPrimaryTabForNavId,
+  isOverlayNavId,
+} from '../tabs'
 
-const headerComponents: Partial<Record<CommonState['navActiveId'], React.ReactNode>> = {
-  nav_search: <SearchTypeSelector />,
-}
+const TAB_LABEL_KEY = new Map(PRIMARY_TABS.map(tab => [tab.id, tab.labelKey] as const))
 
-// const LeftTitle = () => {
-//   const id = useNavActiveId()
-//   const t = useI18n()
-
-//   return <Text style={styles.leftTitle} size={18}>{t(id)}</Text>
-// }
-const LeftHeader = () => {
+export default memo(() => {
   const theme = useTheme()
-  const id = useNavActiveId()
+  const navId = useNavActiveId()
   const t = useI18n()
   const statusBarHeight = useStatusbarHeight()
 
-  const isSearchPage = id === 'nav_search'
-  const openMenu = () => {
-    global.app_event.changeMenuVisible(true)
-  }
+  const isOverlay = isOverlayNavId(navId)
+  const isSearchPage = navId === 'nav_search'
+  const activeTab = getPrimaryTabForNavId(navId)
 
-  const panResponder = useRef(
-    PanResponder.create({
-      onMoveShouldSetPanResponder: (evt, gestureState) => {
-        // 仅在水平滑动时捕获手势
-        const { dx, dy } = gestureState;
-        return Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 10;
-      },
-      onPanResponderRelease: (evt, gestureState) => {
-        // 向右滑动超过40像素时打开菜单
-        if (gestureState.dx > 40) {
-          global.app_event.changeMenuVisible(true);
-        }
-      },
-    }),
-  ).current;
-  return (
-    <View
-      style={{
-        ...styles.container,
-        height: scaleSizeH(HEADER_HEIGHT) + statusBarHeight,
-        paddingTop: statusBarHeight,
-      }}
-      {...panResponder.panHandlers}
-    >
-      <View style={styles.left}>
-        <TouchableOpacity style={styles.btn} onPress={openMenu}>
-          <Icon color={theme['c-font']} name="menu" size={18} />
-        </TouchableOpacity>
-        <TouchableOpacity style={styles.titleBtn} onPress={openMenu}>
-          <Text style={styles.leftTitle} size={18}>
-            {t(id)}
-          </Text>
-        </TouchableOpacity>
-      </View>
-      {isSearchPage ? headerComponents[id] : <GlobalSearch />}
+  const title = activeTab
+    ? t(TAB_LABEL_KEY.get(activeTab)!)
+    : t(navId as Parameters<typeof t>[0])
 
-      {/* <TouchableOpacity style={styles.btn} onPress={openSetting}>
-        <Icon style={{ ...styles.btnText, color: theme['c-font'] }} name="setting" size={styles.btnText.fontSize} />
-      </TouchableOpacity> */}
-    </View>
-  )
-}
+  const handleOpenSearch = useCallback(() => {
+    setNavActiveId('nav_search')
+  }, [])
 
-// const RightTitle = () => {
-//   const id = useNavActiveId()
-//   const t = useI18n()
-
-//   return <Text style={styles.rightTitle} size={18}>{t(id)}</Text>
-// }
-const RightHeader = () => {
-  const theme = useTheme()
-  const t = useI18n()
-  const id = useNavActiveId()
-  const statusBarHeight = useStatusbarHeight()
-
-  const isSearchPage = id === 'nav_search'
-  const openMenu = () => {
-    global.app_event.changeMenuVisible(true)
-  }
-  const panResponder = useRef(
-    PanResponder.create({
-      onMoveShouldSetPanResponder: (evt, gestureState) => {
-        // 仅在水平滑动时捕获手势
-        const { dx, dy } = gestureState;
-        return Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 10;
-      },
-      onPanResponderRelease: (evt, gestureState) => {
-        // 向左滑动超过40像素时打开菜单
-        if (gestureState.dx < -40) {
-          global.app_event.changeMenuVisible(true);
-        }
-      },
-    }),
-  ).current;
-  return (
-    <View
-      style={{
-        ...styles.container,
-        height: scaleSizeH(HEADER_HEIGHT) + statusBarHeight,
-        paddingTop: statusBarHeight,
-      }}
-      {...panResponder.panHandlers}
-    >
-      <View style={styles.left}>
-        <TouchableOpacity style={styles.titleBtn} onPress={openMenu}>
-          <Text style={styles.rightTitle} size={18}>
-            {t(id)}
-          </Text>
-        </TouchableOpacity>
-      </View>
-
-      {isSearchPage ? headerComponents[id] : <GlobalSearch />}
-      <TouchableOpacity style={styles.btn} onPress={openMenu}>
-        <Icon color={theme['c-font']} name="menu" size={18} />
-      </TouchableOpacity>
-      {/* <TouchableOpacity style={styles.btn} onPress={openSetting}>
-        <Icon style={{ ...styles.btnText, color: theme['c-font'] }} name="setting" size={styles.btnText.fontSize} />
-      </TouchableOpacity> */}
-    </View>
-  )
-}
-
-const Header = () => {
-  const drawerLayoutPosition = useSettingValue('common.drawerLayoutPosition')
+  const handleBack = useCallback(() => {
+    const target = getBackTargetNavId(navId, commonState.lastNavActiveId)
+    if (target) setNavActiveId(target)
+  }, [navId])
 
   return (
     <>
       <StatusBar />
-      {drawerLayoutPosition == 'left' ? <LeftHeader /> : <RightHeader />}
+      <View
+        style={{
+          ...styles.container,
+          height: scaleSizeH(HEADER_HEIGHT + 6) + statusBarHeight,
+          paddingTop: statusBarHeight,
+        }}
+      >
+        <View style={styles.left}>
+          {isOverlay ? (
+            <TouchableOpacity
+              style={styles.backBtn}
+              onPress={handleBack}
+              accessibilityRole="button"
+              accessibilityLabel={t('back')}
+            >
+              <SvgIcon name="back-arrow" size={22} color={theme['c-font']} />
+            </TouchableOpacity>
+          ) : null}
+          <Text
+            style={isOverlay ? styles.overlayTitle : styles.tabTitle}
+            size={isOverlay ? 18 : 20}
+            numberOfLines={1}
+          >
+            {title}
+          </Text>
+        </View>
+
+        {isSearchPage ? (
+          <SearchTypeSelector />
+        ) : !isOverlay ? (
+          <TouchableOpacity
+            style={styles.searchBtn}
+            onPress={handleOpenSearch}
+            accessibilityRole="button"
+            accessibilityLabel={t('nav_search')}
+          >
+            <SvgIcon name="search-glass" size={21} color={theme['c-font']} />
+          </TouchableOpacity>
+        ) : null}
+      </View>
     </>
   )
-}
+})
 
 const styles = createStyle({
   container: {
-    // width: '100%',
-    paddingRight: 5,
     flexDirection: 'row',
-    justifyContent: 'center',
     alignItems: 'center',
-    // backgroundColor: 'rgba(0,0,0,0.1)',
+    justifyContent: 'space-between',
+    paddingHorizontal: 12,
     zIndex: 10,
   },
   left: {
     flex: 1,
     flexDirection: 'row',
-    paddingLeft: 5,
     alignItems: 'center',
     height: '100%',
   },
-  btn: {
-    // flex: 1,
-    width: HEADER_HEIGHT,
-    // backgroundColor: 'rgba(0,0,0,0.1)',
+  backBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
     alignItems: 'center',
     justifyContent: 'center',
-    height: '100%',
+    marginRight: 4,
   },
-  titleBtn: {
-    flex: 1,
-    // backgroundColor: 'rgba(0,0,0,0.1)',
-    height: '100%',
+  tabTitle: {
+    paddingLeft: 6,
+    fontWeight: '700',
+  },
+  overlayTitle: {
+    fontWeight: '600',
+  },
+  searchBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
     justifyContent: 'center',
-  },
-  leftTitle: {
-    paddingLeft: 14,
-    paddingRight: 16,
-  },
-  rightTitle: {
-    paddingLeft: 16,
-    paddingRight: 16,
   },
 })
-
-export default Header

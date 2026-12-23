@@ -7,7 +7,6 @@ import PlayInfo from './components/PlayInfo'
 import ControlBtn from './components/ControlBtn'
 import { createStyle } from '@/utils/tools'
 import { useTheme } from '@/store/theme/hook'
-import { useSettingValue } from '@/store/setting/hook'
 import { Icon } from '@/components/common/Icon'
 import { navigations } from '@/navigation'
 import commonState from '@/store/common/state'
@@ -17,13 +16,12 @@ import MiniProgressBar from "@/components/player/PlayerBar/components/MiniProgre
 import playerState from '@/store/player/state'
 import { LIST_IDS } from '@/config/constant'
 
-export default memo(({ componentId, isHome = false }: { isHome?: boolean }) => {
+export default memo(({ componentId, isHome = false }: { componentId?: string; isHome?: boolean }) => {
   const { keyboardShown } = useKeyboard()
   const theme = useTheme()
   const musicInfo = usePlayerMusicInfo()
   const longPressedRef = useRef(false)
   const playlistRef = useRef<PlayerPlaylistType>(null)
-  const drawerLayoutPosition = useSettingValue('common.drawerLayoutPosition')
 
   const handleLongPress = useCallback(() => {
     longPressedRef.current = true
@@ -46,42 +44,24 @@ export default memo(({ componentId, isHome = false }: { isHome?: boolean }) => {
     playlistRef.current?.show()
   }
 
-  const gestureAction = useRef<'drawer' | 'playlist' | null>(null)
+  const gestureAction = useRef<'playlist' | null>(null)
   const panResponder = useRef(
     PanResponder.create({
       onMoveShouldSetPanResponder: (evt, gestureState) => {
         const { dx, dy } = gestureState
-        if (Math.abs(dx) > Math.abs(dy) * 1.5) { // 水平滑动为主
-          if (drawerLayoutPosition === 'left' && dx > 10) {
-            gestureAction.current = 'drawer'
-            return true
-          }
-          if (drawerLayoutPosition === 'right' && dx < -10) {
-            gestureAction.current = 'drawer'
-            return true
-          }
-        } else if (Math.abs(dy) > Math.abs(dx) * 1.5) { // 垂直滑动为主
-          if (dy < -10) {
-            gestureAction.current = 'playlist'
-            return true
-          }
+        if (Math.abs(dy) > Math.abs(dx) * 1.5 && dy < -10) {
+          gestureAction.current = 'playlist'
+          return true
         }
         return false
       },
       onPanResponderRelease: (evt, gestureState) => {
-        const { dx, dy } = gestureState
-        if (gestureAction.current === 'drawer') {
-          if (drawerLayoutPosition === 'left' && dx > 50) {
-            global.app_event.changeMenuVisible(true)
-          } else if (drawerLayoutPosition === 'right' && dx < -50) {
-            global.app_event.changeMenuVisible(true)
-          }
-        } else if (gestureAction.current === 'playlist' && dy < -50) {
+        if (gestureAction.current === 'playlist' && gestureState.dy < -50) {
           handleShowPlaylist()
         }
         gestureAction.current = null
       },
-      onPanResponderTerminate: (evt, gestureState) => {
+      onPanResponderTerminate: () => {
         gestureAction.current = null
       },
     }),
@@ -108,7 +88,7 @@ export default memo(({ componentId, isHome = false }: { isHome?: boolean }) => {
         </View>
       </View>
     ),
-    [theme, isHome, handleShowPlaylist, panResponder.panHandlers, drawerLayoutPosition],
+    [theme, isHome, handleShowPlaylist, panResponder.panHandlers],
   )
 
   return (

@@ -190,10 +190,7 @@ export class AppEvent extends Event {
     const musicInfo = rawMusicInfo && 'progress' in rawMusicInfo ? rawMusicInfo.metadata.musicInfo : rawMusicInfo
 
     if (isOneDriveMusicInfo(musicInfo)) {
-      if (commonState.navActiveId !== 'nav_onedrive') setNavActiveId('nav_onedrive')
-      setTimeout(() => {
-        this.emit('jumpOneDrivePosition')
-      }, 200)
+      if (commonState.navActiveId !== 'nav_local_music') setNavActiveId('nav_local_music')
       return
     }
 

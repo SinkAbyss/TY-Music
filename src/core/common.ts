@@ -22,6 +22,7 @@ import {
 import { showPactModal as handleShowPactModal } from '@/navigation'
 import { hideDesktopLyricView } from '@/utils/nativeModules/lyricDesktop'
 import { getPersistedUriList, selectManagedFolder } from '@/utils/fs'
+import { isOverlayNavId } from '@/screens/Home/tabs'
 const throttleSaveSetting = throttle(() => {
   void saveData(storageDataPrefix.setting, settingState.setting)
 })
@@ -87,7 +88,7 @@ export const removeComponentId = (name: string) => {
 export const setNavActiveId = (id: Parameters<typeof commonActions.setNavActiveId>['0']) => {
   if (id == commonState.navActiveId) return
   commonActions.setNavActiveId(id)
-  if (id != 'nav_setting' && id != 'nav_play_history') {
+  if (!isOverlayNavId(id)) {
     commonActions.setLastNavActiveId(id)
     saveViewPrevState({ id })
   }

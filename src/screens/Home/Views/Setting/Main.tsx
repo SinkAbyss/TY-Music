@@ -29,7 +29,7 @@ export type SettingScreenIds = keyof typeof pages
 export const groups = [
   ['setting_group_music', ['player', 'lyric_desktop', 'netease', 'sources']],
   ['setting_group_app', ['appearance', 'list', 'basic']],
-  ['setting_group_data', ['download', 'sync', 'backup', 'other', 'version', 'about']],
+  ['setting_group_data', ['download', 'backup', 'other', 'version', 'about']],
 ] as const
 
 export const SETTING_SCREENS = Object.keys(pages) as SettingScreenIds[]

@@ -21,6 +21,7 @@ import YouTubeLoginManager from "@/components/YouTubeLoginManager.tsx";
 import VideoPlayerManager from "@/components/VideoPlayerManager.tsx";
 import GlobalSearchSuggestions from '@/components/GlobalSearchSuggestions';
 import StartupGreeting from '@/components/StartupGreeting';
+import { getBackTargetNavId } from './tabs'
 interface Props {
   componentId: string
 }
@@ -60,8 +61,9 @@ export default ({ componentId }: Props) => {
         return false
       }
 
-      if (commonState.navActiveId === 'nav_play_history') {
-        setNavActiveId(commonState.lastNavActiveId)
+      const backTarget = getBackTargetNavId(commonState.navActiveId, commonState.lastNavActiveId)
+      if (backTarget) {
+        setNavActiveId(backTarget)
         return true
       }
 

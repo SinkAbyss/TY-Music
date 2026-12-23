@@ -1,5 +1,6 @@
 import state, { type InitState } from './state'
 import { type COMPONENT_IDS } from '@/config/constant'
+import { isOverlayNavId } from '@/screens/Home/tabs'
 
 export default {
   setFontSize(size: number) {
@@ -24,7 +25,7 @@ export default {
   },
   setNavActiveId(id: InitState['navActiveId']) {
     state.navActiveId = id
-    if (id != 'nav_setting' && id != 'nav_play_history') state.lastNavActiveId = id
+    if (!isOverlayNavId(id)) state.lastNavActiveId = id
     global.state_event.navActiveIdUpdated(id)
   },
   setLastNavActiveId(id: InitState['navActiveId']) {

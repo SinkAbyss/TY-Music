@@ -106,6 +106,157 @@ const HeartbeatIcon = ({ size, color }: { size: number; color: string }) => (
   </Svg>
 )
 
+const TabDiscoverIcon = ({ size, color }: { size: number; color: string }) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+    <Circle cx="12" cy="12" r="9.2" stroke={color} strokeWidth="1.75" />
+    <Path
+      d="M15.4 8.6l-2.1 5.1-5.1 2.1 2.1-5.1 5.1-2.1z"
+      stroke={color}
+      strokeWidth="1.7"
+      strokeLinejoin="round"
+    />
+  </Svg>
+)
+
+const TabNeteaseIcon = ({ size, color }: { size: number; color: string }) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+    <Path
+      d="M6.8 18.8h10.8a4.2 4.2 0 0 0 .7-8.34A5.8 5.8 0 0 0 7.1 8.9a4.6 4.6 0 0 0-.3 9.9z"
+      stroke={color}
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+    <Path
+      d="M11.6 15.2v-4.1l3.2-.8v3.6"
+      stroke={color}
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+    <Circle cx="10.4" cy="15.3" r="1.2" fill={color} />
+  </Svg>
+)
+
+const TabLibraryIcon = ({ size, color }: { size: number; color: string }) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+    <Rect x="3.5" y="5" width="17" height="15" rx="3" stroke={color} strokeWidth="1.75" />
+    <Path d="M7.5 2.5h9" stroke={color} strokeWidth="1.75" strokeLinecap="round" />
+    <Path
+      d="M10.5 15.2V9.8l5-1v4.8"
+      stroke={color}
+      strokeWidth="1.65"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+    <Circle cx="9.2" cy="15.3" r="1.35" stroke={color} strokeWidth="1.5" />
+    <Circle cx="14.2" cy="13.9" r="1.35" stroke={color} strokeWidth="1.5" />
+  </Svg>
+)
+
+const TabMineIcon = ({ size, color }: { size: number; color: string }) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+    <Circle cx="12" cy="8.4" r="3.9" stroke={color} strokeWidth="1.75" />
+    <Path
+      d="M4.8 19.6c1.2-3.4 3.9-5.2 7.2-5.2s6 1.8 7.2 5.2"
+      stroke={color}
+      strokeWidth="1.75"
+      strokeLinecap="round"
+    />
+  </Svg>
+)
+
+const SearchGlassIcon = ({ size, color }: { size: number; color: string }) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+    <Circle cx="11" cy="11" r="6.8" stroke={color} strokeWidth="1.85" />
+    <Path d="M16.2 16.2L20.4 20.4" stroke={color} strokeWidth="1.85" strokeLinecap="round" />
+  </Svg>
+)
+
+const BackArrowIcon = ({ size, color }: { size: number; color: string }) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+    <Path
+      d="M14.8 5.8L8.6 12l6.2 6.2"
+      stroke={color}
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </Svg>
+)
+
+const ChevronRightIcon = ({ size, color }: { size: number; color: string }) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+    <Path
+      d="M9.4 6.2L15.2 12l-5.8 5.8"
+      stroke={color}
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </Svg>
+)
+
+const FolderIcon = ({ size, color }: { size: number; color: string }) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+    <Path
+      d="M3.5 6.8a2 2 0 0 1 2-2h4.2l2 2.2h6.8a2 2 0 0 1 2 2v8.2a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2V6.8z"
+      stroke={color}
+      strokeWidth="1.7"
+      strokeLinejoin="round"
+    />
+  </Svg>
+)
+
+const HeartOutlineIcon = ({ size, color }: { size: number; color: string }) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+    <Path
+      d="M12 20.1s-7.4-4.6-9.1-9.2C1.7 7.6 3.9 4.5 7.2 4.5c2 0 3.6 1.1 4.8 2.7 1.2-1.6 2.8-2.7 4.8-2.7 3.3 0 5.5 3.1 4.3 6.4-1.7 4.6-9.1 9.2-9.1 9.2z"
+      stroke={color}
+      strokeWidth="1.75"
+      strokeLinejoin="round"
+    />
+  </Svg>
+)
+
+const HistoryClockIcon = ({ size, color }: { size: number; color: string }) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+    <Circle cx="12" cy="12" r="8.8" stroke={color} strokeWidth="1.75" />
+    <Path
+      d="M12 7.5v4.8l3.2 1.9"
+      stroke={color}
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </Svg>
+)
+
+const RankBarsIcon = ({ size, color }: { size: number; color: string }) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+    <Path d="M6.5 18.5v-5.5M12 18.5v-12M17.5 18.5v-8.5" stroke={color} strokeWidth="2.1" strokeLinecap="round" />
+  </Svg>
+)
+
+const SettingsGearIcon = ({ size, color }: { size: number; color: string }) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+    <Circle cx="12" cy="12" r="3.2" stroke={color} strokeWidth="1.75" />
+    <Path
+      d="M19.2 12a7.2 7.2 0 0 0-.1-1.1l2-1.5-1.9-3.3-2.4.8a7.4 7.4 0 0 0-1.9-1.1l-.4-2.5h-3.8l-.4 2.5a7.4 7.4 0 0 0-1.9 1.1l-2.4-.8-1.9 3.3 2 1.5a7.2 7.2 0 0 0 0 2.2l-2 1.5 1.9 3.3 2.4-.8a7.4 7.4 0 0 0 1.9 1.1l.4 2.5h3.8l.4-2.5a7.4 7.4 0 0 0 1.9-1.1l2.4.8 1.9-3.3-2-1.5c.07-.36.1-.73.1-1.1z"
+      stroke={color}
+      strokeWidth="1.55"
+      strokeLinejoin="round"
+    />
+  </Svg>
+)
+
+const DownloadTrayIcon = ({ size, color }: { size: number; color: string }) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+    <Path d="M12 4.5v10.2M8.3 11.4L12 15.1l3.7-3.7" stroke={color} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+    <Path d="M4.8 16.5v2a1.5 1.5 0 0 0 1.5 1.5h11.4a1.5 1.5 0 0 0 1.5-1.5v-2" stroke={color} strokeWidth="1.8" strokeLinecap="round" />
+  </Svg>
+)
+
 export const SvgIcon = memo(({ name, size = 15, rawSize, color = '#000' }: SvgIconProps) => {
   const finalSize = rawSize ?? scaleSizeW(size)
 
@@ -122,6 +273,32 @@ export const SvgIcon = memo(({ name, size = 15, rawSize, color = '#000' }: SvgIc
       return <PhoneIcon size={finalSize} color={color} />
     case 'heartbeat':
       return <HeartbeatIcon size={finalSize} color={color} />
+    case 'tab-discover':
+      return <TabDiscoverIcon size={finalSize} color={color} />
+    case 'tab-netease':
+      return <TabNeteaseIcon size={finalSize} color={color} />
+    case 'tab-library':
+      return <TabLibraryIcon size={finalSize} color={color} />
+    case 'tab-mine':
+      return <TabMineIcon size={finalSize} color={color} />
+    case 'search-glass':
+      return <SearchGlassIcon size={finalSize} color={color} />
+    case 'back-arrow':
+      return <BackArrowIcon size={finalSize} color={color} />
+    case 'chevron-right':
+      return <ChevronRightIcon size={finalSize} color={color} />
+    case 'folder':
+      return <FolderIcon size={finalSize} color={color} />
+    case 'heart-outline':
+      return <HeartOutlineIcon size={finalSize} color={color} />
+    case 'history-clock':
+      return <HistoryClockIcon size={finalSize} color={color} />
+    case 'rank-bars':
+      return <RankBarsIcon size={finalSize} color={color} />
+    case 'settings-gear':
+      return <SettingsGearIcon size={finalSize} color={color} />
+    case 'download-tray':
+      return <DownloadTrayIcon size={finalSize} color={color} />
     default:
       return null
   }

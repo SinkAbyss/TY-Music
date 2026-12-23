@@ -118,8 +118,10 @@ export const NAV_MENUS = [
   { id: 'nav_followed_artists', icon: 'svg:artist' },
   { id: 'nav_subscribed_albums', icon: 'svg:album-disc' },
   { id: 'nav_my_playlist', icon: 'album' },
-  { id: 'nav_onedrive', icon: 'svg:onedrive' },
+  { id: 'nav_liked_songs', icon: 'love' },
   { id: 'nav_local_music', icon: 'svg:phone' },
+  { id: 'nav_download', icon: 'download-2' },
+  { id: 'nav_mine', icon: 'svg:tab-mine' },
   { id: 'nav_setting', icon: 'setting' },
 ] as const
 
@@ -165,7 +167,7 @@ export const DEFAULT_SETTING = {
   },
 
   viewPrevState: {
-    id: 'nav_search' as NAV_ID_Type,
+    id: 'nav_daily_rec' as NAV_ID_Type,
     // query: {},
   },
 }

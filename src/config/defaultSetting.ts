@@ -20,6 +20,7 @@ const defaultSetting: LX.AppSetting = {
 
   'common.navOrder': '',
   'common.hideNeteaseGroup': false,
+  'common.startupTab': 'last',
   'common.navStatus': {
     nav_songlist: true,
     nav_top: true,
@@ -29,7 +30,6 @@ const defaultSetting: LX.AppSetting = {
     nav_my_playlist: true,
     nav_followed_artists: true,
     nav_subscribed_albums: true,
-    nav_onedrive: true,
     nav_local_music: true,
   },
 

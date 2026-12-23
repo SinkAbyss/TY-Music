@@ -15,6 +15,7 @@ import downloadActions from '@/store/download/action';
 // 账户数据请求等待首次续期检查，但不阻塞其他启动任务。
 import { refreshWySession } from '@/core/wySession'
 import settingState from '@/store/setting/state'
+import { resolveStartupNavId } from '@/screens/Home/tabs'
 // const initPrevPlayInfo = async(appSetting: LX.AppSetting) => {
 //   const info = await getPlayInfo()
 //   global.lx.restorePlayInfo = null
@@ -51,7 +52,8 @@ export default async (appSetting: LX.AppSetting) => {
 
   }
 
-  setNavActiveId((await getViewPrevState()).id)
+  const prevView = await getViewPrevState()
+  setNavActiveId(resolveStartupNavId(appSetting['common.startupTab'], prevView?.id))
   void unlink(TEMP_FILE_PATH)
   // await initPrevPlayInfo(appSetting).catch(err => log.error(err)) // 初始化上次的歌曲播放信息
 }

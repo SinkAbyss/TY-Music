@@ -1,165 +1,91 @@
-import TyMark from '../TyMark'
 import { memo } from 'react'
-import { ScrollView, TouchableOpacity, View } from 'react-native'
+import { TouchableOpacity, View } from 'react-native'
+import TyMark from '../TyMark'
 import { useNavActiveId, useStatusbarHeight } from '@/store/common/hook'
 import { useTheme } from '@/store/theme/hook'
-import { Icon } from '@/components/common/Icon'
+import { useI18n } from '@/lang'
 import { SvgIcon } from '@/components/common/SvgIcon'
-import { confirmDialog, createStyle, exitApp as backHome } from '@/utils/tools'
-import NavMenus from '../NavMenus'
-import type { InitState } from '@/store/common/state'
-// import commonState from '@/store/common/state'
-import { exitApp, setNavActiveId } from '@/core/common'
+import Text from '@/components/common/Text'
+import { createStyle } from '@/utils/tools'
 import { BorderWidths } from '@/theme'
-import { useSettingValue } from '@/store/setting/hook'
+import { PRIMARY_TABS, getPrimaryTabForNavId } from '../tabs'
+import { switchPrimaryTab } from '../Vertical/BottomTabBar'
 
-const NAV_WIDTH = 68
+const NAV_WIDTH = 72
+
+export default memo(() => {
+  const theme = useTheme()
+  const t = useI18n()
+  const navActiveId = useNavActiveId()
+  const statusBarHeight = useStatusbarHeight()
+  const activeTab = getPrimaryTabForNavId(navActiveId)
+
+  return (
+    <View
+      style={{
+        ...styles.container,
+        backgroundColor: theme['c-content-background'],
+        borderRightColor: theme['c-border-background'],
+        paddingTop: statusBarHeight,
+      }}
+    >
+      <View style={styles.header}>
+        <TyMark size={24} />
+      </View>
+
+      <View style={styles.list}>
+        {PRIMARY_TABS.map(tab => {
+          const selected = activeTab === tab.id
+          const color = selected ? theme['c-primary-font'] : theme['c-font-label']
+          return (
+            <TouchableOpacity
+              key={tab.id}
+              activeOpacity={0.75}
+              accessibilityRole="tab"
+              accessibilityState={{ selected }}
+              style={[
+                styles.item,
+                selected ? { backgroundColor: theme['c-primary-background-hover'] } : null,
+              ]}
+              onPress={() => switchPrimaryTab(tab.id, navActiveId)}
+            >
+              <SvgIcon name={tab.icon.slice(4)} size={20} color={color} />
+              <Text size={11} color={color} style={selected ? styles.activeLabel : undefined}>
+                {t(tab.labelKey)}
+              </Text>
+            </TouchableOpacity>
+          )
+        })}
+      </View>
+    </View>
+  )
+})
 
 const styles = createStyle({
   container: {
     flexGrow: 0,
-    // flex: 1,
-    // alignItems: 'center',
-    // justifyContent: 'center',
-    // padding: 10,
-    borderRightWidth: BorderWidths.normal,
-    paddingBottom: 10,
     width: NAV_WIDTH,
+    borderRightWidth: BorderWidths.normal,
+    paddingBottom: 12,
   },
   header: {
-    paddingTop: 15,
-    paddingBottom: 15,
-    flexDirection: 'row',
-    justifyContent: 'center',
+    paddingVertical: 14,
     alignItems: 'center',
-  },
-  headerText: {
-    textAlign: 'center',
-    marginLeft: 16,
-  },
-  menus: {
-    flex: 1,
+    justifyContent: 'center',
   },
   list: {
-    // paddingTop: 10,
-    paddingBottom: 15,
+    flex: 1,
+    gap: 6,
+    paddingHorizontal: 6,
   },
-  menuItem: {
-    flexDirection: 'row',
-    paddingTop: 15,
-    paddingBottom: 15,
-    // paddingLeft: 25,
-    // paddingRight: 25,
+  item: {
+    paddingVertical: 10,
+    borderRadius: 12,
+    alignItems: 'center',
     justifyContent: 'center',
-    alignItems: 'center',
-    // backgroundColor: 'rgba(0, 0, 0, 0.2)',
+    gap: 4,
   },
-  iconContent: {
-    // width: 24,
-    // backgroundColor: 'rgba(0, 0, 0, 0.2)',
-    alignItems: 'center',
+  activeLabel: {
+    fontWeight: '600',
   },
-  text: {
-    paddingLeft: 15,
-    // fontWeight: '500',
-  },
-})
-
-const Header = () => {
-  const theme = useTheme()
-  const statusBarHeight = useStatusbarHeight()
-  return (
-    <View style={{ paddingTop: statusBarHeight }}>
-      <View style={styles.header}>
-        <TyMark size={22} />
-        {/* <Text style={styles.headerText} size={16} color={theme['c-primary-dark-100-alpha-300']}>TY Music</Text> */}
-      </View>
-    </View>
-  )
-}
-
-type IdType = InitState['navActiveId'] | 'nav_exit' | 'back_home'
-
-const renderIcon = (icon: string, size: number, color: string) => {
-  if (icon.startsWith('svg:')) {
-    return <SvgIcon name={icon.slice(4)} size={size} color={color} />
-  }
-  return <Icon name={icon} size={size} color={color} />
-}
-
-const MenuItem = ({
-  id,
-  icon,
-  onPress,
-}: {
-  id: IdType
-  icon: string
-  onPress: (id: IdType) => void
-}) => {
-  // const t = useI18n()
-  const activeId = useNavActiveId()
-  const theme = useTheme()
-
-  return activeId == id ? (
-    <View style={{ ...styles.menuItem, backgroundColor: theme['c-primary-background-hover'] }}>
-      <View style={styles.iconContent}>
-        {renderIcon(icon, 20, theme['c-primary-font-active'])}
-      </View>
-      {/* <Text style={styles.text} size={14} color={theme['c-primary-font']}>{t(id)}</Text> */}
-    </View>
-  ) : (
-    <TouchableOpacity
-      style={styles.menuItem}
-      onPress={() => {
-        onPress(id)
-      }}
-    >
-      <View style={styles.iconContent}>
-        {renderIcon(icon, 20, theme['c-font-label'])}
-      </View>
-      {/* <Text style={styles.text} size={14}>{t(id)}</Text> */}
-    </TouchableOpacity>
-  )
-}
-
-export default memo(() => {
-  const theme = useTheme()
-  // console.log('render drawer nav')
-  const showBackBtn = useSettingValue('common.showBackBtn')
-  const showExitBtn = useSettingValue('common.showExitBtn')
-
-  const handlePress = (id: IdType) => {
-    switch (id) {
-      case 'nav_exit':
-        void confirmDialog({
-          message: global.i18n.t('exit_app_tip'),
-          confirmButtonText: global.i18n.t('list_remove_tip_button'),
-        }).then((isExit) => {
-          if (!isExit) return
-          exitApp('Exit Btn')
-        })
-        return
-      case 'back_home':
-        backHome()
-        return
-    }
-
-    global.app_event.changeMenuVisible(false)
-    setNavActiveId(id as any)
-  }
-
-  return (
-    <View style={{ ...styles.container, borderRightColor: theme['c-border-background'] }}>
-      <Header />
-      <ScrollView style={styles.menus}>
-        <View style={styles.list}>
-          <NavMenus compact renderItem={(menu) => (
-            <MenuItem key={menu.id} id={menu.id} icon={menu.icon} onPress={handlePress} />
-          )} />
-        </View>
-      </ScrollView>
-      {global.lx.isCarMode && showBackBtn ? <MenuItem id="back_home" icon="home" onPress={handlePress} /> : null}
-      {global.lx.isCarMode && showExitBtn ? <MenuItem id="nav_exit" icon="exit2" onPress={handlePress} /> : null}
-    </View>
-  )
 })
