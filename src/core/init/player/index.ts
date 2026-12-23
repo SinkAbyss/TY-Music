@@ -5,6 +5,7 @@ import initPlayerEvent from './playerEvent'
 import initWatchList from './watchList'
 import initPlayProgress from './playProgress'
 import initPlayHistory from './playHistory'
+import initListeningLog from './listeningLog'
 import initPreloadNextMusic from './preloadNextMusic'
 import initLyric from './lyric'
 import initMediaVolume from './mediaVolume'
@@ -18,6 +19,7 @@ export default async (setting: LX.AppSetting) => {
   initWatchList()
   initPlayProgress()
   initPlayHistory()
+  initListeningLog()
   initPreloadNextMusic()
   initMediaVolume()
 }

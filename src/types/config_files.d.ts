@@ -9,6 +9,7 @@ declare namespace LX {
       data: {
         lists: LX.List.ListDataFull
         playHistory: LX.Player.PlayHistoryItem[]
+        listeningLogs?: LX.Player.ListeningLogRecord[]
         downloadTasks: LX.Download.DownloadTask[]
         settings: Partial<LX.AppSetting>
         userApis: {

@@ -6,7 +6,7 @@ import { useSettingValue } from '@/store/setting/hook'
 import { useWySubscribedPlaylists, useWyUid } from '@/store/user/hook'
 import { setNavActiveId } from '@/core/common'
 import { setPendingSettingScreen } from '@/screens/Home/Views/Setting'
-import { getPlayHistory } from '@/utils/data'
+import { getListeningOverview } from '@/core/player/listeningLog'
 import Text from '@/components/common/Text'
 import { SvgIcon } from '@/components/common/SvgIcon'
 import TyMark from '../TyMark'
@@ -41,22 +41,13 @@ export default memo(() => {
   const [stats, setStats] = useState<HistoryStats>(emptyStats)
 
   const loadStats = useCallback(() => {
-    void getPlayHistory()
-      .then(history => {
-        const songIds = new Set<string>()
-        const days = new Set<string>()
-        let totalSeconds = 0
-        for (const item of history) {
-          songIds.add(item.musicInfo.id)
-          const d = new Date(item.playedAt)
-          days.add(`${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`)
-          totalSeconds += Math.max(0, Number(item.playTime) || 0)
-        }
+    void getListeningOverview()
+      .then(overview => {
         setStats({
-          totalPlays: history.length,
-          uniqueSongs: songIds.size,
-          totalMinutes: Math.round(totalSeconds / 60),
-          activeDays: days.size,
+          totalPlays: overview.totalPlays,
+          uniqueSongs: overview.uniqueSongs,
+          totalMinutes: Math.round(overview.totalSeconds / 60),
+          activeDays: overview.activeDays,
         })
       })
       .catch(() => {})
@@ -64,9 +55,9 @@ export default memo(() => {
 
   useEffect(() => {
     loadStats()
-    global.app_event.on('playHistoryUpdated', loadStats)
+    global.app_event.on('listeningLogUpdated', loadStats)
     return () => {
-      global.app_event.off('playHistoryUpdated', loadStats)
+      global.app_event.off('listeningLogUpdated', loadStats)
     }
   }, [loadStats])
 
@@ -119,8 +110,8 @@ export default memo(() => {
         ]}
       >
         <View style={styles.statsHeader}>
-          <Text size={14} style={styles.sectionTitle}>近期听歌概览</Text>
-          <Text size={11} color={theme['c-font-label']}>近 30 天本机记录</Text>
+          <Text size={14} style={styles.sectionTitle}>{t('mine_listening_archive_title')}</Text>
+          <Text size={11} color={theme['c-font-label']}>{t('mine_listening_archive_subtitle')}</Text>
         </View>
         <View style={styles.statsRow}>
           <View style={styles.statItem}>

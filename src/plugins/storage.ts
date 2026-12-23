@@ -57,6 +57,43 @@ export const saveData = async (key: string, value: any) => {
   }
 }
 
+// 先写入新数据，再清理不再使用的旧分片，避免覆盖单 key 时先删后写导致进程被杀丢失原值。
+export const saveDataAtomic = async (key: string, value: any) => {
+  const datas: Array<[string, string]> = []
+  buildData(key, value, datas)
+
+  let prevPartKeys: string[] = []
+  try {
+    const prevValue = await AsyncStorage.getItem(key)
+    if (prevValue) {
+      if (partKeyPrefixRxp.test(prevValue)) {
+        prevPartKeys = prevValue.replace(partKeyPrefixRxp, '').split(keySplit)
+      } else if (partKeyArrPrefixRxp.test(prevValue)) {
+        prevPartKeys = JSON.parse(prevValue.replace(partKeyArrPrefixRxp, '')) as string[]
+      }
+    }
+  } catch (e: any) {
+    log.error('storage error[saveDataAtomic:readPrev]:', key, e.message)
+  }
+
+  try {
+    await AsyncStorage.multiSet(datas)
+  } catch (e: any) {
+    log.error('storage error[saveDataAtomic]:', key, e.message)
+    throw e
+  }
+
+  if (prevPartKeys.length) {
+    const newKeySet = new Set(datas.map(([k]) => k))
+    const staleKeys = prevPartKeys.filter((k) => !newKeySet.has(k))
+    if (staleKeys.length) {
+      await AsyncStorage.multiRemove(staleKeys).catch((e: any) => {
+        log.error('storage error[saveDataAtomic:cleanup]:', key, e.message)
+      })
+    }
+  }
+}
+
 export const getData = async <T = unknown>(key: string): Promise<T | null> => {
   let value: string | null
   try {

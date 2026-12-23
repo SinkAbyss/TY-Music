@@ -9,6 +9,12 @@ import {
 import { updateSetting } from '@/core/common'
 import { filterSensitiveSettingsForSync, getAllDataForSync } from '@/core/sync/syncHelpers'
 import { overwriteUserApis } from '@/core/userApi'
+import {
+  getAllListeningLogs,
+  importLegacyPlayHistoryToListeningLogs,
+  replaceAllListeningLogs,
+  validateListeningLogsForRestore,
+} from '@/core/player/listeningLog'
 import { filterMusicList, fixNewMusicInfoQuality, toNewMusicInfo } from '@/utils'
 import { savePlayHistory } from '@/utils/data'
 import { normalizeRemoteSyncedDownloadTasks, saveDownloadTasks } from '@/utils/data/download'
@@ -168,11 +174,22 @@ const showConfirm = async () => {
 const importBackupData = async (data: LX.ConfigFile.AllDataV3['data']) => {
   if (!(await showConfirm())) return true
 
+  // 写入任何本机数据前先校验长期听歌档案，避免备份损坏时把歌单和近期历史半途覆写。
+  if (Array.isArray(data.listeningLogs)) {
+    validateListeningLogsForRestore(data.listeningLogs)
+  }
+
   if (data.lists) await overwriteListFull(data.lists)
 
   if (Array.isArray(data.playHistory)) {
     await savePlayHistory(data.playHistory)
     global.app_event.playHistoryUpdated()
+  }
+
+  if (Array.isArray(data.listeningLogs)) {
+    await replaceAllListeningLogs(data.listeningLogs)
+  } else if (Array.isArray(data.playHistory)) {
+    await importLegacyPlayHistoryToListeningLogs(data.playHistory)
   }
 
   if (Array.isArray(data.downloadTasks)) {
@@ -269,10 +286,17 @@ export const handleImportList = (path: string) => {
 }
 
 const exportAllList = async (path: string) => {
+  const [syncData, listeningLogs] = await Promise.all([
+    getAllDataForSync(),
+    getAllListeningLogs(),
+  ])
   const data: LX.ConfigFile.AllDataV3 = JSON.parse(
     JSON.stringify({
       type: 'allData_v3',
-      data: await getAllDataForSync(),
+      data: {
+        ...syncData,
+        listeningLogs,
+      },
     })
   )
 

@@ -1,6 +1,7 @@
 import {
   getData,
   saveData,
+  saveDataAtomic,
   getAllKeys,
   removeDataMultiple,
   saveDataMultiple,
@@ -19,6 +20,8 @@ const fontSizeKey = storageDataPrefix.fontSize
 const themeKey = storageDataPrefix.theme
 const playInfoStorageKey = storageDataPrefix.playInfo
 const playHistoryStorageKey = storageDataPrefix.playHistory
+const listeningLogIndexKey = storageDataPrefix.listeningLogIndex
+const listeningLogMonthPrefix = storageDataPrefix.listeningLogMonth
 const userListKey = storageDataPrefix.userList
 const viewPrevStateKey = storageDataPrefix.viewPrevState
 const listScrollPositionKey = storageDataPrefix.listScrollPosition
@@ -468,6 +471,31 @@ export const savePlayHistory = async (history: LX.Player.PlayHistoryItem[]) => {
 
 export const getPlayHistory = async () => {
   return getData<LX.Player.PlayHistoryItem[] | null>(playHistoryStorageKey).then((history) => history ?? [])
+}
+
+export const getListeningLogIndex = async () => {
+  return getData<LX.Player.ListeningLogIndex | null>(listeningLogIndexKey)
+}
+
+export const saveListeningLogIndex = async (index: LX.Player.ListeningLogIndex) => {
+  return saveDataAtomic(listeningLogIndexKey, index)
+}
+
+export const getListeningLogMonth = async (month: string) => {
+  return getData<LX.Player.ListeningLogRecord[] | null>(`${listeningLogMonthPrefix}${month}`).then(
+    (records) => records ?? []
+  )
+}
+
+export const saveListeningLogMonth = async (
+  month: string,
+  records: LX.Player.ListeningLogRecord[]
+) => {
+  return saveDataAtomic(`${listeningLogMonthPrefix}${month}`, records)
+}
+
+export const removeListeningLogMonth = async (month: string) => {
+  return removeData(`${listeningLogMonthPrefix}${month}`)
 }
 
 let selectedManagedFolder: string | null = ''

@@ -105,6 +105,286 @@ async function test(){
   assert.equal(result.outcomes.filter(o=>o.kind==='none').length,4)
   assert.equal(setting['common.apiSource'],'new')
   assert.deepEqual(removed,['new'])
-  console.log('Playback, account switch, merge routing and rollback passed')
+
+  // Persistent listening log tests: session accumulation, seek/pause guard, checkpoint idempotency, monthly sharding, legacy seed, and backup restore.
+  const store = {
+    index: null,
+    months: new Map(),
+    legacyHistory: [
+      {
+        id: 'old_1',
+        musicInfo: { id: 'wy_old', name: '旧歌', singer: '歌手A', source: 'wy', meta: { albumName: '旧专' } },
+        playedAt: new Date(2025, 0, 10, 12, 0, 0).getTime(),
+        playTime: 135,
+        maxTime: 210,
+        listId: 'wy__1',
+        source: 'List',
+      },
+      {
+        id: 'old_short',
+        musicInfo: { id: 'wy_short', name: '太短', singer: '歌手B', source: 'wy', meta: {} },
+        playedAt: new Date(2025, 0, 11, 12, 0, 0).getTime(),
+        playTime: 5,
+        maxTime: 200,
+        listId: null,
+        source: 'List',
+      },
+      {
+        id: 'old_od',
+        musicInfo: { id: 'od_1', name: '网盘歌', singer: '歌手C', source: 'local', meta: { oneDrive: true } },
+        playedAt: new Date(2025, 0, 12, 12, 0, 0).getTime(),
+        playTime: 180,
+        maxTime: 200,
+        listId: null,
+        source: 'List',
+      },
+    ],
+  }
+  let logUpdates = 0
+  global.app_event = { listeningLogUpdated() { logUpdates++ } }
+  const ll = load('player/listeningLog', {
+    '@/core/oneDrive/utils': {
+      isOneDriveMusicInfo: info => !!info && info.source === 'local' && !!info.meta?.oneDrive,
+    },
+    '@/utils/data': {
+      getListeningLogIndex: async () => (store.index ? JSON.parse(JSON.stringify(store.index)) : null),
+      saveListeningLogIndex: async idx => { store.index = JSON.parse(JSON.stringify(idx)) },
+      getListeningLogMonth: async m => JSON.parse(JSON.stringify(store.months.get(m) || [])),
+      saveListeningLogMonth: async (m, recs) => { store.months.set(m, JSON.parse(JSON.stringify(recs))) },
+      removeListeningLogMonth: async m => { store.months.delete(m) },
+      getPlayHistory: async () => JSON.parse(JSON.stringify(store.legacyHistory)),
+    },
+  })
+
+  // Seed legacy playHistory once (skipping short & OneDrive).
+  const seeded = await ll.getAllListeningLogs()
+  assert.equal(seeded.length, 1)
+  assert.equal(seeded[0].id, 'legacy_old_1')
+  assert.equal(seeded[0].day, '2025-01-10')
+  assert.equal(store.index.seededFromPlayHistory, true)
+
+  const songA = { id: 'wy_100', name: '普通DISCO', singer: '洛天依', source: 'wy', meta: { albumName: '专辑A', picUrl: 'https://img/a.jpg' } }
+  const songShort = { id: 'local_2', name: '过场曲', singer: '洛天依', source: 'local', meta: { albumName: '专辑B' } }
+  const songOd = { id: 'od_2', name: '云盘曲', singer: '未知', source: 'local', meta: { oneDrive: true } }
+  const t1 = new Date(2026, 11, 23, 18, 0, 0).getTime()
+
+  // Under 30s on normal track should not record.
+  ll.startListeningSession(songA, 'wy__1', t1, 0, 200)
+  for (let s = 1; s <= 15; s++) ll.updateListeningProgress(s, true, t1 + s * 1000)
+  ll.finishListeningSession(t1 + 16000)
+  await ll.flushPendingListeningWrites()
+  assert.equal((await ll.getAllListeningLogs()).length, 1)
+
+  // Continuous play + pause (ignored) + seek jump (ignored) + checkpoint + finish => single idempotent record with exact listenedSec.
+  ll.startListeningSession(songA, 'wy__1', t1 + 20000, 0, 200)
+  for (let s = 1; s <= 35; s++) ll.updateListeningProgress(s, true, t1 + 20000 + s * 1000)
+  ll.updateListeningProgress(36, false, t1 + 60000) // paused: ignored
+  ll.checkpointListeningSession(t1 + 61000)
+  ll.seekListeningSession(150) // seek jump: must NOT add 115s
+  for (let s = 151; s <= 165; s++) ll.updateListeningProgress(s, true, t1 + 70000 + (s - 150) * 1000)
+  ll.finishListeningSession(t1 + 90000)
+  await ll.flushPendingListeningWrites()
+
+  const afterSongA = await ll.getListeningLogsByDay('2026-12-23')
+  assert.equal(afterSongA.length, 1)
+  assert.equal(afterSongA[0].listenedSec, 50) // 35 + 15
+  assert.equal(afterSongA[0].album, '专辑A')
+
+  // Replay same song (e.g. single loop) records a distinct second play.
+  ll.startListeningSession(songA, 'wy__1', t1 + 100000, 0, 200)
+  for (let s = 1; s <= 32; s++) ll.updateListeningProgress(s, true, t1 + 100000 + s * 1000)
+  ll.finishListeningSession(t1 + 135000)
+  await ll.flushPendingListeningWrites()
+  assert.equal((await ll.getListeningLogsByDay('2026-12-23')).length, 2)
+
+  // Short track (<60s): >=50% and >=10s counts as valid.
+  ll.startListeningSession(songShort, null, t1 + 150000, 0, 40)
+  for (let s = 1; s <= 22; s++) ll.updateListeningProgress(s, true, t1 + 150000 + s * 1000)
+  ll.finishListeningSession(t1 + 175000)
+
+  // OneDrive track is ignored.
+  ll.startListeningSession(songOd, null, t1 + 180000, 0, 200)
+  assert.equal(ll.hasActiveListeningSession(), false)
+  await ll.flushPendingListeningWrites()
+
+  // Cross-year retention & overview calculation.
+  const overview = await ll.getListeningOverview()
+  assert.equal(overview.totalPlays, 4) // 1 legacy (2025-01-10) + 2 songA + 1 songShort
+  assert.equal(overview.uniqueSongs, 3)
+  assert.equal(overview.activeDays, 2)
+  assert.equal(overview.totalSeconds, 135 + 50 + 32 + 22)
+  assert.deepEqual(store.index.months, ['2025-01', '2026-12'])
+  assert.ok(logUpdates >= 3)
+
+  // Restore backup replaces logs, deduplicates, drops invalid records, corrects invalid calendar dates, and prunes stale month shards.
+  const restoredCount = await ll.replaceAllListeningLogs([
+    { id: 'r1', songId: 's1', name: '歌1', singer: '手1', album: '', source: 'wy', day: '2026-99-99', playedAt: new Date(2026, 5, 1, 9, 0, 0).getTime(), endedAt: new Date(2026, 5, 1, 9, 3, 0).getTime(), listenedSec: 180, durationSec: 200 },
+    { id: 'r1', songId: 's1', name: '歌1新', singer: '手1', album: '', source: 'wy', day: '2026-06-01', playedAt: new Date(2026, 5, 1, 9, 0, 0).getTime(), endedAt: new Date(2026, 5, 1, 9, 3, 0).getTime(), listenedSec: 185, durationSec: 200 },
+    { id: 'r2', songId: 's2', name: '坏日期纠正', singer: '手2', album: '', source: 'wy', day: '2026-02-31', playedAt: new Date(2026, 5, 2, 10, 0, 0).getTime(), endedAt: new Date(2026, 5, 2, 10, 1, 0).getTime(), listenedSec: 60, durationSec: 120 },
+    { id: '', songId: 'bad', playedAt: 0, listenedSec: 10 },
+  ])
+  assert.equal(restoredCount, 2)
+  assert.deepEqual(store.index.months, ['2026-06'])
+  assert.equal(store.months.has('2025-01'), false)
+  assert.equal(store.months.has('2026-12'), false)
+  const restoredAll = await ll.getAllListeningLogs()
+  assert.equal(restoredAll.find(r => r.id === 'r1').listenedSec, 185)
+  assert.equal(restoredAll.find(r => r.id === 'r2').day, '2026-06-02')
+
+  // Corrupted non-empty backup array (including out-of-range Date timestamp) must reject and preserve existing archive.
+  await assert.rejects(() => ll.replaceAllListeningLogs([null, { id: '', playedAt: 0 }]), /无效/)
+  await assert.rejects(() => ll.replaceAllListeningLogs([
+    { id: 'overflow_ts', songId: 's1', name: '坏时间戳', singer: 'x', album: '', source: 'wy', day: '2026-99-99', playedAt: 8640000000000001, listenedSec: 60, durationSec: 120 },
+  ]), /无效/)
+  assert.equal((await ll.getAllListeningLogs()).length, 2)
+
+  // Backup import validates listeningLogs BEFORE overwriting lists/playHistory.
+  const backupActionsSrc = fs.readFileSync('src/screens/Home/Views/Setting/settings/Backup/actions.ts', 'utf8')
+  const validatePos = backupActionsSrc.indexOf('validateListeningLogsForRestore(data.listeningLogs)')
+  const overwriteListsPos = backupActionsSrc.indexOf('await overwriteListFull(data.lists)')
+  assert.ok(validatePos > -1 && overwriteListsPos > -1 && validatePos < overwriteListsPos)
+
+  // Copy-on-Write generation switch: failing mid-restore on second month must NOT overwrite existing active month shard.
+  let failOnMonth = '2026-07__g2'
+  const llCow = load('player/listeningLog', {
+    '@/core/oneDrive/utils': { isOneDriveMusicInfo: () => false },
+    '@/utils/data': {
+      getListeningLogIndex: async () => (store.index ? JSON.parse(JSON.stringify(store.index)) : null),
+      saveListeningLogIndex: async idx => { store.index = JSON.parse(JSON.stringify(idx)) },
+      getListeningLogMonth: async m => JSON.parse(JSON.stringify(store.months.get(m) || [])),
+      saveListeningLogMonth: async (m, recs) => {
+        if (m === failOnMonth) throw new Error('simulated mid-restore failure')
+        store.months.set(m, JSON.parse(JSON.stringify(recs)))
+      },
+      removeListeningLogMonth: async m => { store.months.delete(m) },
+      getPlayHistory: async () => [],
+    },
+  })
+  await assert.rejects(() => llCow.replaceAllListeningLogs([
+    { id: 'new_m1', songId: 's9', name: '覆盖月1', singer: '手9', album: '', source: 'wy', day: '2026-06-05', playedAt: new Date(2026, 5, 5, 9, 0, 0).getTime(), endedAt: new Date(2026, 5, 5, 9, 2, 0).getTime(), listenedSec: 120, durationSec: 200 },
+    { id: 'new_m2', songId: 's10', name: '失败月2', singer: '手10', album: '', source: 'wy', day: '2026-07-05', playedAt: new Date(2026, 6, 5, 9, 0, 0).getTime(), endedAt: new Date(2026, 6, 5, 9, 2, 0).getTime(), listenedSec: 120, durationSec: 200 },
+  ]), /mid-restore/)
+  // Active generation 1 (2026-06) remains intact with original 2 records!
+  assert.equal(store.index.generation, 1)
+  assert.equal((await llCow.getListeningLogsByMonth('2026-06')).length, 2)
+
+  // Wall-clock priority during speed slider drift: native advances 2x (30s media in 15s wall time) even when setting still reports 1x => does NOT pass 30s threshold.
+  const t2 = new Date(2026, 6, 10, 10, 0, 0).getTime()
+  ll.startListeningSession(songA, null, t2, 0, 200, 1)
+  for (let i = 1; i <= 15; i++) ll.updateListeningProgress(i * 2, true, t2 + i * 1000, 200, 1)
+  ll.finishListeningSession(t2 + 16000)
+  await ll.flushPendingListeningWrites()
+  assert.equal((await ll.getListeningLogsByDay('2026-07-10')).length, 0)
+
+  ll.startListeningSession(songA, null, t2 + 20000, 0, 200, 2)
+  for (let i = 1; i <= 30; i++) ll.updateListeningProgress(i * 2, true, t2 + 20000 + i * 1000, 200, 2)
+  ll.finishListeningSession(t2 + 51000)
+  await ll.flushPendingListeningWrites()
+  const rateRecords = await ll.getListeningLogsByDay('2026-07-10')
+  assert.equal(rateRecords.length, 1)
+  assert.equal(rateRecords[0].listenedSec, 30)
+
+  // Playing switch tail compensation: 29.6s + 0.5s active playback before switch => 30s valid; paused switch does NOT compensate pause time.
+  const tSwitch = new Date(2026, 6, 10, 11, 0, 0).getTime()
+  ll.startListeningSession(songA, null, tSwitch, 0, 200, 1)
+  for (let s = 1; s <= 29; s++) ll.updateListeningProgress(s, true, tSwitch + s * 1000, 200, 1)
+  ll.updateListeningProgress(29.6, true, tSwitch + 29600, 200, 1)
+  ll.finishListeningSession(tSwitch + 30100, { wasPlaying: true })
+  await ll.flushPendingListeningWrites()
+  assert.equal((await ll.getListeningLogsByDay('2026-07-10')).length, 2)
+
+  ll.startListeningSession(songA, null, tSwitch + 40000, 0, 200, 1)
+  for (let s = 1; s <= 29; s++) ll.updateListeningProgress(s, true, tSwitch + 40000 + s * 1000, 200, 1)
+  ll.updateListeningProgress(29.6, true, tSwitch + 69600, 200, 1)
+  ll.pauseListeningSession(tSwitch + 69700)
+  ll.finishListeningSession(tSwitch + 70500, { wasPlaying: false })
+  await ll.flushPendingListeningWrites()
+  assert.equal((await ll.getListeningLogsByDay('2026-07-10')).length, 2)
+
+  // Natural completion tail compensation on 10s short track (last poll at 9.2s + 0.8s tail => 10s valid).
+  const t3 = new Date(2026, 6, 11, 10, 0, 0).getTime()
+  ll.startListeningSession(songShort, null, t3, 0, 10, 1)
+  for (let s = 1; s <= 9; s++) ll.updateListeningProgress(s, true, t3 + s * 1000, 10, 1)
+  ll.updateListeningProgress(9.2, true, t3 + 9200, 10, 1)
+  ll.finishListeningSession(t3 + 10000, { completed: true })
+  await ll.flushPendingListeningWrites()
+  const shortCompleted = await ll.getListeningLogsByDay('2026-07-11')
+  assert.equal(shortCompleted.length, 1)
+  assert.equal(shortCompleted[0].listenedSec, 10)
+
+  // Retry seed from MineTab while current song already wrote to playHistory must exclude current song.
+  const retryStore = { index: null, months: new Map() }
+  const tSeed = new Date(2026, 6, 15, 10, 0, 0).getTime()
+  const llSeedGuard = load('player/listeningLog', {
+    '@/core/oneDrive/utils': { isOneDriveMusicInfo: () => false },
+    '@/utils/data': {
+      getListeningLogIndex: async () => (retryStore.index ? JSON.parse(JSON.stringify(retryStore.index)) : null),
+      saveListeningLogIndex: async idx => { retryStore.index = JSON.parse(JSON.stringify(idx)) },
+      getListeningLogMonth: async m => JSON.parse(JSON.stringify(retryStore.months.get(m) || [])),
+      saveListeningLogMonth: async (m, recs) => { retryStore.months.set(m, JSON.parse(JSON.stringify(recs))) },
+      removeListeningLogMonth: async m => { retryStore.months.delete(m) },
+      getPlayHistory: async () => [
+        { id: 'current_dup', musicInfo: songA, playedAt: tSeed + 5000, playTime: 120, maxTime: 200, listId: null, source: 'List' },
+      ],
+    },
+  })
+  llSeedGuard.startListeningSession(songA, null, tSeed, 0, 200, 1)
+  const overviewWhilePlaying = await llSeedGuard.getListeningOverview()
+  assert.equal(overviewWhilePlaying.totalPlays, 0)
+
+  // Cross-midnight restored session archives under the actual playback day, not the restore day.
+  const restoreNight = new Date(2026, 6, 12, 23, 55, 0).getTime()
+  const playNextMorning = new Date(2026, 6, 13, 0, 5, 0).getTime()
+  ll.startListeningSession(songA, null, restoreNight, 60, 240, 1)
+  for (let s = 1; s <= 35; s++) ll.updateListeningProgress(60 + s, true, playNextMorning + s * 1000, 240, 1)
+  ll.finishListeningSession(playNextMorning + 36000)
+  await ll.flushPendingListeningWrites()
+  assert.equal((await ll.getListeningLogsByDay('2026-07-12')).length, 0)
+  assert.equal((await ll.getListeningLogsByDay('2026-07-13')).length, 1)
+
+  // Failed checkpoint write must NOT block final finish write from retrying.
+  let failNextMonthSave = true
+  const llRetry = load('player/listeningLog', {
+    '@/core/oneDrive/utils': { isOneDriveMusicInfo: () => false },
+    '@/utils/data': {
+      getListeningLogIndex: async () => (store.index ? JSON.parse(JSON.stringify(store.index)) : null),
+      saveListeningLogIndex: async idx => { store.index = JSON.parse(JSON.stringify(idx)) },
+      getListeningLogMonth: async m => JSON.parse(JSON.stringify(store.months.get(m) || [])),
+      saveListeningLogMonth: async (m, recs) => {
+        if (failNextMonthSave) {
+          failNextMonthSave = false
+          throw new Error('simulated disk busy')
+        }
+        store.months.set(m, JSON.parse(JSON.stringify(recs)))
+      },
+      removeListeningLogMonth: async m => { store.months.delete(m) },
+      getPlayHistory: async () => [],
+    },
+  })
+  const t4 = new Date(2026, 6, 14, 10, 0, 0).getTime()
+  llRetry.startListeningSession(songA, null, t4, 0, 200, 1)
+  for (let s = 1; s <= 30; s++) llRetry.updateListeningProgress(s, true, t4 + s * 1000, 200, 1)
+  await llRetry.flushPendingListeningWrites()
+  assert.equal((await llRetry.getListeningLogsByDay('2026-07-14')).length, 0) // checkpoint failed
+  llRetry.finishListeningSession(t4 + 31000) // finish retries at same 30s
+  await llRetry.flushPendingListeningWrites()
+  assert.equal((await llRetry.getListeningLogsByDay('2026-07-14')).length, 1)
+
+  // Legacy backup without listeningLogs can still import playHistory even after archive was seeded.
+  const importedLegacy = await ll.importLegacyPlayHistoryToListeningLogs([
+    {
+      id: 'backup_hist_1',
+      musicInfo: { id: 'wy_legacy_bak', name: '旧备份歌', singer: '歌手Z', source: 'wy', meta: { albumName: '旧专Z' } },
+      playedAt: new Date(2026, 7, 1, 12, 0, 0).getTime(),
+      playTime: 90,
+      maxTime: 180,
+      listId: null,
+      source: 'List',
+    },
+  ])
+  assert.equal(importedLegacy, true)
+  assert.equal((await ll.getListeningLogsByDay('2026-08-01')).length, 1)
+
+  console.log('Playback, account switch, merge routing, listening log and rollback passed')
 }
 test().catch(e=>{console.error(e);process.exitCode=1})

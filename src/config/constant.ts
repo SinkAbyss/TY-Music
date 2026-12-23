@@ -49,6 +49,8 @@ export const storageDataPrefix = {
   listScrollPosition: '@list_scroll_position',
   listPrevSelectId: '@list_prev_select_id',
   playHistory: '@play_history',
+  listeningLogIndex: '@listening_log_index',
+  listeningLogMonth: '@listening_log_m__',
 
   lyric: '@lyric__',
   musicUrl: '@music_url__',

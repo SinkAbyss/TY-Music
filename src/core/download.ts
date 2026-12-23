@@ -10,8 +10,6 @@ import downloadState from '@/store/download/state';
 import downloadActions from '@/store/download/action';
 import {filterFileName, sizeFormate} from "@/utils";
 import { getPicUrl } from '@/core/music/online'
-import { getOneDriveConfig, getOneDriveDownloadFolder, uploadOneDriveFile } from '@/core/oneDrive/drive'
-import { getValidOneDriveAuth } from '@/core/oneDrive/auth'
 import DownloadTask = LX.Download.DownloadTask
 import wySdk from '@/utils/musicSdk/wy'
 import { createWebDAVUploader, getWebDAVDownloadDestination } from './webdavDownload'
@@ -143,9 +141,6 @@ const processQueue = async () => {
     await startDownload(task);
   } catch (error: any) {
     if (downloadState.tasks.includes(task)) downloadActions.updateTask(task.id, { status: 'error', errorMsg: error.message });
-    if (getTaskTarget(task) === 'onedrive') {
-      toast(`OneDrive 下载失败：${error.message}`, 'long');
-    }
   } finally {
     // 已移除项在旧请求完全结束后清理，避免误删下一次下载的文件。
     if (!downloadState.tasks.includes(task) && !task.isRemoteSynced && task.status !== 'completed') {
@@ -162,7 +157,7 @@ const startDownload = async (task: DownloadTask) => {
   downloadActions.updateTask(task.id, { status: 'downloading' });
   const target = getTaskTarget(task);
   if (target === 'onedrive') {
-    await getValidOneDriveAuth();
+    throw new Error('OneDrive 下载入口已移除，请改为下载到本地');
   }
   if (target === 'webdav' && task.webdavReady) {
     if (task.webdavAudioUploaded || await RNFetchBlob.fs.exists(task.filePath)) {
@@ -244,56 +239,6 @@ const startDownload = async (task: DownloadTask) => {
       await saveDownloadTasks(downloadState.tasks);
       if (downloadState.tasks.includes(task)) await uploadWebDAVTask(task);
       return;
-    }
-    if (target === 'onedrive') {
-      const config = await getOneDriveConfig();
-      const downloadFolder = getOneDriveDownloadFolder(config);
-      const uploadFileName = getTaskAudioFileName(task);
-      const lyricPath = task.filePath.substring(0, task.filePath.lastIndexOf('.')) + '.lrc';
-      try {
-        toast(`${uploadFileName} 正在上传到 OneDrive...`, 'short');
-        const result = await uploadOneDriveFile({
-          localPath: task.filePath,
-          fileName: uploadFileName,
-          folder: downloadFolder,
-          onProgress(uploaded, total) {
-            const percent = total > 0 ? uploaded / total : 0;
-            downloadActions.updateTask(task.id, {
-              progress: {
-                ...task.progress,
-                percent,
-                downloaded: uploaded,
-                total,
-                speed: 'OneDrive',
-              },
-            });
-          },
-        });
-
-        if (settingState.setting['download.writeLyric'] && await RNFetchBlob.fs.exists(lyricPath)) {
-          await uploadOneDriveFile({
-            localPath: lyricPath,
-            fileName: `${task.fileName}.lrc`,
-            folder: downloadFolder,
-          });
-        }
-
-        downloadActions.updateTask(task.id, {
-          status: 'completed',
-          remotePath: result.remotePath,
-          remoteUrl: result.item.webUrl,
-          progress: {
-            ...task.progress,
-            percent: 1,
-            total: result.item.size ?? task.progress.total,
-          },
-        });
-        toast(`${uploadFileName} 已上传到 OneDrive!`, 'short');
-        return;
-      } finally {
-        await unlink(task.filePath).catch(() => {});
-        await unlink(lyricPath).catch(() => {});
-      }
     }
     try {
       await RNFetchBlob.fs.scanFile([{ path: task.filePath }]);

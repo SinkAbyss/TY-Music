@@ -10,6 +10,11 @@ import settingState from '@/store/setting/state'
 import { onScreenStateChange } from '@/utils/nativeModules/utils'
 import { AppState } from 'react-native'
 import { seekScrobble, updateScrobblePlayTime, updateScrobbleTotalTime } from '@/core/player/scrobble'
+import {
+  seekListeningSession,
+  updateListeningProgress,
+  updateListeningTotalTime,
+} from '@/core/player/listeningLog'
 import { LIST_IDS } from "@/config/constant.ts"
 import listState from '@/store/list/state'
 
@@ -37,14 +42,29 @@ export default () => {
   let isScreenOn = true
   // 每次切歌递增，拦截上一轮播放尚未返回的原生查询（包括同一首重播）。
   let musicRevision = 0
+  // 每次切歌或手动拖动进度递增，拦截拖动前发出的过期 getPosition() 返回。
+  let positionRevision = 0
 
   const getCurrentTime = () => {
     let id = playerState.musicInfo.id
     const revision = musicRevision
+    const posRevision = positionRevision
     void getPosition().then((position) => {
-      if (!position || revision !== musicRevision || id != playerState.musicInfo.id) return
+      if (
+        !position ||
+        revision !== musicRevision ||
+        posRevision !== positionRevision ||
+        id != playerState.musicInfo.id
+      ) return
       setNowPlayTime(position)
       updateScrobblePlayTime(position) // 实时更新打点记录的播放时间
+      updateListeningProgress(
+        position,
+        playerState.isPlay,
+        Date.now(),
+        undefined,
+        settingState.setting['player.playbackRate']
+      )
 
       if (!playerState.isPlay) return
       if (
@@ -64,6 +84,7 @@ export default () => {
     if (revision !== musicRevision || id !== playerState.musicInfo.id) return
     setMaxplayTime(duration)
     updateScrobbleTotalTime(duration)
+    updateListeningTotalTime(duration)
 
     if (
       playerState.playMusicInfo.musicInfo &&
@@ -102,12 +123,15 @@ export default () => {
 
   const setProgress = (time: number, maxTime?: number) => {
     if (!playerState.musicInfo.id) return
+    positionRevision++
     setNowPlayTime(time)
     seekScrobble(time)
+    seekListeningSession(time)
     void setCurrentTime(time)
     if (maxTime != null) {
       setMaxplayTime(maxTime)
       updateScrobbleTotalTime(maxTime)
+      updateListeningTotalTime(maxTime)
     }
   }
 
@@ -143,6 +167,7 @@ export default () => {
 
   const handleSetPlayInfo = () => {
     musicRevision++
+    positionRevision++
     // restorePlayTime = playProgress.nowPlayTime
     // void setCurrentTime(playerState.progress.nowPlayTime)
     // setMaxplayTime(playProgress.maxPlayTime)

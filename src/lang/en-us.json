@@ -188,7 +188,6 @@
   "rank_empty": "No listening records",
   "rank_count": "Plays: {count}",
   "nav_daily_rec": "Daily Mix",
-  "nav_onedrive": "OneDrive",
   "nav_local_music": "Local music",
   "never_show": "Never show again",
   "no_item": "The list is empty...",
@@ -644,5 +643,7 @@
   "local_view_songs": "Songs",
   "local_view_albums": "Albums",
   "local_view_artists": "Artists",
-  "local_view_folders": "Folders"
+  "local_view_folders": "Folders",
+  "mine_listening_archive_title": "Listening Archive",
+  "mine_listening_archive_subtitle": "All-time local stats"
 }

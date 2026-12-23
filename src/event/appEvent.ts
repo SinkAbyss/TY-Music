@@ -171,6 +171,10 @@ export class AppEvent extends Event {
     this.emit('playHistoryUpdated')
   }
 
+  listeningLogUpdated() {
+    this.emit('listeningLogUpdated')
+  }
+
   changeMenuVisible(visible: boolean) {
     this.emit('changeMenuVisible', visible)
   }
@@ -316,10 +320,6 @@ export class AppEvent extends Event {
   }
   playlist_updated(data: { source: string, listId: string }) {
     this.emit('playlist_updated', data)
-  }
-
-  jumpOneDrivePosition() {
-    this.emit('jumpOneDrivePosition')
   }
 }
 

@@ -133,6 +133,11 @@ const settingMain = fs.readFileSync('src/screens/Home/Views/Setting/Main.tsx', '
 const groupsBlock = settingMain.match(/export const groups = \[[\s\S]*?\] as const/)[0]
 assert.equal(groupsBlock.includes("'sync'"), false)
 
+// OneDrive UI entry points removed.
+assert.equal(fs.existsSync('src/screens/Home/Views/OneDrive/index.tsx'), false)
+const dlSelector = fs.readFileSync('src/components/DownloadTargetSelector.tsx', 'utf8')
+assert.equal(dlSelector.includes('下载到 OneDrive'), false)
+
 // i18n keys check across zh-cn, zh-tw, en-us.
 const requiredKeys = [
   'tab_discover',
@@ -148,9 +153,12 @@ const requiredKeys = [
   'local_view_albums',
   'local_view_artists',
   'local_view_folders',
+  'mine_listening_archive_title',
+  'mine_listening_archive_subtitle',
 ]
 for (const langFile of ['src/lang/zh-cn.json', 'src/lang/zh-tw.json', 'src/lang/en-us.json']) {
   const dict = JSON.parse(fs.readFileSync(langFile, 'utf8'))
+  assert.equal('nav_onedrive' in dict, false, `Unexpected nav_onedrive in ${langFile}`)
   for (const key of requiredKeys) {
     assert.equal(typeof dict[key], 'string', `Missing key ${key} in ${langFile}`)
     assert.ok(dict[key].length > 0, `Empty key ${key} in ${langFile}`)

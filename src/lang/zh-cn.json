@@ -188,7 +188,6 @@
   "rank_empty": "暂无听歌记录",
   "rank_count": "{count} 次",
   "nav_daily_rec": "每日推荐",
-  "nav_onedrive": "OneDrive",
   "nav_local_music": "本地音乐",
   "never_show": "不再提醒",
   "no_item": "列表竟然是空的...",
@@ -649,5 +648,7 @@
   "local_view_songs": "歌曲",
   "local_view_albums": "专辑",
   "local_view_artists": "歌手",
-  "local_view_folders": "文件夹"
+  "local_view_folders": "文件夹",
+  "mine_listening_archive_title": "个人听歌档案",
+  "mine_listening_archive_subtitle": "本机累计记录"
 }

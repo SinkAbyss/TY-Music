@@ -89,6 +89,36 @@ declare global {
         source: PlayHistorySource
       }
 
+      interface ListeningLogRecord {
+        id: string
+        songId: string
+        name: string
+        singer: string
+        album: string
+        source: LX.Source
+        picUrl?: string
+        day: string
+        playedAt: number
+        endedAt: number
+        listenedSec: number
+        durationSec: number
+        listId?: string | null
+      }
+
+      interface ListeningLogIndex {
+        version: number
+        generation?: number
+        months: string[]
+        seededFromPlayHistory?: boolean
+      }
+
+      interface ListeningOverview {
+        totalPlays: number
+        uniqueSongs: number
+        totalSeconds: number
+        activeDays: number
+      }
+
       interface Track extends RNTrack {
         musicId: string
         // original: PlayMusic
