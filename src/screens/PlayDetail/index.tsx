@@ -16,14 +16,14 @@ export default ({ componentId }: { componentId: string }) => {
     setComponentId(COMPONENT_IDS.playDetail, componentId)
   }, [])
 
-  return (
-    <PageContent>
-      <StatusBar />
-      {isHorizontalMode ? (
+  if (isHorizontalMode) {
+    return (
+      <PageContent>
+        <StatusBar />
         <Horizontal componentId={componentId} />
-      ) : (
-        <Vertical componentId={componentId} />
-      )}
-    </PageContent>
-  )
+      </PageContent>
+    )
+  }
+
+  return <Vertical componentId={componentId} />
 }

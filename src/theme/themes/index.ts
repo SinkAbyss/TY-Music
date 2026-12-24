@@ -99,9 +99,30 @@ export const buildActiveThemeColors = (theme: LX.Theme): LX.ActiveTheme => {
     'bg-image': bgImg,
   };
 
-  // 如果是黑暗主题，我们覆盖掉 'c-primary-font-active'
+  // 极简暗色主题强化可读性与克制的卡片分层（保留天依蓝等主题主色高亮）
   if (theme.isDark) {
-    activeTheme['c-primary-font-active'] = activeTheme['c-000']; // 使用纯白色 (rgb(255,255,255))
+    activeTheme['c-primary-font-active'] = theme.id === 'tianyi_dark' ? theme.config.themeColors['c-primary'] : activeTheme['c-000']
+    if (theme.id === 'tianyi_dark') {
+      activeTheme['c-content-background'] = 'rgb(20, 24, 32)'
+      activeTheme['c-button-background'] = 'rgba(255, 255, 255, 0.06)'
+      activeTheme['c-border-background'] = 'rgba(255, 255, 255, 0.09)'
+      activeTheme['c-primary-background'] = 'rgba(102, 204, 255, 0.14)'
+      activeTheme['c-primary-background-hover'] = 'rgba(102, 204, 255, 0.16)'
+      activeTheme['c-primary-background-active'] = 'rgba(102, 204, 255, 0.22)'
+      activeTheme['c-primary-input-background'] = 'rgba(255, 255, 255, 0.07)'
+      activeTheme['c-font'] = 'rgb(238, 243, 248)'
+      activeTheme['c-font-label'] = 'rgb(148, 163, 184)'
+    }
+  } else if (theme.id === 'tianyi_light') {
+    activeTheme['c-content-background'] = 'rgb(255, 255, 255)'
+    activeTheme['c-button-background'] = 'rgba(15, 23, 42, 0.045)'
+    activeTheme['c-border-background'] = 'rgba(15, 23, 42, 0.08)'
+    activeTheme['c-primary-background'] = 'rgba(56, 168, 232, 0.11)'
+    activeTheme['c-primary-background-hover'] = 'rgba(56, 168, 232, 0.12)'
+    activeTheme['c-primary-background-active'] = 'rgba(56, 168, 232, 0.18)'
+    activeTheme['c-primary-input-background'] = 'rgba(15, 23, 42, 0.05)'
+    activeTheme['c-font'] = 'rgb(24, 30, 38)'
+    activeTheme['c-font-label'] = 'rgb(100, 116, 139)'
   }
 
   return activeTheme as const;
@@ -127,20 +148,20 @@ export const getTheme = async () => {
   //     : settingState.setting['theme.lightId']
   //   // : 'china_ink'
   //   : settingState.setting['theme.id']
+  const darkThemeId = settingState.setting['theme.darkId'] || 'tianyi_dark'
   let themeId =
     settingState.setting['common.isAutoTheme'] && shouldUseDarkColors
-      ? 'black'
+      ? darkThemeId
       : settingState.setting['theme.id']
-  // themeId = 'naruto'
-  // themeId = 'pink'
-  // themeId = 'black'
   let theme: LocalTheme | LX.Theme | undefined = themes.find((theme) => theme.id == themeId)
   if (!theme) {
     userThemes = await getUserTheme()
     theme = userThemes.find((theme) => theme.id == themeId)
     if (!theme) {
       themeId =
-        settingState.setting['theme.id'] == 'auto' && shouldUseDarkColors ? 'black' : 'green'
+        (settingState.setting['theme.id'] == 'auto' || settingState.setting['common.isAutoTheme']) && shouldUseDarkColors
+          ? 'tianyi_dark'
+          : 'tianyi_light'
       theme = themes.find((theme) => theme.id == themeId) as LX.Theme
     }
   }

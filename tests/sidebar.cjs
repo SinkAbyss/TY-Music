@@ -174,6 +174,36 @@ const requiredKeys = [
   'song_info_field_interval',
   'song_info_field_path',
   'song_info_unknown_singer',
+  'theme_tianyi_light',
+  'theme_tianyi_dark',
+  'play_detail_page_info',
+  'play_detail_page_cover',
+  'play_detail_page_lyric',
+  'play_detail_quick_controls',
+  'play_detail_from_album',
+  'play_detail_artists',
+  'play_detail_audio_info',
+  'play_detail_queue_title',
+  'play_detail_queue_swipe_down',
+  'play_detail_queue_clear',
+  'play_detail_queue_clear_confirm',
+  'play_detail_queue_empty',
+  'play_detail_queue_removed',
+  'play_detail_cover_spin',
+  'play_detail_desktop_lyric',
+  'play_detail_sleep_timer',
+  'play_detail_playback_setting',
+  'play_detail_field_quality',
+  'play_detail_quality_local',
+  'play_detail_quality_stream',
+  'play_detail_quality_flac',
+  'play_detail_quality_128k',
+  'play_detail_source_wy',
+  'play_detail_source_kw',
+  'play_detail_source_kg',
+  'play_detail_source_tx',
+  'play_detail_source_mg',
+  'play_detail_source_local',
 ]
 for (const langFile of ['src/lang/zh-cn.json', 'src/lang/zh-tw.json', 'src/lang/en-us.json']) {
   const dict = JSON.parse(fs.readFileSync(langFile, 'utf8'))
@@ -195,5 +225,63 @@ assert.ok(searchViewSrc.includes('wasSearchRef.current'))
 assert.ok(searchViewSrc.includes('resetSearchView()'))
 assert.ok(searchViewSrc.includes("setSearchState('')"))
 assert.ok(searchViewSrc.includes("headerBarRef.current?.setText('')"))
+
+// 1.4 Tianyi light/dark minimalist themes & default settings checks.
+const themesSrc = fs.readFileSync('src/theme/themes/themes.ts', 'utf8')
+assert.ok(themesSrc.includes('"id": "tianyi_light"'))
+assert.ok(themesSrc.includes('"id": "tianyi_dark"'))
+const defaultSettingSrc = fs.readFileSync('src/config/defaultSetting.ts', 'utf8')
+assert.ok(defaultSettingSrc.includes("'theme.id': 'tianyi_light'"))
+assert.ok(defaultSettingSrc.includes("'theme.darkId': 'tianyi_dark'"))
+assert.ok(defaultSettingSrc.includes("'common.isAutoTheme': true"))
+
+// 2.1 + 2.2 PlayDetail 4-way gesture TSX syntax & queue safety checks.
+for (const file of [
+  'src/screens/PlayDetail/Vertical/components/CoverBackdrop.tsx',
+  'src/screens/PlayDetail/Vertical/components/usePlayMode.ts',
+  'src/screens/PlayDetail/Vertical/SongInfoPage.tsx',
+  'src/screens/PlayDetail/Vertical/QueueSheet.tsx',
+  'src/screens/PlayDetail/Vertical/index.tsx',
+  'src/screens/PlayDetail/Vertical/Lyric.tsx',
+  'src/screens/PlayDetail/Vertical/Pic.tsx',
+  'src/components/player/ProgressBar.tsx',
+]) {
+  const src = fs.readFileSync(file, 'utf8')
+  const out = ts.transpileModule(src, {
+    compilerOptions: { target: ts.ScriptTarget.ES2020, module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.React },
+    reportDiagnostics: true,
+  })
+  assert.equal((out.diagnostics || []).length, 0, `TSX diagnostics in ${file}`)
+}
+const queueSheetSrc = fs.readFileSync('src/screens/PlayDetail/Vertical/QueueSheet.tsx', 'utf8')
+assert.ok(queueSheetSrc.includes('listId === LIST_IDS.TEMP'))
+assert.ok(queueSheetSrc.includes('myListMusicUpdate'))
+assert.ok(queueSheetSrc.includes('clearTempPlayeList()'))
+assert.ok(queueSheetSrc.includes('playerActions.setPlayMusicInfo('))
+assert.equal(queueSheetSrc.includes('clearListMusics([listId])'), false)
+assert.equal(queueSheetSrc.includes('removeListMusics(listId'), false)
+assert.equal(queueSheetSrc.includes('playerState.playMusicInfo.listId ='), false)
+
+// Pre-push review regressions: Marquee height guard, ProgressBar cancel/scrub lock, RNN statusBar, CoverBackdrop pic/SVG IDs.
+const playDetailVerticalSrc = fs.readFileSync('src/screens/PlayDetail/Vertical/index.tsx', 'utf8')
+assert.ok(playDetailVerticalSrc.includes('styles.trackTitleWrap'))
+assert.ok(playDetailVerticalSrc.includes('scrollEnabled={!queueVisible && !isScrubbing}'))
+assert.ok(playDetailVerticalSrc.includes('Navigation.mergeOptions(componentId'))
+assert.ok(playDetailVerticalSrc.includes('registerComponentDidAppearListener'))
+assert.equal(playDetailVerticalSrc.includes('componentIds.comment'), false)
+assert.equal(playDetailVerticalSrc.includes('<RNStatusBar'), false)
+
+const progressBarSrc = fs.readFileSync('src/components/player/ProgressBar.tsx', 'utf8')
+assert.ok(progressBarSrc.includes('onPanResponderTerminate'))
+assert.ok(progressBarSrc.includes('onPanResponderTerminationRequest'))
+assert.ok(progressBarSrc.includes('onDragStateChange'))
+
+const coverBackdropSrc = fs.readFileSync('src/screens/PlayDetail/Vertical/components/CoverBackdrop.tsx', 'utf8')
+assert.ok(coverBackdropSrc.includes('usePlayerMusicInfo'))
+assert.ok(coverBackdropSrc.includes('backdropSvgSeq'))
+
+const coreThemeSrc = fs.readFileSync('src/core/theme.ts', 'utf8')
+assert.ok(coreThemeSrc.includes("'theme.darkId': id"))
+assert.ok(coreThemeSrc.includes("'common.isAutoTheme': false"))
 
 console.log('4-Tab navigation & grouping tests passed')

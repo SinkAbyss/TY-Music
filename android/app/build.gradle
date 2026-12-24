@@ -98,9 +98,18 @@ def getNpmPackageJson() {
     return packageJson
 }
 def npmPackageJson = getNpmPackageJson()
-def verCode = npmPackageJson["versionCode"]
-def verName = npmPackageJson["version"]
+def baseVerCode = npmPackageJson["versionCode"] as int
+def baseVerName = npmPackageJson["version"].toString()
 def isTestBuild = project.hasProperty('TY_TEST_BUILD') && project.property('TY_TEST_BUILD').toString() == 'true'
+def testBuildNumber = (isTestBuild && project.hasProperty('TY_TEST_BUILD_NUMBER') && project.property('TY_TEST_BUILD_NUMBER').toString().isInteger())
+        ? Math.max(0, project.property('TY_TEST_BUILD_NUMBER').toString().toInteger())
+        : 0
+def rawTestSuffix = (isTestBuild && project.hasProperty('TY_TEST_VERSION_SUFFIX'))
+        ? project.property('TY_TEST_VERSION_SUFFIX').toString().trim()
+        : ""
+def testVersionSuffix = (rawTestSuffix ==~ /[0-9A-Za-z._-]+/) ? rawTestSuffix : ""
+def verCode = isTestBuild ? (baseVerCode + testBuildNumber) : baseVerCode
+def verName = (isTestBuild && testVersionSuffix) ? "${baseVerName}-${testVersionSuffix}" : baseVerName
 def applicationName = isTestBuild ? "TY-Music-test" : "TY-Music"
 
 android {

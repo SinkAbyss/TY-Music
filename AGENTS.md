@@ -61,5 +61,5 @@ node node_modules/react-native/cli.js bundle --platform android --dev false --en
 ## 构建与发布边界
 
 - 仅在任务授权范围内推送、触发工作流或发布。测试构建向 `feat/**` 或 `main` 推送代码，或手动运行 `TY Music ARM64` 并留空 `release_tag`。向 `main` 推送前核对工作流中 `RELEASE_TAG` 的取值条件；推送 `v*` 标签或填写发布标签可能直接公开发布。仅改 `**/*.md` 或 `doc/**` 下文件时，分支推送跳过构建。
-- 测试构建启用独立共存包名 `com.sinkabyss.tymusic.test`（应用名「天依音乐测试」），并使用仓库固定 `android/app/debug.keystore` 签名（APK 文件名附带 7 位短提交号），可与正式版 `com.sinkabyss.tymusic` 并存；版本代码不降级时，测试包之间可直接覆盖更新（仅首次从旧随机签名测试包切换时需卸载旧测试版，切勿误删日用正式版）。验证正式版覆盖升级时，核对新旧 APK 的签名证书指纹、包名及版本代码。
+- 测试构建启用独立共存包名 `com.sinkabyss.tymusic.test`（应用名「天依音乐测试」），并使用仓库固定 `android/app/debug.keystore` 签名，可与正式版 `com.sinkabyss.tymusic` 并存；CI 会自动为测试包写入带 7 位短提交号的 `versionName`（`<version>-<short_sha>`，文件名同步带短提交号）及按构建号严格递增的 `versionCode`（`(versionCode + GITHUB_RUN_NUMBER) * 1000 + 3`），测试包之间可直接覆盖更新并直观识别新版本（仅首次从旧随机签名测试包切换时需卸载旧测试版，切勿误删日用正式版）。正式版与 Beta 发布仍严格使用 `package.json` 的版本号与 `versionCode`；验证正式版覆盖升级时，核对新旧 APK 的签名证书指纹、包名及版本代码。
 - 只有明确要求发布时才按[维护指南](doc/RELEASE.md)同步版本、递增 `versionCode`、更新日志并核对目标提交。Beta 与正式版沿用同一发布密钥。不得擅自重建或替换密钥，不得用正式标签试跑。

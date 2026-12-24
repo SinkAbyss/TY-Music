@@ -244,6 +244,99 @@ const DownloadTrayIcon = ({ size, color }: { size: number; color: string }) => (
   </Svg>
 )
 
+const ChevronDownIcon = ({ size, color }: { size: number; color: string }) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+    <Path d="M6.2 9.4L12 15.2l5.8-5.8" stroke={color} strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" />
+  </Svg>
+)
+
+const HeartFilledIcon = ({ size, color }: { size: number; color: string }) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+    <Path
+      d="M12 20.4s-7.5-4.7-9.2-9.4C1.6 7.5 3.8 4.4 7.2 4.4c2 0 3.6 1.1 4.8 2.8 1.2-1.7 2.8-2.8 4.8-2.8 3.4 0 5.6 3.1 4.4 6.6-1.7 4.7-9.2 9.4-9.2 9.4z"
+      fill={color}
+    />
+  </Svg>
+)
+
+const DotsVerticalIcon = ({ size, color }: { size: number; color: string }) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+    <Circle cx="12" cy="5.5" r="1.65" fill={color} />
+    <Circle cx="12" cy="12" r="1.65" fill={color} />
+    <Circle cx="12" cy="18.5" r="1.65" fill={color} />
+  </Svg>
+)
+
+const PlaySolidIcon = ({ size, color }: { size: number; color: string }) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+    <Path d="M7.5 5.4c0-1.15 1.26-1.85 2.24-1.25l9.4 5.75c.93.57.93 1.93 0 2.5l-9.4 5.75c-.98.6-2.24-.1-2.24-1.25V5.4z" fill={color} />
+  </Svg>
+)
+
+const PauseSolidIcon = ({ size, color }: { size: number; color: string }) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+    <Rect x="6.5" y="4.8" width="3.8" height="14.4" rx="1.6" fill={color} />
+    <Rect x="13.7" y="4.8" width="3.8" height="14.4" rx="1.6" fill={color} />
+  </Svg>
+)
+
+const SkipPrevIcon = ({ size, color }: { size: number; color: string }) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+    <Rect x="5.2" y="5.5" width="2.2" height="13" rx="1.1" fill={color} />
+    <Path d="M18.2 6.4c0-1.05-1.16-1.68-2.04-1.12l-7.7 4.86c-.82.52-.82 1.72 0 2.24l7.7 4.86c.88.56 2.04-.07 2.04-1.12V6.4z" fill={color} />
+  </Svg>
+)
+
+const SkipNextIcon = ({ size, color }: { size: number; color: string }) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+    <Rect x="16.6" y="5.5" width="2.2" height="13" rx="1.1" fill={color} />
+    <Path d="M5.8 6.4c0-1.05 1.16-1.68 2.04-1.12l7.7 4.86c.82.52.82 1.72 0 2.24l-7.7 4.86c-.88.56-2.04-.07-2.04-1.12V6.4z" fill={color} />
+  </Svg>
+)
+
+const QueueListIcon = ({ size, color }: { size: number; color: string }) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+    <Path d="M4.5 6.8h15M4.5 12h10.5M4.5 17.2h7.5" stroke={color} strokeWidth="1.9" strokeLinecap="round" />
+    <Path d="M17.5 11.2v5.8a2 2 0 1 1-1.6-1.96V12.4l3.6-.8v3.6" stroke={color} strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" />
+  </Svg>
+)
+
+const CommentBubbleIcon = ({ size, color }: { size: number; color: string }) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+    <Path
+      d="M5.5 18.6l1.3-3.2A7.7 7.7 0 0 1 4.5 10.6C4.5 6.4 8 3.5 12.2 3.5s7.7 2.9 7.7 7.1-3.5 7.1-7.7 7.1c-1.1 0-2.1-.2-3-.6l-3.7 1.5z"
+      stroke={color}
+      strokeWidth="1.75"
+      strokeLinejoin="round"
+    />
+    <Circle cx="9.2" cy="10.6" r="1" fill={color} />
+    <Circle cx="12.2" cy="10.6" r="1" fill={color} />
+    <Circle cx="15.2" cy="10.6" r="1" fill={color} />
+  </Svg>
+)
+
+const SlidersIcon = ({ size, color }: { size: number; color: string }) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+    <Path d="M4.5 7h15M4.5 12h15M4.5 17h15" stroke={color} strokeWidth="1.7" strokeLinecap="round" />
+    <Circle cx="9" cy="7" r="2" fill={color} />
+    <Circle cx="15.5" cy="12" r="2" fill={color} />
+    <Circle cx="10.5" cy="17" r="2" fill={color} />
+  </Svg>
+)
+
+const CloseXIcon = ({ size, color }: { size: number; color: string }) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+    <Path d="M6.8 6.8l10.4 10.4M17.2 6.8L6.8 17.2" stroke={color} strokeWidth="1.9" strokeLinecap="round" />
+  </Svg>
+)
+
+const TrashIcon = ({ size, color }: { size: number; color: string }) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+    <Path d="M4.8 7h14.4M9.5 7V5.2a1.2 1.2 0 0 1 1.2-1.2h2.6a1.2 1.2 0 0 1 1.2 1.2V7" stroke={color} strokeWidth="1.7" strokeLinecap="round" />
+    <Path d="M6.8 7l.9 12a1.6 1.6 0 0 0 1.6 1.5h5.4a1.6 1.6 0 0 0 1.6-1.5l.9-12" stroke={color} strokeWidth="1.7" strokeLinejoin="round" />
+  </Svg>
+)
+
 export const SvgIcon = memo(({ name, size = 15, rawSize, color = '#000' }: SvgIconProps) => {
   const finalSize = rawSize ?? scaleSizeW(size)
 
@@ -284,6 +377,30 @@ export const SvgIcon = memo(({ name, size = 15, rawSize, color = '#000' }: SvgIc
       return <SettingsGearIcon size={finalSize} color={color} />
     case 'download-tray':
       return <DownloadTrayIcon size={finalSize} color={color} />
+    case 'chevron-down':
+      return <ChevronDownIcon size={finalSize} color={color} />
+    case 'heart-filled':
+      return <HeartFilledIcon size={finalSize} color={color} />
+    case 'dots-vertical':
+      return <DotsVerticalIcon size={finalSize} color={color} />
+    case 'play-solid':
+      return <PlaySolidIcon size={finalSize} color={color} />
+    case 'pause-solid':
+      return <PauseSolidIcon size={finalSize} color={color} />
+    case 'skip-prev':
+      return <SkipPrevIcon size={finalSize} color={color} />
+    case 'skip-next':
+      return <SkipNextIcon size={finalSize} color={color} />
+    case 'queue-list':
+      return <QueueListIcon size={finalSize} color={color} />
+    case 'comment-bubble':
+      return <CommentBubbleIcon size={finalSize} color={color} />
+    case 'sliders':
+      return <SlidersIcon size={finalSize} color={color} />
+    case 'close-x':
+      return <CloseXIcon size={finalSize} color={color} />
+    case 'trash':
+      return <TrashIcon size={finalSize} color={color} />
     default:
       return null
   }

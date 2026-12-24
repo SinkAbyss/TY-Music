@@ -6,6 +6,44 @@ const { createThemeColors } = require('./utils')
 
 const defaultThemes = [
   {
+    id: 'tianyi_light',
+    name: '天依清蓝',
+    isDark: false,
+    config: {
+      primary: 'rgb(56, 168, 232)',
+      font: 'rgb(24, 30, 38)',
+      'c-app-background': 'rgba(241, 246, 250, 1)',
+      'c-main-background': 'rgba(249, 251, 253, 1)',
+      'bg-image': '',
+      'bg-image-position': 'center',
+      'bg-image-size': 'cover',
+
+      'c-badge-primary': 'var(c-primary)',
+      'c-badge-secondary': '#38b2ac',
+      'c-badge-tertiary': '#e6a23c',
+      'c-liked': '#ef4444',
+    },
+  },
+  {
+    id: 'tianyi_dark',
+    name: '天依夜蓝',
+    isDark: true,
+    config: {
+      primary: 'rgb(102, 204, 255)',
+      font: 'rgb(238, 243, 248)',
+      'c-app-background': 'rgba(13, 16, 22, 1)',
+      'c-main-background': 'rgba(15, 18, 24, 1)',
+      'bg-image': '',
+      'bg-image-position': 'center',
+      'bg-image-size': 'cover',
+
+      'c-badge-primary': 'var(c-primary)',
+      'c-badge-secondary': '#4fd1c5',
+      'c-badge-tertiary': '#f6ad55',
+      'c-liked': '#f87171',
+    },
+  },
+  {
     id: 'green',
     name: '绿意盎然',
     isDark: false,

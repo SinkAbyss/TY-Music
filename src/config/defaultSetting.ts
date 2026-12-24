@@ -1,7 +1,7 @@
 const defaultSetting: LX.AppSetting = {
   version: '2.0',
   'version.autoCheckUpdate': false,
-  'common.isAutoTheme': false,
+  'common.isAutoTheme': true,
   'common.langId': null,
   'common.apiSource': '',
   'common.sourceNameType': 'alias',
@@ -56,10 +56,10 @@ const defaultSetting: LX.AppSetting = {
   'player.isS2t': false,
   'player.isShowBluetoothLyric': false,
 
-  'playDetail.isCoverSpin': true,
+  'playDetail.isCoverSpin': false,
   // 详情页停留位置对所有歌曲生效：0 封面，1 歌词。
   'playDetail.lastPage': 0,
-  'playDetail.style.align': 'center',
+  'playDetail.style.align': 'left',
   'playDetail.vertical.style.lrcFontSize': 200,
   'playDetail.horizontal.style.lrcFontSize': 220,
   'playDetail.isShowLyricProgressSetting': true,
@@ -124,21 +124,15 @@ const defaultSetting: LX.AppSetting = {
   'sync.webdav.path': '/LX_Music/',
   'sync.webdav.lastSyncTimeLists': 0,
 
-  'theme.id': 'green',
-  'theme.lightId': 'green',
-  'theme.darkId': 'black',
+  'theme.id': 'tianyi_light',
+  'theme.lightId': 'tianyi_light',
+  'theme.darkId': 'tianyi_dark',
   'theme.hideBgDark': false,
   'theme.dynamicBg': true,
   'theme.blur': 18,
   'theme.fontShadow': false,
   'theme.customBgPicPath': '',
   'theme.picOpacity': 76,
-}
-
-// 使用新年皮肤
-if (new Date().getMonth() < 2) {
-  defaultSetting['theme.id'] = 'happy_new_year'
-  defaultSetting['desktopLyric.style.lyricPlayedColor'] = 'rgba(255, 18, 34, 1)'
 }
 
 export default defaultSetting

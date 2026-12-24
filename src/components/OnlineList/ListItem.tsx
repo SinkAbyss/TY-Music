@@ -156,9 +156,14 @@ export default memo(
             )}
           </View>}
           <View style={styles.itemInfo}>
-            <Text numberOfLines={1} color={isPlaying ? theme['c-primary-font'] : theme['c-font']}>
+            <Text
+              numberOfLines={1}
+              size={14}
+              style={isPlaying ? styles.playingTitle : styles.songTitle}
+              color={isPlaying ? theme['c-primary-font'] : theme['c-font']}
+            >
               {displayInfo.name}
-              {displayInfo.alias ? <Text color={theme['c-font-label']}> ({displayInfo.alias})</Text> : null}
+              {displayInfo.alias ? <Text size={13} color={theme['c-font-label']}> ({displayInfo.alias})</Text> : null}
             </Text>
             <View style={styles.listItemSingle}>
               {showSource ? <Badge type="tertiary">{displayInfo.source.toUpperCase()}</Badge> : null}
@@ -224,7 +229,9 @@ const styles = createStyle({
   listItem: {
     flexDirection: 'row',
     flexWrap: 'nowrap',
+    paddingLeft: 4,
     paddingRight: 2,
+    borderRadius: 10,
     alignItems: 'center',
   },
   listItemLeft: {
@@ -236,11 +243,11 @@ const styles = createStyle({
   },
   rankStats: { width: 64, alignItems: 'flex-end' },
   sn: {
-    width: 70,
+    width: 66,
     justifyContent: 'center',
     alignItems: 'center',
-    paddingLeft: 5,
-    paddingRight: 5,
+    paddingLeft: 6,
+    paddingRight: 8,
   },
   snIndex: {
     width: 40,
@@ -250,18 +257,24 @@ const styles = createStyle({
     paddingRight: 5,
   },
   albumArt: {
-    width: 52,
-    height: 52,
-    borderRadius: 4,
+    width: 48,
+    height: 48,
+    borderRadius: 8,
   },
   itemInfo: {
     flexGrow: 1,
     flexShrink: 1,
     paddingLeft: 2,
-    paddingRight: 2,
+    paddingRight: 4,
+  },
+  songTitle: {
+    fontWeight: '500',
+  },
+  playingTitle: {
+    fontWeight: '600',
   },
   listItemSingle: {
-    paddingTop: 2,
+    paddingTop: 3,
     flexDirection: 'row',
     alignItems: 'center',
   },

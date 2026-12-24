@@ -81,13 +81,17 @@ export default memo(({ componentId }: { componentId: string }) => {
   });
 
   const imageContainerStyle = useMemo(() => {
-    const imgWidth = Math.min(winWidth * 0.85, (winHeight - statusBarHeight - HEADER_HEIGHT) * 0.5);
+    const imgWidth = Math.min(winWidth * 0.80, (winHeight - statusBarHeight - HEADER_HEIGHT) * 0.44);
     return {
       width: imgWidth,
       height: imgWidth,
-      borderRadius: isCoverSpin ? imgWidth / 2 : 4,
-      elevation: 3,
-      opacity: 1, // 直接设置为1，让动画引擎控制可见性
+      borderRadius: isCoverSpin ? imgWidth / 2 : 20,
+      elevation: 14,
+      shadowColor: '#000',
+      shadowOffset: { width: 0, height: 12 },
+      shadowOpacity: 0.36,
+      shadowRadius: 20,
+      opacity: 1,
     };
   }, [statusBarHeight, winHeight, winWidth, isCoverSpin]);
 
@@ -165,14 +169,16 @@ export default memo(({ componentId }: { componentId: string }) => {
   return (
     <View style={styles.container}>
       <TouchableWithoutFeedback onLongPress={handleLongPress}>
-        <View ref={coverRef} style={[styles.content, imageContainerStyle, { overflow: 'hidden' }]}>
-          <Animated.View style={{ width: '100%', height: '100%', transform: [{ rotate: spin }] }}>
-            <Image
-              url={(musicInfo.musicInfo as LX.Music.MusicInfo)?.meta?.picUrl} // 直接使用 store 中的数据
-              nativeID={NAV_SHEAR_NATIVE_IDS.playDetail_pic}
-              style={imageStyle}
-            />
-          </Animated.View>
+        <View ref={coverRef} style={[styles.shadowWrap, imageContainerStyle]}>
+          <View style={[styles.clipWrap, { borderRadius: imageContainerStyle.borderRadius }]}>
+            <Animated.View style={{ width: '100%', height: '100%', transform: [{ rotate: spin }] }}>
+              <Image
+                url={(musicInfo.musicInfo as LX.Music.MusicInfo)?.meta?.picUrl}
+                nativeID={NAV_SHEAR_NATIVE_IDS.playDetail_pic}
+                style={imageStyle}
+              />
+            </Animated.View>
+          </View>
         </View>
       </TouchableWithoutFeedback>
       {menuVisible && <Menu ref={menuRef} menus={menus} onPress={handleMenuPress} onHide={() => setMenuVisible(false)} />}
@@ -186,9 +192,14 @@ const styles = createStyle({
     flexShrink: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    paddingBottom: '3%',
+    paddingVertical: 8,
   },
-  content: {
-    backgroundColor: 'rgba(0,0,0,0)',
+  shadowWrap: {
+    backgroundColor: 'rgba(18, 24, 36, 0.35)',
+  },
+  clipWrap: {
+    width: '100%',
+    height: '100%',
+    overflow: 'hidden',
   },
 });

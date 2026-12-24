@@ -11,6 +11,7 @@ import {
 
 import themeState from '@/store/theme/state'
 import playerState from '@/store/player/state'
+import settingState from '@/store/setting/state'
 import { NAV_SHEAR_NATIVE_IDS } from '@/config/constant'
 import { getStatusBarStyle } from './utils'
 import { windowSizeTools } from '@/utils/windowSizeTools'
@@ -124,6 +125,10 @@ export function pushPlayDetailScreen(componentId: string, skipAnimation = false)
   requestAnimationFrame(() => {
     const theme = themeState.theme
     const hasPic = !!playerState.musicInfo.pic
+    const isImmersiveDark =
+      Boolean(settingState.setting['theme.dynamicBg'] && !settingState.setting['theme.customBgPicPath']) ||
+      theme.isDark
+    const playDetailBg = isImmersiveDark ? '#0c111a' : theme['c-content-background']
 
     void Navigation.push(componentId, {
       component: {
@@ -137,15 +142,15 @@ export function pushPlayDetailScreen(componentId: string, skipAnimation = false)
           statusBar: {
             drawBehind: true,
             visible: true,
-            style: getStatusBarStyle(theme.isDark),
+            style: getStatusBarStyle(isImmersiveDark),
             backgroundColor: 'transparent',
           },
           navigationBar: {
             // visible: false,
-            backgroundColor: theme['c-content-background'],
+            backgroundColor: playDetailBg,
           },
           layout: {
-            componentBackgroundColor: theme['c-content-background'],
+            componentBackgroundColor: playDetailBg,
           },
           animations: {
             push: skipAnimation
@@ -194,10 +199,10 @@ export function pushPlayDetailScreen(componentId: string, skipAnimation = false)
               },
             pop: {
               content: {
-                translationX: {
+                translationY: {
                   from: 0,
-                  to: windowSizeTools.getSize().width,
-                  duration: 300,
+                  to: windowSizeTools.getSize().height,
+                  duration: 240,
                 },
               },
             },

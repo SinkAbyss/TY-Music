@@ -7,14 +7,15 @@ import { useDrag } from '@/utils/hooks'
 import { Icon } from '@/components/common/Icon'
 // import { AppColors } from '@/theme'
 
-const DefaultBar = memo(() => {
+const DefaultBar = memo(({ color, height }: { color?: string; height: number }) => {
   const theme = useTheme()
 
   return (
     <View
       style={{
         ...styles.progressBar,
-        backgroundColor: theme['c-primary-light-300-alpha-800'],
+        height,
+        backgroundColor: color ?? theme['c-primary-light-300-alpha-800'],
         position: 'absolute',
         width: '100%',
         left: 0,
@@ -24,14 +25,15 @@ const DefaultBar = memo(() => {
   )
 })
 
-const BufferedBar = memo(({ progress }: { progress: number }) => {
+const BufferedBar = memo(({ progress, color, height }: { progress: number; color?: string; height: number }) => {
   // console.log(bufferedProgress)
   const theme = useTheme()
   return (
     <View
       style={{
         ...styles.progressBar,
-        backgroundColor: theme['c-primary-light-400-alpha-700'],
+        height,
+        backgroundColor: color ?? theme['c-primary-light-400-alpha-700'],
         position: 'absolute',
         width: `${progress * 100}%`,
         left: 0,
@@ -51,7 +53,7 @@ const PreassBar = memo(
     setDragProgress: (progress: number) => void
     onSetProgress: (progress: number) => void
   }) => {
-    const { onLayout, onDragStart, onDragEnd, onDrag } = useDrag(
+    const { onLayout, onDragStart, onDragEnd, onDragCancel, onDrag } = useDrag(
       onSetProgress,
       onDragState,
       setDragProgress
@@ -62,11 +64,12 @@ const PreassBar = memo(
 
     const panResponder = useRef(
       PanResponder.create({
-        onStartShouldSetPanResponderCapture: (evt, gestureState) => true,
-        onMoveShouldSetPanResponderCapture: (evt, gestureState) => true,
+        onStartShouldSetPanResponderCapture: () => true,
+        onMoveShouldSetPanResponderCapture: () => true,
+        onPanResponderTerminationRequest: () => false,
 
         // onMoveShouldSetPanResponder: () => true,
-        onPanResponderMove: (evt, gestureState) => {
+        onPanResponderMove: (_evt, gestureState) => {
           onDrag(gestureState.dx)
         },
         onPanResponderGrant: (evt, gestureState) => {
@@ -76,9 +79,12 @@ const PreassBar = memo(
         onPanResponderRelease: () => {
           onDragEnd()
         },
-        // onPanResponderTerminate: (evt, gestureState) => {
-        //   onDragEnd()
-        // },
+        onPanResponderTerminate: () => {
+          onDragCancel()
+        },
+        onPanResponderReject: () => {
+          onDragCancel()
+        },
       })
     ).current
 
@@ -90,17 +96,44 @@ const Progress = ({
   progress,
   duration,
   buffered,
+  minimal = false,
+  trackColor,
+  bufferedColor,
+  activeColor: customActiveColor,
+  onDragStateChange,
 }: {
   progress: number
   duration: number
   buffered: number
+  minimal?: boolean
+  trackColor?: string
+  bufferedColor?: string
+  activeColor?: string
+  onDragStateChange?: (dragging: boolean) => void
 }) => {
   // const { progress: bufferProgress } = usePlayTimeBuffer()
   const theme = useTheme()
   const [draging, setDraging] = useState(false)
   const [dragProgress, setDragProgress] = useState(0)
+  const onDragStateChangeRef = useRef(onDragStateChange)
+  onDragStateChangeRef.current = onDragStateChange
+
+  const handleDragState = useCallback((dragging: boolean) => {
+    setDraging(dragging)
+    onDragStateChangeRef.current?.(dragging)
+  }, [])
+
+  useEffect(() => {
+    return () => {
+      onDragStateChangeRef.current?.(false)
+    }
+  }, [])
   // console.log(progress)
-  const progressStr: `${number}%` = `${progress * 100}%`
+  const clampedProgress = Math.max(0, Math.min(1, Number.isFinite(progress) ? progress : 0))
+  const clampedBuffered = Math.max(0, Math.min(1, Number.isFinite(buffered) ? buffered : 0))
+  const clampedDrag = Math.max(0, Math.min(1, Number.isFinite(dragProgress) ? dragProgress : 0))
+  const progressStr: `${number}%` = `${clampedProgress * 100}%`
+  const barHeight = minimal ? (draging ? 5 : 3) : progressHeight
 
   const progressDotStyle = useMemo(() => {
     return {
@@ -118,18 +151,20 @@ const Progress = ({
   const onSetProgress = useCallback((progress: number) => {
     global.app_event.setProgress(progress * durationRef.current)
   }, [])
-  const activeColor = theme.isDark ? theme['c-font'] : theme['c-primary'];
+  const activeColor = customActiveColor ?? (theme.isDark ? theme['c-font'] : theme['c-primary'])
   return (
     <View style={styles.progress}>
-      <View>
-        <DefaultBar />
-        <BufferedBar progress={buffered} />
+      <View style={{ height: barHeight, justifyContent: 'center' }}>
+        <DefaultBar color={trackColor} height={barHeight} />
+        <BufferedBar progress={clampedBuffered} color={bufferedColor} height={barHeight} />
         {draging ? (
           <>
             <View
               style={{
                 ...styles.progressBar,
+                height: barHeight,
                 backgroundColor: activeColor,
+                opacity: minimal ? 0.35 : 1,
                 width: progressStr,
                 position: 'absolute',
                 left: 0,
@@ -139,25 +174,29 @@ const Progress = ({
             <View
               style={{
                 ...styles.progressBar,
+                height: barHeight,
                 backgroundColor: activeColor,
-                width: `${dragProgress * 100}%`,
+                width: `${clampedDrag * 100}%`,
                 position: 'absolute',
                 left: 0,
                 top: 0,
               }}
             >
-              <Icon
-                name="full_stop"
-                color={activeColor}
-                rawSize={progressDotSize}
-                style={progressDotStyle}
-              />
+              {minimal ? null : (
+                <Icon
+                  name="full_stop"
+                  color={activeColor}
+                  rawSize={progressDotSize}
+                  style={progressDotStyle}
+                />
+              )}
             </View>
           </>
         ) : (
           <View
             style={{
               ...styles.progressBar,
+              height: barHeight,
               backgroundColor: activeColor,
               width: progressStr,
               position: 'absolute',
@@ -165,21 +204,22 @@ const Progress = ({
               top: 0,
             }}
           >
-            <Icon
-              name="full_stop"
-              color={activeColor}
-              rawSize={progressDotSize}
-              style={progressDotStyle}
-            />
+            {minimal ? null : (
+              <Icon
+                name="full_stop"
+                color={activeColor}
+                rawSize={progressDotSize}
+                style={progressDotStyle}
+              />
+            )}
           </View>
         )}
       </View>
       <PreassBar
-        onDragState={setDraging}
+        onDragState={handleDragState}
         setDragProgress={setDragProgress}
         onSetProgress={onSetProgress}
       />
-      {/* <View style={{ ...styles.progressBar, height: '100%', width: progressStr }}><Pressable style={styles.progressDot}></Pressable></View> */}
     </View>
   )
 }

@@ -19,7 +19,8 @@ export const useDrag = (
       info.current.isDraging = true
       info.current.dragStartX = offsetX
 
-      let val = locationX / info.current.progressWidth
+      const width = info.current.progressWidth
+      let val = width > 0 ? locationX / width : 0
       if (val < 0) val = 0
       if (val > 1) val = 1
 
@@ -34,9 +35,14 @@ export const useDrag = (
     info.current.isDraging = false
     onDragState(false)
   }, [onDragState, onSetProgress])
+  const onDragCancel = useCallback(() => {
+    if (!info.current.isDraging) return
+    info.current.isDraging = false
+    onDragState(false)
+  }, [onDragState])
   const onDrag = useCallback(
     (offsetX: number) => {
-      if (!info.current.isDraging) return
+      if (!info.current.isDraging || info.current.progressWidth <= 0) return
       // dragging.value ||= true
 
       let progress =
@@ -61,6 +67,7 @@ export const useDrag = (
     onLayout,
     onDragStart,
     onDragEnd,
+    onDragCancel,
     onDrag,
   }
 }

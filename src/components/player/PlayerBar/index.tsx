@@ -69,8 +69,14 @@ export default memo(({ componentId, isHome = false }: { componentId?: string; is
 
   const playerComponent = useMemo(
     () => (
-      <View style={{ ...styles.container, backgroundColor: theme['c-content-background'] }}
-            {...panResponder.panHandlers}>
+      <View
+        style={{
+          ...styles.container,
+          backgroundColor: theme['c-content-background'],
+          borderTopColor: theme['c-border-background'],
+        }}
+        {...panResponder.panHandlers}
+      >
         <MiniProgressBar />
 
         <TouchableOpacity style={styles.left} onPress={handleNavigate} onLongPress={handleLongPress} activeOpacity={0.8}>
@@ -102,20 +108,15 @@ export default memo(({ componentId, isHome = false }: { componentId?: string; is
 const styles = createStyle({
   container: {
     width: '100%',
-    // height: 100,
-    // paddingTop: progressContentPadding,
-    // marginTop: -progressContentPadding,
-    // backgroundColor: 'rgba(0, 0, 0, .1)',
-    // borderTopWidth: BorderWidths.normal2,
-    paddingVertical: 5,
-    paddingLeft: 5,
-    // backgroundColor: AppColors.primary,
-    // backgroundColor: 'red',
-    borderTopLeftRadius: 6,
-    borderTopRightRadius: 6,
+    paddingVertical: 7,
+    paddingLeft: 10,
+    paddingRight: 4,
+    borderTopWidth: 1,
+    borderTopLeftRadius: 14,
+    borderTopRightRadius: 14,
     flexDirection: 'row',
     alignItems: 'center',
-    elevation: 10,
+    elevation: 4,
   },
   left: {
     flexGrow: 1,
@@ -127,11 +128,8 @@ const styles = createStyle({
     flexDirection: 'column',
     flexGrow: 1,
     flexShrink: 1,
-    paddingLeft: 5,
+    paddingLeft: 10,
     height: '100%',
-    // justifyContent: 'space-evenly',
-    // height: 48,
-    // backgroundColor: 'rgba(0, 0, 0, .1)',
   },
   right: {
     flexDirection: 'row',

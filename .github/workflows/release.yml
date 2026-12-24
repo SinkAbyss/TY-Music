@@ -71,15 +71,25 @@ jobs:
           extra_gradle_args=()
           expected_package="com.sinkabyss.tymusic"
           expected_label="天依音乐"
+          expected_version=$(node -p "require('../package.json').version")
+          expected_code=$(node -p "require('../package.json').versionCode * 1000 + 3")
           if [[ -z "${RELEASE_TAG:-}" ]]; then
-            # 测试构建使用固定 debug.keystore，确保后续测试包可直接覆盖安装并保留本机数据。
+            # 测试构建使用固定 debug.keystore，并通过 CI 构建号与短提交号区分每次测试包版本，确保覆盖安装可直观识别更新。
             export ORG_GRADLE_PROJECT_MYAPP_UPLOAD_STORE_FILE="$GITHUB_WORKSPACE/android/app/debug.keystore"
             export ORG_GRADLE_PROJECT_MYAPP_UPLOAD_STORE_PASSWORD=android
             export ORG_GRADLE_PROJECT_MYAPP_UPLOAD_KEY_PASSWORD=android
             export ORG_GRADLE_PROJECT_MYAPP_UPLOAD_KEY_ALIAS=androiddebugkey
-            extra_gradle_args+=("-PTY_TEST_BUILD=true")
+            short_sha="${GITHUB_SHA:0:7}"
+            run_number="${GITHUB_RUN_NUMBER:-0}"
+            extra_gradle_args+=(
+              "-PTY_TEST_BUILD=true"
+              "-PTY_TEST_BUILD_NUMBER=${run_number}"
+              "-PTY_TEST_VERSION_SUFFIX=${short_sha}"
+            )
             expected_package="com.sinkabyss.tymusic.test"
             expected_label="天依音乐测试"
+            expected_version="${expected_version}-${short_sha}"
+            expected_code=$(node -p "(require('../package.json').versionCode + Number(process.env.GITHUB_RUN_NUMBER || 0)) * 1000 + 3")
           else
             export ORG_GRADLE_PROJECT_MYAPP_UPLOAD_STORE_FILE="$RUNNER_TEMP/lxn.p12"
             export ORG_GRADLE_PROJECT_MYAPP_UPLOAD_STORE_PASSWORD=$(openssl rand -hex 24)
@@ -99,18 +109,12 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "${apk[0]}" > "$RUNNER_TEMP/badging.txt"
           grep -F "package: name='${expected_package}'" "$RUNNER_TEMP/badging.txt"
           grep -F "native-code: 'arm64-v8a'" "$RUNNER_TEMP/badging.txt"
-          version=$(node -p "require('../package.json').version")
-          code=$(node -p "require('../package.json').versionCode * 1000 + 3")
-          grep -F "versionCode='$code'" "$RUNNER_TEMP/badging.txt"
-          grep -F "versionName='$version'" "$RUNNER_TEMP/badging.txt"
+          grep -F "versionCode='${expected_code}'" "$RUNNER_TEMP/badging.txt"
+          grep -F "versionName='${expected_version}'" "$RUNNER_TEMP/badging.txt"
           grep -F "application-label:'${expected_label}'" "$RUNNER_TEMP/badging.txt"
           cd app/build/outputs/apk/release
           if [[ -n "$RELEASE_TAG" ]]; then
             cp "$GITHUB_WORKSPACE/release-notes.md" .
-          else
-            short_sha="${GITHUB_SHA:0:7}"
-            src_apk=$(basename "${apk[0]}")
-            mv "$src_apk" "${src_apk%-arm64-v8a.apk}-${short_sha}-arm64-v8a.apk"
           fi
           sha256sum *arm64-v8a.apk > SHA256SUMS.txt
       - name: Upload build

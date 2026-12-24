@@ -1,8 +1,7 @@
-import { memo, useCallback, useEffect, useMemo, useState } from 'react'
+import { memo, useCallback, useEffect, useState } from 'react'
 import { View, TouchableOpacity, type ImageSourcePropType } from 'react-native'
 import { setTheme } from '@/core/theme'
 import { useI18n } from '@/lang'
-import { useSettingValue } from '@/store/setting/hook'
 import { useTheme } from '@/store/theme/hook'
 
 import SubTitle from '../../components/SubTitle'
@@ -14,9 +13,8 @@ import { Icon } from '@/components/common/Icon'
 import ImageBackground from '@/components/common/ImageBackground'
 
 const useActive = (id: string) => {
-  const activeThemeId = useSettingValue('theme.id')
-  const isActive = useMemo(() => activeThemeId == id, [activeThemeId, id])
-  return isActive
+  const activeTheme = useTheme()
+  return activeTheme.id == id
 }
 
 const ThemeItem = ({
@@ -59,7 +57,7 @@ const ThemeItem = ({
               width: scaleSizeH(IMAGE_HEIGHT),
               backgroundColor: color,
             }}
-            imageStyle={{ borderRadius: 4 }}
+            imageStyle={{ borderRadius: 8 }}
             source={image}
           />
         ) : (
@@ -75,7 +73,7 @@ const ThemeItem = ({
       <Text
         style={styles.name}
         size={12}
-        color={isActive ? color : theme['c-font']}
+        color={isActive ? theme['c-primary-font'] : theme['c-font']}
         numberOfLines={1}
       >
         {name}
@@ -183,16 +181,14 @@ const styles = createStyle({
   },
   colorContent: {
     height: COLOR_ITEM_HEIGHT,
-    borderRadius: 4,
-    borderWidth: 1.6,
+    borderRadius: 10,
+    borderWidth: 1.8,
     alignItems: 'center',
     justifyContent: 'center',
-    // backgroundColor: 'rgba(0,0,0,0.2)',
   },
   imageContent: {
     height: IMAGE_HEIGHT,
-    borderRadius: 4,
-    // elevation: 1,
+    borderRadius: 8,
   },
   name: {
     marginTop: 2,

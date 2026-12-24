@@ -19,6 +19,7 @@ import { setSpText } from '@/utils/pixelRatio'
 import settingState from '@/store/setting/state'
 import playerState from '@/store/player/state'
 import { scrollTo } from '@/utils/scroll'
+import { usePlayDetailPalette } from './components/CoverBackdrop'
 // import { screenkeepAwake } from '@/utils/nativeModules/utils'
 // import { log } from '@/utils/log'
 // import { toast } from '@/utils/tools'
@@ -72,29 +73,65 @@ interface LineProps {
 }
 const LrcLine = memo(
   ({ line, lineNum, activeLine, onLayout, onPress }: LineProps) => {
-    const theme = useTheme()
+    const palette = usePlayDetailPalette()
     const lrcFontSize = useSettingValue('playDetail.vertical.style.lrcFontSize')
     const textAlign = useSettingValue('playDetail.style.align')
-    const size = lrcFontSize / 10
-    const lineHeight = setSpText(size) * 1.3
+    const size = Math.max(lrcFontSize / 10, 18)
+    const lineHeight = setSpText(size) * 1.42
+    const distance = Math.abs(activeLine - lineNum)
+    const isActive = distance === 0
 
-    const colors = useMemo(() => {
-      const active = activeLine == lineNum
-      return active
-        ? ([theme.isDark ? theme['c-font'] : theme['c-primary-font-active'], theme['c-primary-alpha-200'], 1] as const)
-        : ([theme['c-450'], theme['c-400'], 0.8] as const)
-    }, [activeLine, lineNum, theme])
+    // 远离当前行的歌词呈现柔和模糊与逐级淡化层次，当前行保持清晰高亮。
+    const visualStyle = useMemo(() => {
+      if (isActive) {
+        return {
+          mainColor: palette.textPrimary,
+          subColor: palette.textSecondary,
+          opacity: 1,
+          shadowRadius: 0,
+          shadowColor: 'transparent',
+          fontWeight: '700' as const,
+        }
+      }
+      const shadowColor = palette.immersiveDark ? 'rgba(255, 255, 255, 0.35)' : 'rgba(15, 23, 42, 0.20)'
+      if (distance === 1) {
+        return {
+          mainColor: palette.textPrimary,
+          subColor: palette.textSecondary,
+          opacity: 0.50,
+          shadowRadius: 3,
+          shadowColor,
+          fontWeight: '500' as const,
+        }
+      }
+      if (distance === 2) {
+        return {
+          mainColor: palette.textPrimary,
+          subColor: palette.textSecondary,
+          opacity: 0.28,
+          shadowRadius: 6,
+          shadowColor,
+          fontWeight: '400' as const,
+        }
+      }
+      return {
+        mainColor: palette.textPrimary,
+        subColor: palette.textSecondary,
+        opacity: 0.15,
+        shadowRadius: 9,
+        shadowColor,
+        fontWeight: '400' as const,
+      }
+    }, [isActive, distance, palette])
 
     const handleLayout = ({ nativeEvent }: LayoutChangeEvent) => {
       onLayout(lineNum, nativeEvent.layout.height, nativeEvent.layout.width)
     }
 
     const handlePress = useCallback(() => {
-      onPress(lineNum);
-    }, [onPress, lineNum]);
+      onPress(lineNum)
+    }, [onPress, lineNum])
 
-    // textBreakStrategy="simple" 用于解决某些设备上字体被截断的问题
-    // https://stackoverflow.com/a/72822360
     return (
       <TouchableOpacity activeOpacity={0.7} onPress={handlePress}>
         <View style={styles.line} onLayout={handleLayout}>
@@ -103,11 +140,15 @@ const LrcLine = memo(
               ...styles.lineText,
               textAlign,
               lineHeight,
+              fontWeight: visualStyle.fontWeight,
+              textShadowColor: visualStyle.shadowColor,
+              textShadowOffset: { width: 0, height: 0 },
+              textShadowRadius: visualStyle.shadowRadius,
             }}
             textBreakStrategy="simple"
-            color={colors[0]}
-            opacity={colors[2]}
-            size={size}
+            color={visualStyle.mainColor}
+            opacity={visualStyle.opacity}
+            size={isActive ? size + 1 : size}
           >
             {line.text}
           </AnimatedColorText>
@@ -117,13 +158,16 @@ const LrcLine = memo(
                 style={{
                   ...styles.lineTranslationText,
                   textAlign,
-                  lineHeight: lineHeight * 0.8,
+                  lineHeight: lineHeight * 0.82,
+                  textShadowColor: visualStyle.shadowColor,
+                  textShadowOffset: { width: 0, height: 0 },
+                  textShadowRadius: visualStyle.shadowRadius,
                 }}
                 textBreakStrategy="simple"
                 key={index}
-                color={colors[1]}
-                opacity={colors[2]}
-                size={size * 0.8}
+                color={visualStyle.subColor}
+                opacity={visualStyle.opacity * 0.85}
+                size={size * 0.76}
               >
                 {lrc}
               </AnimatedColorText>
@@ -134,10 +178,11 @@ const LrcLine = memo(
     )
   },
   (prevProps, nextProps) => {
+    const prevTier = Math.min(Math.abs(prevProps.activeLine - prevProps.lineNum), 3)
+    const nextTier = Math.min(Math.abs(nextProps.activeLine - nextProps.lineNum), 3)
     return (
       prevProps.line === nextProps.line &&
-      prevProps.activeLine != nextProps.lineNum &&
-      nextProps.activeLine != nextProps.lineNum &&
+      prevTier === nextTier &&
       prevProps.onPress === nextProps.onPress
     )
   }
@@ -151,6 +196,7 @@ export default () => {
   const isPauseScrollRef = useRef(true)
   const scrollTimoutRef = useRef<NodeJS.Timeout | null>(null)
   const delayScrollTimeout = useRef<NodeJS.Timeout | null>(null)
+  const firstSetLrcTimeoutRef = useRef<NodeJS.Timeout | null>(null)
   const lineRef = useRef({ line: 0, prevLine: 0 })
   const isFirstSetLrc = useRef(true)
   const scrollInfoRef = useRef<NativeSyntheticEvent<NativeScrollEvent>['nativeEvent'] | null>(null)
@@ -167,6 +213,7 @@ export default () => {
   const panResponder = useMemo(() => PanResponder.create({
     onStartShouldSetPanResponder: (evt) => evt.nativeEvent.touches.length === 2,
     onMoveShouldSetPanResponder: (evt) => evt.nativeEvent.touches.length === 2,
+    onPanResponderTerminationRequest: () => false,
     onPanResponderGrant: (evt) => {
       if (evt.nativeEvent.touches.length === 2) {
         const dx = evt.nativeEvent.touches[0].pageX - evt.nativeEvent.touches[1].pageX
@@ -293,6 +340,14 @@ export default () => {
         clearTimeout(scrollTimoutRef.current)
         scrollTimoutRef.current = null
       }
+      if (firstSetLrcTimeoutRef.current) {
+        clearTimeout(firstSetLrcTimeoutRef.current)
+        firstSetLrcTimeoutRef.current = null
+      }
+      if (scrollCancelRef.current) {
+        scrollCancelRef.current()
+        scrollCancelRef.current = null
+      }
     }
   }, [])
 
@@ -311,7 +366,9 @@ export default () => {
     requestAnimationFrame(() => {
       if (isFirstSetLrc.current) {
         isFirstSetLrc.current = false
-        setTimeout(() => {
+        if (firstSetLrcTimeoutRef.current) clearTimeout(firstSetLrcTimeoutRef.current)
+        firstSetLrcTimeoutRef.current = setTimeout(() => {
+          firstSetLrcTimeoutRef.current = null
           isPauseScrollRef.current = false
           handleScrollToActive()
         }, 100)
@@ -426,31 +483,21 @@ export default () => {
 const styles = createStyle({
   container: {
     flex: 1,
-    paddingLeft: 20,
-    paddingRight: 20,
-    // backgroundColor: 'rgba(0,0,0,0.1)',
+    paddingLeft: 26,
+    paddingRight: 26,
   },
   space: {
-    paddingTop: '100%',
+    paddingTop: '72%',
   },
   line: {
-    paddingTop: 10,
-    paddingBottom: 10,
-    // opacity: 0,
+    paddingTop: 12,
+    paddingBottom: 12,
   },
   lineText: {
-    textAlign: 'center',
-    // fontSize: 16,
-    // lineHeight: 20,
-    // paddingTop: 5,
-    // paddingBottom: 5,
-    // opacity: 0,
+    textAlign: 'left',
   },
   lineTranslationText: {
-    textAlign: 'center',
-    // fontSize: 13,
-    // lineHeight: 17,
+    textAlign: 'left',
     paddingTop: 5,
-    // paddingBottom: 5,
   },
 })

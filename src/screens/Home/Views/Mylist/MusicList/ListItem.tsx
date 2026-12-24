@@ -137,12 +137,15 @@ export default memo(
             )}
           </View>
           <View style={styles.itemInfo}>
-            {/* <View style={styles.listItemTitle}> */}
-            <Text color={active ? theme['c-primary-font'] : theme['c-font']} numberOfLines={1}>
+            <Text
+              size={14}
+              style={active ? styles.playingTitle : styles.songTitle}
+              color={active ? theme['c-primary-font'] : theme['c-font']}
+              numberOfLines={1}
+            >
               {displayInfo.name}
-              {displayInfo.alias ? <Text color={theme['c-font-label']}> ({displayInfo.alias})</Text> : null}
+              {displayInfo.alias ? <Text size={13} color={theme['c-font-label']}> ({displayInfo.alias})</Text> : null}
             </Text>
-            {/* </View> */}
             <View style={styles.listItemSingle}>
               {showSource ? <Badge>{displayInfo.source.toUpperCase()}</Badge> : null}
               {tagInfo.type ? <Badge type={tagInfo.type}>{tagInfo.text}</Badge> : null}
@@ -197,13 +200,12 @@ export default memo(
 
 const styles = createStyle({
   listItem: {
-    // width: '50%',
     flexDirection: 'row',
     flexWrap: 'nowrap',
-    // paddingLeft: 10,
+    paddingLeft: 4,
     paddingRight: 2,
+    borderRadius: 10,
     alignItems: 'center',
-    // borderBottomWidth: BorderWidths.normal,
   },
   listItemLeft: {
     flex: 1,
@@ -213,11 +215,11 @@ const styles = createStyle({
     alignItems: 'center',
   },
   sn: {
-    width: 70,
+    width: 66,
     justifyContent: 'center',
     alignItems: 'center',
-    paddingLeft: 5,
-    paddingRight: 5,
+    paddingLeft: 6,
+    paddingRight: 8,
   },
   snIndex: {
     width: 40,
@@ -227,16 +229,20 @@ const styles = createStyle({
     paddingRight: 5,
   },
   albumArt: {
-    width: 52,
-    height: 52,
-    borderRadius: 4,
+    width: 48,
+    height: 48,
+    borderRadius: 8,
   },
   itemInfo: {
     flexGrow: 1,
     flexShrink: 1,
-    // paddingTop: 10,
-    // paddingBottom: 10,
-    paddingRight: 2,
+    paddingRight: 4,
+  },
+  songTitle: {
+    fontWeight: '500',
+  },
+  playingTitle: {
+    fontWeight: '600',
   },
   // listItemTitle: {
   //   flexGrow: 0,
