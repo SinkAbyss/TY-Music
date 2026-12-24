@@ -64,7 +64,11 @@ export const clearLocalMusicCache = async (): Promise<void> => {
 
 // 后台检查索引变化；必要时才枚举目录，并只重读新增或变化歌曲的标签与封面。
 export const refreshLocalMusicCache = async (
-  paths: string[], tasks: LX.Download.DownloadTask[], force: boolean, isCancelled: () => boolean,
+  paths: string[],
+  tasks: LX.Download.DownloadTask[],
+  force: boolean,
+  isCancelled: () => boolean,
+  scanOptions: { optionalPaths?: Set<string>; hasStoragePermission?: boolean } = {},
 ) => {
   await restoreLocalMusicCache()
   // 页面已离开时停止后续原生查询，避免快速切换页面积累后台工作。
@@ -82,7 +86,11 @@ export const refreshLocalMusicCache = async (
     now < localMusicCache.checkedAt || now - localMusicCache.checkedAt >= DIRECTORY_CHECK_INTERVAL
   if (!force && unchanged && !needsDirectoryCheck) return getCachedLocalMusic(paths, tasks)
   const result = await scanLocalMusic(paths, getExcludedPaths(tasks), isCancelled, {
-    previousEntries: localMusicCache.entries, mediaIndex, force,
+    previousEntries: localMusicCache.entries,
+    mediaIndex,
+    force,
+    optionalPaths: scanOptions.optionalPaths,
+    hasStoragePermission: scanOptions.hasStoragePermission,
   })
   if (isCancelled()) return null
   // 即使持久化失败也保留内存结果；串行写入防止较旧快照最后落盘。

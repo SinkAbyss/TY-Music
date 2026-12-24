@@ -4,6 +4,7 @@ import { formatPlayTime, sizeFormate, dateFormat, formatPlayCount } from '../../
 import musicDetailApi from './musicDetail'
 import { eapiRequest } from './utils/index'
 import { formatSingerName } from '../utils'
+import settingState from '@/store/setting/state'
 
 export default {
   _requestObj_tags: null,
@@ -62,7 +63,9 @@ export default {
     if (tryNum > 2) return Promise.reject(new Error('try max num'))
 
     const { id, cookie } = await this.getListId(rawId)
-    if (cookie) this.cookie = cookie
+    // ### 链接携带的凭据仅作用于本次请求，普通歌单优先使用当前已登录账号 Cookie。
+    const requestCookie = cookie || settingState.setting['common.wy_cookie'] || this.cookie
+    const csrfToken = (requestCookie.match(/(?:^|;\s*)__csrf=([^;]*)/) || [])[1] || ''
 
     // 将 linuxapi 调用替换为 weapi 调用
     const requestObj_listDetail = httpFetch('https://music.163.com/weapi/v3/playlist/detail', {
@@ -72,13 +75,13 @@ export default {
           'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/108.0.0.0 Safari/537.36 Edg/108.0.1462.54',
         origin: 'https://music.163.com',
         Referer: 'https://music.163.com',
-        cookie: this.cookie,
+        cookie: requestCookie,
       },
       form: weapi({
         id,
         n: this.limit_song,
         s: 8,
-        csrf_token: '',
+        csrf_token: csrfToken,
       }),
     })
 

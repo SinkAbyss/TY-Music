@@ -143,7 +143,7 @@ async function test(){
   let logUpdates = 0
   global.app_event = { listeningLogUpdated() { logUpdates++ } }
   const localMusicMod = load('localMusic', {
-    '@/utils/fs': { readDir: async () => [] },
+    '@/utils/fs': { readDir: async () => [], existsFile: async () => false },
     '@/utils/localMediaMetadata': { readMetadata: async () => null, readPic: async () => '' },
     '@/utils': { formatPlayTime2: v => String(v) },
   })
@@ -416,6 +416,96 @@ async function test(){
     localMusicMod.resolvePortableLocalPath('content://com.android.externalstorage.documents/tree/1234-5678%3AMusic'),
     'content://com.android.externalstorage.documents/tree/1234-5678%3AMusic',
   )
+  assert.equal(
+    localMusicMod.resolvePortableLocalPath('content://com.android.externalstorage.documents/tree/home%3AMusic%2FHiRes'),
+    '/storage/emulated/0/Documents/Music/HiRes',
+  )
+  assert.equal(
+    localMusicMod.resolvePortableLocalPath('content://com.android.externalstorage.documents/tree/home%3A'),
+    '/storage/emulated/0/Documents',
+  )
+  assert.equal(
+    localMusicMod.resolvePortableLocalPath('content://com.android.externalstorage.documents/tree/home%3A..%2Fsecret'),
+    'content://com.android.externalstorage.documents/tree/home%3A..%2Fsecret',
+  )
+
+  // scanLocalMusic skips non-existent optional default download dir when storage permission is granted,
+  // but still reports errors when permission is missing, dir exists yet fails readDir, or path is non-optional.
+  const existingDirs = new Set(['/storage/emulated/0/Music/MySongs'])
+  const scanFsMod = load('localMusic', {
+    '@/utils/fs': {
+      existsFile: async p => existingDirs.has(p),
+      readDir: async p => {
+        if (p === '/storage/emulated/0/Music/MySongs') {
+          return [{ isDirectory: false, isFile: true, name: 'a.flac', path: '/storage/emulated/0/Music/MySongs/a.flac', size: 1000, lastModified: 100 }]
+        }
+        throw new Error('permission denied')
+      },
+    },
+    '@/utils/localMediaMetadata': { readMetadata: async () => ({ name: 'A', singer: 'S', albumName: 'Al', interval: 120, bitrate: 900, ext: 'flac' }), readPic: async () => '' },
+    '@/utils': { formatPlayTime2: v => String(v) },
+  })
+  const defaultDlDir = '/storage/emulated/0/Music/LX-N Music'
+  const scanOk = await scanFsMod.scanLocalMusic([defaultDlDir, '/storage/emulated/0/Music/MySongs'], new Set(), () => false, {
+    optionalPaths: new Set([defaultDlDir]),
+    hasStoragePermission: true,
+  })
+  assert.deepEqual(scanOk.errors, [])
+  assert.equal(scanOk.entries.length, 1)
+
+  const scanNoPerm = await scanFsMod.scanLocalMusic([defaultDlDir], new Set(), () => false, {
+    optionalPaths: new Set([defaultDlDir]),
+    hasStoragePermission: false,
+  })
+  assert.deepEqual(scanNoPerm.errors, [defaultDlDir])
+
+  existingDirs.add(defaultDlDir)
+  const scanExistsButDenied = await scanFsMod.scanLocalMusic([defaultDlDir], new Set(), () => false, {
+    optionalPaths: new Set([defaultDlDir]),
+    hasStoragePermission: true,
+  })
+  assert.deepEqual(scanExistsButDenied.errors, [defaultDlDir])
+  existingDirs.delete(defaultDlDir)
+
+  const scanMissingUserDir = await scanFsMod.scanLocalMusic(['/storage/emulated/0/Music/Deleted'], new Set(), () => false, {
+    optionalPaths: new Set([defaultDlDir]),
+    hasStoragePermission: true,
+  })
+  assert.deepEqual(scanMissingUserDir.errors, ['/storage/emulated/0/Music/Deleted'])
+
+  // If existsFile itself throws on an optional default dir, treat as error and preserve cached entries.
+  const scanProbeErrorMod = load('localMusic', {
+    '@/utils/fs': {
+      externalStorageDirectoryPath: '/storage/emulated/10',
+      existsFile: async () => { throw new Error('io failure') },
+      readDir: async () => { throw new Error('permission denied') },
+    },
+    '@/utils/localMediaMetadata': { readMetadata: async () => null, readPic: async () => '' },
+    '@/utils': { formatPlayTime2: v => String(v) },
+  })
+  assert.equal(
+    scanProbeErrorMod.resolvePortableLocalPath('content://com.android.externalstorage.documents/tree/primary%3AMusic'),
+    '/storage/emulated/10/Music',
+  )
+  assert.equal(
+    scanProbeErrorMod.resolvePortableLocalPath('content://com.android.externalstorage.documents/tree/home%3AAudio'),
+    '/storage/emulated/10/Documents/Audio',
+  )
+  const cachedEntry = {
+    modifiedAt: 100,
+    bitrate: 320,
+    size: 500,
+    rootPath: defaultDlDir,
+    musicInfo: { id: `${defaultDlDir}/keep.mp3`, name: 'keep', singer: 's', source: 'local', interval: '01:00', meta: { albumName: '', filePath: `${defaultDlDir}/keep.mp3`, songId: `${defaultDlDir}/keep.mp3`, picUrl: '', ext: 'mp3' } },
+  }
+  const scanProbeErr = await scanProbeErrorMod.scanLocalMusic([defaultDlDir], new Set(), () => false, {
+    previousEntries: [cachedEntry],
+    optionalPaths: new Set([defaultDlDir]),
+    hasStoragePermission: true,
+  })
+  assert.deepEqual(scanProbeErr.errors, [defaultDlDir])
+  assert.equal(scanProbeErr.entries.length, 1)
+  assert.equal(scanProbeErr.entries[0].musicInfo.id, cachedEntry.musicInfo.id)
 
   // Local song listening stats match seamlessly across legacy SAF URI and converted standard path.
   const safSongStats = ll.computeSongListeningStats([
@@ -536,8 +626,154 @@ async function test(){
   assert.ok(backupActionsSrc.indexOf('validateBackupLists(data.lists)') < overwriteListsPos)
   assert.ok(backupActionsSrc.indexOf('validateBackupUserApis(data.userApis)') < overwriteListsPos)
   assert.ok(backupActionsSrc.includes('setWyCookie(nextCookie)'))
+  assert.ok(backupActionsSrc.includes('nextCookie !== undefined && nextCookie === prevCookie'))
   assert.ok(backupActionsSrc.includes("typeof activeApiSource === 'string'"))
   assert.ok(backupActionsSrc.includes('searchActions.setHistoryWord(searchHistory)'))
+
+  // Verify request.js disables OkHttp CookieJar (credentials: 'omit') for NetEase and explicit Cookie headers
+  // so stale/guest native CookieManager entries never overwrite restored or switched cookies.
+  const requestCode = ts.transpileModule(fs.readFileSync('src/utils/request.js', 'utf8'), {
+    compilerOptions: { target: ts.ScriptTarget.ES2020, module: ts.ModuleKind.CommonJS, allowJs: true },
+  }).outputText
+  const reqSetting = { 'common.wy_cookie': 'MUSIC_U=restored_u; __csrf=restored_csrf' }
+  const fetchCalls = []
+  const prevFetch = global.fetch
+  global.fetch = async (url, opts) => {
+    fetchCalls.push({ url, opts })
+    return {
+      status: 200,
+      statusText: 'OK',
+      url,
+      ok: true,
+      headers: { map: {} },
+      text: async () => '{"code":200}',
+    }
+  }
+  try {
+    const reqExports = {}
+    const reqMocks = {
+      'react-native-background-timer': { default: { setTimeout: () => 1, clearTimeout() {} } },
+      './message': { requestMsg: { unachievable: 'u', timeout: 't', notConnectNetwork: 'n' } },
+      './musicSdk/options': { bHh: '' },
+      'pako': { deflateRaw: x => x },
+      '@/store/setting/state': { default: { setting: reqSetting } },
+      '@/utils/tools': { toast() {} },
+    }
+    new Function('require', 'exports', requestCode)(key => { assert.ok(key in reqMocks, key); return reqMocks[key] }, reqExports)
+
+    await reqExports.httpFetch('https://music.163.com/weapi/nuser/account/get', {
+      method: 'post',
+      headers: { cookie: 'MUSIC_U=explicit_u; __csrf=explicit_csrf' },
+    }).promise
+    assert.equal(fetchCalls[0].opts.credentials, 'omit')
+    assert.equal(fetchCalls[0].opts.headers.cookie, 'MUSIC_U=explicit_u; __csrf=explicit_csrf')
+
+    await reqExports.httpFetch('https://music.163.com/weapi/artist/sublist', { method: 'post' }).promise
+    assert.equal(fetchCalls[1].opts.credentials, 'omit')
+    assert.equal(fetchCalls[1].opts.headers.cookie, 'MUSIC_U=restored_u; __csrf=restored_csrf')
+
+    reqSetting['common.wy_cookie'] = ''
+    await reqExports.httpFetch('https://music.163.com/weapi/toplist', { method: 'get' }).promise
+    assert.equal(fetchCalls[2].opts.credentials, 'omit')
+    assert.equal('cookie' in fetchCalls[2].opts.headers, false)
+
+    await reqExports.httpFetch('https://example.com/api', { headers: { Cookie: 'sid=1' } }).promise
+    assert.equal(fetchCalls[3].opts.credentials, 'omit')
+
+    await reqExports.httpFetch('https://example.com/public', {}).promise
+    assert.equal(fetchCalls[4].opts.credentials, undefined)
+
+    await reqExports.httpFetch('https://music.163.com/custom', { credentials: 'include' }).promise
+    assert.equal(fetchCalls[5].opts.credentials, 'include')
+  } finally {
+    global.fetch = prevFetch
+  }
+
+  // Verify songList.getListDetail uses current account cookie for normal IDs and scopes ###token to that call only.
+  const songListCode = ts.transpileModule(fs.readFileSync('src/utils/musicSdk/wy/songList.js', 'utf8'), {
+    compilerOptions: { target: ts.ScriptTarget.ES2020, module: ts.ModuleKind.CommonJS, allowJs: true },
+  }).outputText
+  const songListCalls = []
+  const songListSetting = { 'common.wy_cookie': 'MUSIC_U=account_u; __csrf=account_csrf' }
+  const songListExports = {}
+  const songListMocks = {
+    './utils/crypto': { weapi: data => data, linuxapi: data => data },
+    '../../request': {
+      httpFetch: (url, opts) => {
+        songListCalls.push({ url, opts })
+        return {
+          promise: Promise.resolve({
+            statusCode: 200,
+            body: {
+              code: 200,
+              playlist: { trackIds: [], name: 'P', coverImgUrl: '', description: '', playCount: 0, creator: { nickname: 'N' }, userId: 1 },
+              privileges: [],
+            },
+          }),
+        }
+      },
+    },
+    '../../index': { formatPlayTime: x => x, sizeFormate: x => x, dateFormat: x => x, formatPlayCount: x => String(x) },
+    './musicDetail': { default: { getList: async () => ({ list: [] }) } },
+    './utils/index': { eapiRequest: () => ({ promise: Promise.resolve({}) }) },
+    '../utils': { formatSingerName: () => '' },
+    '@/store/setting/state': { default: { setting: songListSetting } },
+  }
+  new Function('require', 'exports', songListCode)(key => { assert.ok(key in songListMocks, key); return songListMocks[key] }, songListExports)
+  await songListExports.default.getListDetail('12345', 1)
+  assert.equal(songListCalls[0].opts.headers.cookie, 'MUSIC_U=account_u; __csrf=account_csrf')
+  assert.equal(songListCalls[0].opts.form.csrf_token, 'account_csrf')
+  await songListExports.default.getListDetail('67890###temp_token', 1)
+  assert.equal(songListCalls[1].opts.headers.cookie, 'MUSIC_U=temp_token')
+  await songListExports.default.getListDetail('12345', 1)
+  assert.equal(songListCalls[2].opts.headers.cookie, 'MUSIC_U=account_u; __csrf=account_csrf')
+
+  // Verify wySession clears guest MUSIC_A and replays raw Set-Cookie headers on refreshWySession without losing Domain/Expires.
+  const loginCookieCode = ts.transpileModule(fs.readFileSync('src/utils/musicSdk/wy/loginCookie.js', 'utf8'), {
+    compilerOptions: { target: ts.ScriptTarget.ES2020, module: ts.ModuleKind.CommonJS, allowJs: true },
+  }).outputText
+  const loginCookieExports = {}
+  new Function('require', 'exports', loginCookieCode)(() => { throw new Error('unexpected require') }, loginCookieExports)
+  const rawSetCookie = 'MUSIC_U=new_u; Domain=.163.com; Path=/; Expires=Fri, 31 Dec 2027 23:59:59 GMT; HttpOnly; Secure, __csrf=new_csrf; Domain=.music.163.com; Path=/'
+  const extractedSetCookies = loginCookieExports.extractSetCookieHeaders({ 'Set-Cookie': rawSetCookie })
+  assert.equal(extractedSetCookies.length, 2)
+  assert.ok(extractedSetCookies[0].includes('Domain=.163.com'))
+  assert.ok(extractedSetCookies[0].includes('Expires=Fri, 31 Dec 2027 23:59:59 GMT'))
+
+  const wySessionSetting = { 'common.wy_cookie': 'MUSIC_U=old_u; __csrf=old_csrf' }
+  const nativeSetFromRespCalls = []
+  const nativeSetCalls = []
+  let nativeFlushCount = 0
+  const wySessionMod = load('wySession', {
+    'react-native': { AppState: { addEventListener() {} }, Platform: { OS: 'android' } },
+    '@react-native-cookies/cookies': {
+      default: {
+        setFromResponse: async (url, header) => { nativeSetFromRespCalls.push({ url, header }) },
+        set: async (url, obj) => { nativeSetCalls.push({ url, obj }) },
+        flush: async () => { nativeFlushCount++ },
+      },
+    },
+    '@/store/setting/state': { default: { setting: wySessionSetting } },
+    '@/core/common': { updateSetting: patch => Object.assign(wySessionSetting, patch) },
+    '@/plugins/storage': { getData: async () => null, saveData: async () => {} },
+    '@/utils/tools': { toMD5: s => `md5_${s}` },
+    '@/utils/musicSdk/wy/user': {
+      default: {
+        refreshLoginWithHeaders: async () => ({
+          cookie: 'MUSIC_U=new_u; __csrf=new_csrf',
+          setCookies: extractedSetCookies,
+        }),
+      },
+    },
+    '@/utils/musicSdk/wy/loginCookie': loginCookieExports,
+  })
+  await wySessionMod.refreshWySession()
+  assert.equal(wySessionSetting['common.wy_cookie'], 'MUSIC_U=new_u; __csrf=new_csrf')
+  assert.equal(nativeSetCalls.length, 0)
+  assert.deepEqual(nativeSetFromRespCalls.map(c => c.header), extractedSetCookies)
+  assert.ok(nativeFlushCount >= 1)
+  const wySessionSrc = fs.readFileSync('src/core/wySession.ts', 'utf8')
+  assert.ok(wySessionSrc.includes("'MUSIC_A'"))
 
   console.log('Playback, account switch, merge routing, listening log, song stats, full backup and rollback passed')
 }

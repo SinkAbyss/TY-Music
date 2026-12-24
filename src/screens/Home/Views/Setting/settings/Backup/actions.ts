@@ -366,7 +366,9 @@ const importBackupData = async (data: LX.ConfigFile.AllDataV3['data']) => {
         await clearLocalMusicCache()
       }
 
-      if (nextCookie !== undefined || settingState.setting['common.wy_cookie'] !== prevCookie) {
+      // nextCookie 与 prevCookie 不同时，setWyCookie 已通过 configUpdated 触发 reloadWyAccount；
+      // 仅在凭据文本未变时主动补刷一次，避免恢复后重复请求账号接口。
+      if (nextCookie !== undefined && nextCookie === prevCookie) {
         void reloadWyAccount(settingState.setting['common.wy_cookie'] || '')
       }
     }

@@ -100,6 +100,8 @@ const handleDeflateRaw = (data) =>
 
 const regx = /(?:\d\w)+/g
 
+const NETEASE_MUSIC_URL_RXP = /^https?:\/\/(?:[\w-]+\.)*music\.163\.com(?::\d+)?(?:\/|$)/i
+
 const handleRequestData = async (
   url,
   { method = 'get', headers = {}, format = 'json', cache = 'no-store', ...options }
@@ -111,10 +113,18 @@ const handleRequestData = async (
     },
     headers
   )
+  const isNeteaseMusicUrl = NETEASE_MUSIC_URL_RXP.test(url)
+  const existingCookieKey = Object.keys(headers).find(name => name.toLowerCase() === 'cookie')
   // 仅为网易云站点补充默认凭据；登录校验和续期显式传入的 Cookie 必须保留。
-  if (/^https?:\/\/(?:[\w-]+\.)*music\.163\.com(?::\d+)?(?:\/|$)/i.test(url) &&
-    !Object.keys(headers).some(name => name.toLowerCase() === 'cookie')) {
+  if (isNeteaseMusicUrl && !existingCookieKey && settingState.setting['common.wy_cookie']) {
     headers.cookie = settingState.setting['common.wy_cookie']
+  }
+  const cookieHeaderKey = Object.keys(headers).find(name => name.toLowerCase() === 'cookie')
+  const hasCookieHeader = Boolean(cookieHeaderKey && headers[cookieHeaderKey])
+  // React Native Android OkHttp 默认携带系统 CookieManager，会覆盖 JS 显式传入的 Cookie 头。
+  // 对网易云接口及显式携带 Cookie 的请求默认使用 omit，避免游客 Cookie 或同步竞态导致登录被误判过期。
+  if (options.credentials === undefined && (isNeteaseMusicUrl || hasCookieHeader)) {
+    options.credentials = 'omit'
   }
   options.cache = cache
   if (method.toLocaleLowerCase() === 'post' && !headers['Content-Type']) {

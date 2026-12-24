@@ -4,12 +4,12 @@ import { getWyUidCache, saveWyUidCache } from '@/utils/data'
 import { toast, toMD5 } from '@/utils/tools'
 import settingState from "@/store/setting/state";
 import { setWyVipType } from "@/store/user/action";
-// 续期时合并服务器返回的登录凭据。
-import { mergeLoginCookies } from './loginCookie'
+// 续期时合并服务器返回的登录凭据，并保留原始 Set-Cookie 供原生容器原样同步。
+import { extractSetCookieHeaders, mergeLoginCookies } from './loginCookie'
 
 export default {
-  // 在凭据到期前请求续期，仅在响应明确成功且返回新凭据时更新。
-  async refreshLogin(cookie) {
+  // 在凭据到期前请求续期，仅在响应明确成功且返回新凭据时更新，同时返回原始 Set-Cookie 头。
+  async refreshLoginWithHeaders(cookie) {
     // CSRF 必须与本次请求使用的 Cookie 属于同一个会话。
     const csrfToken = (cookie.match(/(?:^|;\s*)__csrf=([^;]*)/) || [])[1] || ''
     const { body, statusCode, headers } = await httpFetch('https://music.163.com/weapi/login/token/refresh', {
@@ -18,7 +18,15 @@ export default {
       form: weapi({ csrf_token: csrfToken }),
     }).promise
     if (statusCode !== 200 || body?.code !== 200) throw new Error('网易云登录续期失败')
-    return mergeLoginCookies(cookie, headers)
+    return {
+      cookie: mergeLoginCookies(cookie, headers),
+      setCookies: extractSetCookieHeaders(headers),
+    }
+  },
+
+  async refreshLogin(cookie) {
+    const { cookie: nextCookie } = await this.refreshLoginWithHeaders(cookie)
+    return nextCookie
   },
 
   // 网页登录验证可跳过 UID 缓存，避免把旧缓存误认为有效登录。

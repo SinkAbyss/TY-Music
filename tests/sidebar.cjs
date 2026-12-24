@@ -184,4 +184,16 @@ for (const langFile of ['src/lang/zh-cn.json', 'src/lang/zh-tw.json', 'src/lang/
   }
 }
 
+// Search overlay resets keyword and result list when leaving nav_search (swipe-back or header back).
+const searchViewSrc = fs.readFileSync('src/screens/Home/Views/Search/index.tsx', 'utf8')
+const searchTranspiled = ts.transpileModule(searchViewSrc, {
+  compilerOptions: { target: ts.ScriptTarget.ES2020, module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.React },
+  reportDiagnostics: true,
+})
+assert.equal((searchTranspiled.diagnostics || []).length, 0)
+assert.ok(searchViewSrc.includes('wasSearchRef.current'))
+assert.ok(searchViewSrc.includes('resetSearchView()'))
+assert.ok(searchViewSrc.includes("setSearchState('')"))
+assert.ok(searchViewSrc.includes("headerBarRef.current?.setText('')"))
+
 console.log('4-Tab navigation & grouping tests passed')

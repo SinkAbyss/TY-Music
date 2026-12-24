@@ -1,4 +1,4 @@
-import { readDir, type FileType } from '@/utils/fs'
+import { existsFile, externalStorageDirectoryPath, readDir, type FileType } from '@/utils/fs'
 import { readMetadata, readPic } from '@/utils/localMediaMetadata'
 import { formatPlayTime2 } from '@/utils'
 
@@ -39,7 +39,14 @@ export const normalizeLocalPath = (path: string) => path.startsWith('content://'
 
 const EXTERNAL_STORAGE_URI_PREFIX = 'content://com.android.externalstorage.documents/'
 
-// 将 Android 主存储 SAF 目录 URI 尽可能转换为标准路径 /storage/emulated/0/...，
+const getPrimaryStorageRoot = (): string => {
+  if (typeof externalStorageDirectoryPath === 'string' && externalStorageDirectoryPath.trim().startsWith('/')) {
+    return normalizeLocalPath(externalStorageDirectoryPath.trim())
+  }
+  return '/storage/emulated/0'
+}
+
+// 将 Android 主存储 SAF 目录 URI 尽可能转换为当前用户资料下的标准路径，
 // 避免卸载重装或清除数据后因系统收回 SAF 持久授权导致本地音乐库路径失效。
 export const resolvePortableLocalPath = (rawPath: string): string => {
   const trimmed = rawPath.trim()
@@ -64,13 +71,24 @@ export const resolvePortableLocalPath = (rawPath: string): string => {
   } catch {
     return trimmed
   }
-  if (!decoded.startsWith('primary:')) return trimmed
+  const primaryRoot = getPrimaryStorageRoot()
+  let baseDir = ''
+  let rawRel = ''
+  if (decoded.startsWith('primary:')) {
+    baseDir = primaryRoot
+    rawRel = decoded.slice('primary:'.length)
+  } else if (decoded.startsWith('home:')) {
+    baseDir = `${primaryRoot}/Documents`
+    rawRel = decoded.slice('home:'.length)
+  } else {
+    return trimmed
+  }
 
-  const rel = decoded.slice('primary:'.length).replace(/^\/+|\/+$/g, '')
-  if (!rel) return '/storage/emulated/0'
+  const rel = rawRel.replace(/^\/+|\/+$/g, '')
+  if (!rel) return baseDir
   const segments = rel.split('/').filter(Boolean)
   if (segments.some(seg => seg === '.' || seg === '..' || seg.includes('\\'))) return trimmed
-  return `/storage/emulated/0/${segments.join('/')}`
+  return `${baseDir}/${segments.join('/')}`
 }
 
 export const parseLocalPaths = (value: string): string[] => {
@@ -102,7 +120,14 @@ export const scanLocalMusic = async (
   excludedPaths: Set<string>,
   isCancelled: () => boolean = () => false,
   // 自动检查复用未变化文件；显式刷新可以强制重读所有元信息。
-  options: { previousEntries?: LocalMusicEntry[], mediaIndex?: Record<string, string> | null, force?: boolean } = {},
+  options: {
+    previousEntries?: LocalMusicEntry[]
+    mediaIndex?: Record<string, string> | null
+    force?: boolean
+    // 尚未创建的默认下载目录（如从未下载过歌曲）在已有存储权限时不误报读取失败。
+    optionalPaths?: Set<string>
+    hasStoragePermission?: boolean
+  } = {},
 ): Promise<{ entries: LocalMusicEntry[], errors: string[] }> => {
   // 保留扫描根目录，SAF 子文档 URI 不一定包含父目录 URI。
   const pending = [...new Set(paths.map(normalizeLocalPath))].map(path => ({ path, rootPath: path }))
@@ -123,6 +148,14 @@ export const scanLocalMusic = async (
         else if (isAudioFile(file) && !excludedPaths.has(normalizeLocalPath(file.path))) files.set(normalizeLocalPath(file.path), { file, rootPath })
       }
     } catch {
+      if (
+        path === rootPath &&
+        options.optionalPaths?.has(path) &&
+        options.hasStoragePermission !== false
+      ) {
+        const exists = await existsFile(path).catch(() => null)
+        if (exists === false) continue
+      }
       errors.push(path)
       failedRoots.add(rootPath)
     }

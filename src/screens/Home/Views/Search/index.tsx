@@ -25,7 +25,9 @@ export default () => {
   const listRef = useRef<ListType>(null)
   const layoutHeightRef = useRef<number>(0)
   const searchInfo = useRef<SearchInfo>({ temp_source: 'kw', source: 'kw', searchType: 'music' })
-  const timeoutRef = useRef<NodeJS.Timeout | null>(null)
+  const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const tipSearchTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const wasSearchRef = useRef(commonState.navActiveId === 'nav_search')
   const [selectedList, setSelectedList] = useState<ListInfoItem | null>(null)
   const selectedListRef = useRef(selectedList)
   const hasOpenedDetailRef = useRef(false)
@@ -67,6 +69,27 @@ export default () => {
     setHeaderKey(Date.now())
   }, [selectedList])
 
+  const handleHideTipList = useCallback(() => {
+    if (timeoutRef.current) {
+      clearTimeout(timeoutRef.current)
+      timeoutRef.current = null
+    }
+    if (tipSearchTimeoutRef.current) {
+      clearTimeout(tipSearchTimeoutRef.current)
+      tipSearchTimeoutRef.current = null
+    }
+    searchTipListRef.current?.hide()
+  }, [])
+
+  const resetSearchView = useCallback(() => {
+    handleHideTipList()
+    setSelectedList(null)
+    setSearchState('')
+    headerBarRef.current?.setText('')
+    headerBarRef.current?.blur()
+    listRef.current?.loadList('', searchInfo.current.source, searchInfo.current.searchType)
+  }, [handleHideTipList])
+
   const handleSearch: HeaderBarProps['onSearch'] = useCallback((text) => {
     handleHideTipList()
     setSelectedList(null)
@@ -76,7 +99,7 @@ export default () => {
     headerBarRef.current?.blur()
     void addHistoryWord(text)
     listRef.current?.loadList(text, searchInfo.current.source, searchInfo.current.searchType)
-  }, [])
+  }, [handleHideTipList])
 
   useEffect(() => {
     void getSearchSetting().then((info) => {
@@ -121,16 +144,26 @@ export default () => {
 
   useEffect(() => {
     const handleNavChange = (id: string) => {
-      if (id === 'nav_search' && searchState.searchText) {
-        headerBarRef.current?.setText(searchState.searchText)
-        listRef.current?.loadList(searchState.searchText, searchInfo.current.source, searchInfo.current.searchType)
+      if (id === 'nav_search') {
+        wasSearchRef.current = true
+        if (searchState.searchText) {
+          headerBarRef.current?.setText(searchState.searchText)
+          listRef.current?.loadList(searchState.searchText, searchInfo.current.source, searchInfo.current.searchType)
+        } else {
+          headerBarRef.current?.setText('')
+          listRef.current?.loadList('', searchInfo.current.source, searchInfo.current.searchType)
+        }
+      } else if (wasSearchRef.current) {
+        wasSearchRef.current = false
+        resetSearchView()
       }
     }
     global.state_event.on('navActiveIdUpdated', handleNavChange)
     return () => {
       global.state_event.off('navActiveIdUpdated', handleNavChange)
+      handleHideTipList()
     }
-  }, [])
+  }, [resetSearchView, handleHideTipList])
 
   const handleLayout = (e: LayoutChangeEvent) => {
     layoutHeightRef.current = e.nativeEvent.layout.height
@@ -145,20 +178,16 @@ export default () => {
   }
 
   const handleTipSearch: HeaderBarProps['onTipSearch'] = (text) => {
-    setTimeout(() => {
+    if (tipSearchTimeoutRef.current) clearTimeout(tipSearchTimeoutRef.current)
+    tipSearchTimeoutRef.current = setTimeout(() => {
+      tipSearchTimeoutRef.current = null
       searchTipListRef.current?.search(text, layoutHeightRef.current)
     }, 500)
-  }
-  const handleHideTipList = () => {
-    if (timeoutRef.current) {
-      clearTimeout(timeoutRef.current)
-      timeoutRef.current = null
-    }
-    searchTipListRef.current?.hide()
   }
   const handleShowTipList: HeaderBarProps['onShowTipList'] = () => {
     if (timeoutRef.current) clearTimeout(timeoutRef.current)
     timeoutRef.current = setTimeout(() => {
+      timeoutRef.current = null
       searchTipListRef.current?.show(layoutHeightRef.current)
     }, 500)
   }

@@ -6,6 +6,7 @@ import Button from '../../components/Button'
 import { useI18n } from '@/lang'
 import { useSettingValue } from '@/store/setting/hook'
 import { updateSetting } from '@/core/common'
+import { resolvePortableLocalPath } from '@/core/localMusic'
 import FileSelect, { type FileSelectType } from '@/components/common/FileSelect'
 import { createStyle, toast } from '@/utils/tools'
 import Text from '@/components/common/Text'
@@ -26,7 +27,9 @@ export default memo(() => {
       },
       (path) => {
         if (!path) return
-        updateSetting({ 'download.path': path })
+        const portablePath = resolvePortableLocalPath(path)
+        if (!portablePath) return
+        updateSetting({ 'download.path': portablePath })
         toast(t('setting_download_path_set_success'))
       },
     )

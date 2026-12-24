@@ -13,8 +13,8 @@ const RETRY_INTERVAL = 30 * 60 * 1000
 const REFRESH_KEY = '@wy_session_refresh_v1'
 const COOKIE_URL = 'https://music.163.com'
 const MUSIC_COOKIE_NAMES = ['MUSIC_U', '__csrf', '__remember_me']
-// 这些父域 Cookie 曾被错误复制到音乐子域，会遮蔽网页登录新签发的 .163.com 会话。
-const LEGACY_PARENT_COOKIE_NAMES = ['P_INFO', 'S_INFO', 'NTES_YD_SESS', '_ntes_nnid', '_ntes_nuid']
+// 这些父域或匿名游客 Cookie 曾残留于音乐子域，会遮蔽新登录或恢复的正式会话。
+const LEGACY_PARENT_COOKIE_NAMES = ['P_INFO', 'S_INFO', 'NTES_YD_SESS', '_ntes_nnid', '_ntes_nuid', 'MUSIC_A']
 
 // 只记录凭据摘要和下次尝试时间，不额外保存明文 Cookie。
 interface RefreshRecord {
@@ -33,9 +33,11 @@ let webLoginCount = 0
 
 const deleteMusicCookie = async (name: string) => {
   if (Platform.OS === 'android') {
-    // 直接传递过期响应头，避免 Cookie 桥接库转换日期后留下空值会话 Cookie。
+    // 直接传递过期响应头，避免 Cookie 桥接库转换日期后留下空值会话 Cookie；同时清理域级与 host-only 副本。
     await CookieManager.setFromResponse(COOKIE_URL,
       `${name}=; Domain=.music.163.com; Path=/; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT; Secure`)
+    await CookieManager.setFromResponse(COOKIE_URL,
+      `${name}=; Path=/; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT; Secure`)
   } else {
     await CookieManager.set(COOKIE_URL, {
       name, value: '', domain: '.music.163.com', path: '/', expires: '2000-01-01T00:00:00.000Z',
@@ -102,6 +104,19 @@ export const setWyCookie = (cookie: string, { syncNative = true } = {}): Promise
   return nativeQueue
 }
 
+const syncNativeResponseCookies = (expectedCookie: string, setCookies: string[]): Promise<void> => {
+  if (!setCookies.length) return Promise.resolve()
+  nativeQueue = nativeQueue.catch(() => {}).then(async () => {
+    if (settingState.setting['common.wy_cookie'] !== expectedCookie) return
+    for (const rawHeader of setCookies) {
+      if (settingState.setting['common.wy_cookie'] !== expectedCookie) return
+      await CookieManager.setFromResponse(COOKIE_URL, rawHeader)
+    }
+    if (Platform.OS === 'android') await CookieManager.flush()
+  })
+  return nativeQueue
+}
+
 // 到期才续期；网络故障、账号失效或服务器拒绝时均保留本地原凭据。
 export const refreshWySession = (): Promise<void> => {
   if (webLoginCount) return Promise.resolve()
@@ -123,11 +138,12 @@ export const refreshWySession = (): Promise<void> => {
     refreshRecord = { cookieHash, nextAttemptAt: now + RETRY_INTERVAL }
     try {
       // 仅使用本次响应返回的新 Cookie，避免读取原生 Cookie 中残留的旧账号。
-      const nextCookie = await wyUserApi.refreshLogin(cookie)
+      const { cookie: nextCookie, setCookies } = await wyUserApi.refreshLoginWithHeaders(cookie)
       if (webLoginCount || settingState.setting['common.wy_cookie'] !== cookie) return
       refreshRecord = { cookieHash: toMD5(nextCookie), nextAttemptAt: Date.now() + REFRESH_INTERVAL }
-      // RN 网络层已按服务器 Set-Cookie 写入同一个 CookieManager，保留真实域、有效期和 HttpOnly。
+      // httpFetch 对 music.163.com 默认使用 credentials: 'omit'，原样回放服务器 Set-Cookie 以保留真实域、有效期和 HttpOnly。
       await setWyCookie(nextCookie, { syncNative: false })
+      await syncNativeResponseCookies(nextCookie, setCookies).catch(() => {})
     } catch {
       // 不输出凭据或服务器原始响应，也不将短暂断网误报为退出登录。
       console.warn('网易云登录暂未续期，将稍后重试')

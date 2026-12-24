@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { AppState, BackHandler, FlatList, PermissionsAndroid, Platform, ScrollView, TouchableOpacity, View } from 'react-native'
+import { AppState, BackHandler, FlatList, Linking, PermissionsAndroid, Platform, ScrollView, TouchableOpacity, View } from 'react-native'
 import RNFetchBlob from 'rn-fetch-blob'
 import Text from '@/components/common/Text'
 import Image from '@/components/common/Image'
@@ -51,16 +51,28 @@ export default memo(() => {
   // 自动触发合并到当前检查之后，防止大目录扫描被重复取消而无法完成。
   const scanning = useRef(false)
   const checkAgain = useRef(false)
-  // 自动检查被拒绝权限后不反复弹窗，用户手动扫描时仍可再次申请。
+  // 自动检查被拒绝权限后不反复弹窗，用户手动扫描或目录变更时可再次申请。
   const askedPermission = useRef(false)
+  const requestingPermission = useRef(false)
+  const permissionRequestRef = useRef<Promise<{ granted: boolean; neverAskAgain: boolean }> | null>(null)
   const [active, setActive] = useState(commonState.navActiveId === 'nav_local_music')
   const [entries, setEntries] = useState<LocalMusicEntry[]>(() => getCachedLocalMusic(paths, downloadState.tasks)?.entries ?? [])
   const [loading, setLoading] = useState(false)
   const [errors, setErrors] = useState<string[]>([])
+  const [permissionState, setPermissionState] = useState<'granted' | 'denied' | 'never_ask_again'>('granted')
+  const permissionStateRef = useRef<'granted' | 'denied' | 'never_ask_again'>('granted')
+  const updatePermissionState = useCallback((next: 'granted' | 'denied' | 'never_ask_again') => {
+    permissionStateRef.current = next
+    setPermissionState(next)
+  }, [])
   const [managePaths, setManagePaths] = useState(false)
   const [playing, setPlaying] = useState(false)
   const [viewMode, setViewMode] = useState<LocalViewMode>('songs')
   const [selectedGroupKey, setSelectedGroupKey] = useState<string | null>(null)
+
+  useEffect(() => {
+    askedPermission.current = false
+  }, [savedPaths, downloadPath])
 
   // 手动刷新强制读取；自动检查保持旧列表可用，仅更新有变化的结果。
   const scan = useCallback(async (force = false): Promise<void> => {
@@ -76,23 +88,57 @@ export default memo(() => {
       const cached = getCachedLocalMusic(paths, downloadState.tasks)
       setEntries(cached?.entries ?? [])
       setErrors(cached?.errors ?? [])
+      let hasStoragePermission = true
+      const hadPermissionDenied = permissionStateRef.current !== 'granted'
       // 系统授权目录由文件选择器负责；普通路径按 Android 版本申请读取权限。
       if (Platform.OS === 'android' && paths.some(path => !path.startsWith('content://'))) {
         const legacyPermission = PermissionsAndroid.PERMISSIONS.READ_EXTERNAL_STORAGE
-        // 当前应用目标版本仍使用旧存储权限，升级目标版本后回退到媒体权限。
-        const hasPermission = await PermissionsAndroid.check(legacyPermission) ||
+        const checkPermission = async () =>
+          (await PermissionsAndroid.check(legacyPermission)) ||
           (Number(Platform.Version) >= 33 && await PermissionsAndroid.check(PermissionsAndroid.PERMISSIONS.READ_MEDIA_AUDIO))
+        hasStoragePermission = await checkPermission()
         if (cancelled()) return
-        if (!hasPermission && (force || !askedPermission.current)) {
+        if (hasStoragePermission) {
+          updatePermissionState('granted')
+        } else if (force || !askedPermission.current) {
           askedPermission.current = true
-          const result = await PermissionsAndroid.request(legacyPermission)
-          if (!cancelled() && result !== PermissionsAndroid.RESULTS.GRANTED && Number(Platform.Version) >= 33) {
-            await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.READ_MEDIA_AUDIO)
+          if (!permissionRequestRef.current) {
+            requestingPermission.current = true
+            permissionRequestRef.current = (async () => {
+              let neverAskAgain = false
+              try {
+                const result = await PermissionsAndroid.request(legacyPermission)
+                neverAskAgain = result === PermissionsAndroid.RESULTS.NEVER_ASK_AGAIN
+                if (result !== PermissionsAndroid.RESULTS.GRANTED && Number(Platform.Version) >= 33) {
+                  const mediaResult = await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.READ_MEDIA_AUDIO)
+                  if (mediaResult === PermissionsAndroid.RESULTS.DENIED) neverAskAgain = false
+                }
+                const granted = await checkPermission()
+                return { granted, neverAskAgain }
+              } finally {
+                requestingPermission.current = false
+                permissionRequestRef.current = null
+              }
+            })()
           }
+          const outcome = await permissionRequestRef.current
+          if (cancelled()) return
+          hasStoragePermission = outcome.granted
+          updatePermissionState(
+            hasStoragePermission ? 'granted' : (outcome.neverAskAgain ? 'never_ask_again' : 'denied')
+          )
+        } else {
+          updatePermissionState(permissionStateRef.current === 'never_ask_again' ? 'never_ask_again' : 'denied')
         }
+      } else {
+        updatePermissionState('granted')
       }
       if (cancelled()) return
-      const result = await refreshLocalMusicCache(paths, downloadState.tasks, force, cancelled)
+      const optionalPaths = !downloadPath && !extraPaths.includes(defaultPath) ? new Set([defaultPath]) : undefined
+      const result = await refreshLocalMusicCache(paths, downloadState.tasks, force || (hadPermissionDenied && hasStoragePermission), cancelled, {
+        optionalPaths,
+        hasStoragePermission,
+      })
       if (cancelled() || !result) return
       setEntries(result.entries)
       setErrors(result.errors)
@@ -108,7 +154,7 @@ export default memo(() => {
         if (checkAgain.current) { checkAgain.current = false; void scan() }
       }
     }
-  }, [paths])
+  }, [paths, downloadPath, defaultPath, extraPaths, updatePermissionState])
 
   useEffect(() => {
     const onNav = (id: typeof commonState.navActiveId) => setActive(id === 'nav_local_music')
@@ -130,7 +176,7 @@ export default memo(() => {
     global.app_event.on('download_status_update', onStatus)
     // 页面保持打开时也能发现其他应用对系统媒体库的变更。
     const appStateListener = AppState.addEventListener('change', state => {
-      if (state === 'active') void scan()
+      if (state === 'active' && !requestingPermission.current) void scan()
     })
     const mediaTimer = setInterval(() => {
       if (AppState.currentState === 'active') void scan()
@@ -247,9 +293,25 @@ export default memo(() => {
       <Button onPress={addPath}>添加目录</Button>
       <Text size={12} style={styles.hint}>包含子目录；移出扫描仅修改列表，不会删除文件。</Text>
     </ScrollView>}
-    {!!errors.length && <Text size={12} style={styles.hint} color={theme['c-600']} numberOfLines={3}>
-      {errors.length} 个目录无法读取，请检查路径或存储权限：{errors.join('；')}
-    </Text>}
+    {!!errors.length && <View style={styles.errorBox}>
+      <Text size={12} color={theme['c-600']} numberOfLines={3}>
+        {errors.length} 个目录无法读取，请检查路径或存储权限：{errors.join('；')}
+      </Text>
+      {(permissionState !== 'granted' && errors.some(p => !p.startsWith('content://'))) ||
+      errors.some(p => p.startsWith('content://')) ? (
+        <View style={styles.errorActions}>
+          {permissionState === 'denied' && errors.some(p => !p.startsWith('content://')) ? (
+            <Button disabled={loading} onPress={() => { void scan(true) }}>授予存储权限</Button>
+          ) : null}
+          {permissionState === 'never_ask_again' && errors.some(p => !p.startsWith('content://')) ? (
+            <Button onPress={() => { void Linking.openSettings() }}>前往系统设置开启权限</Button>
+          ) : null}
+          {errors.some(p => p.startsWith('content://')) ? (
+            <Button onPress={() => setManagePaths(true)}>重新授权目录</Button>
+          ) : null}
+        </View>
+      ) : null}
+    </View>}
     {viewMode !== 'songs' && !selectedGroup ? (
       <FlatList
         data={groups}
@@ -323,6 +385,8 @@ const styles = createStyle({
   modeBtn: { paddingVertical: 8, paddingHorizontal: 2 },
   modeActiveText: { fontWeight: '600' },
   hint: { paddingHorizontal: 12, paddingVertical: 6 },
+  errorBox: { paddingHorizontal: 12, paddingVertical: 6, gap: 6 },
+  errorActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   paths: { maxHeight: 220, paddingHorizontal: 12 },
   pathRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 8 },
   pathText: { flex: 1, marginRight: 8 },
