@@ -1,6 +1,6 @@
 import { memo, useEffect, useMemo, useRef, useCallback, useState } from 'react';
 import { View, Animated, Easing, TouchableWithoutFeedback } from 'react-native';
-import { useIsPlay, usePlayMusicInfo } from '@/store/player/hook';
+import { useIsPlay, usePlayMusicInfo, usePlayerMusicInfo } from '@/store/player/hook';
 import { useWindowSize } from '@/utils/hooks';
 import { NAV_SHEAR_NATIVE_IDS } from '@/config/constant';
 import { HEADER_HEIGHT } from './components/Header';
@@ -17,6 +17,7 @@ import settingState from '@/store/setting/state';
 
 export default memo(({ componentId }: { componentId: string }) => {
   const musicInfo = usePlayMusicInfo();
+  const playerMusicInfo = usePlayerMusicInfo();
   const { width: winWidth, height: winHeight } = useWindowSize();
   const statusBarHeight = useStatusbarHeight();
   const isPlay = useIsPlay();
@@ -24,14 +25,17 @@ export default memo(({ componentId }: { componentId: string }) => {
   const spinValue = useRef(new Animated.Value(0)).current;
   const animationRef = useRef<Animated.CompositeAnimation | null>(null);
   const isAnimating = useRef(false);
+  const spinTokenRef = useRef(0);
+  const prevMusicIdRef = useRef<string | undefined>(musicInfo.musicInfo?.id);
   const menuRef = useRef<MenuType>(null);
   const coverRef = useRef<View>(null);
   const [menuVisible, setMenuVisible] = useState(false);
 
   const createAnimation = useCallback((value: number) => {
+    const normalized = Number.isFinite(value) ? ((value % 1) + 1) % 1 : 0;
     return Animated.timing(spinValue, {
       toValue: 1,
-      duration: 25000 * (1 - value),
+      duration: Math.max(16, 25000 * (1 - normalized)),
       easing: Easing.linear,
       useNativeDriver: true,
     });
@@ -40,10 +44,14 @@ export default memo(({ componentId }: { componentId: string }) => {
   const startAnimation = useCallback(() => {
     if (isAnimating.current || !isCoverSpin) return;
     isAnimating.current = true;
+    const token = ++spinTokenRef.current;
     spinValue.stopAnimation(value => {
-      animationRef.current = createAnimation(value);
+      if (!isAnimating.current || token !== spinTokenRef.current) return;
+      const normalized = Number.isFinite(value) ? ((value % 1) + 1) % 1 : 0;
+      if (normalized !== value) spinValue.setValue(normalized);
+      animationRef.current = createAnimation(normalized);
       animationRef.current.start(({ finished }) => {
-        if (finished && isAnimating.current) {
+        if (finished && isAnimating.current && token === spinTokenRef.current) {
           spinValue.setValue(0);
           isAnimating.current = false;
           startAnimation();
@@ -52,28 +60,42 @@ export default memo(({ componentId }: { componentId: string }) => {
     });
   }, [spinValue, createAnimation, isCoverSpin]);
 
-  const stopAnimation = useCallback(() => {
-    if (!isAnimating.current) return;
+  const stopAnimation = useCallback((resetAngle = false) => {
+    spinTokenRef.current += 1;
     isAnimating.current = false;
     animationRef.current?.stop();
     animationRef.current = null;
     spinValue.stopAnimation();
+    if (resetAngle) {
+      spinValue.setValue(0);
+    }
   }, [spinValue]);
 
   useEffect(() => {
-    if (isPlay && isCoverSpin) {
+    const currentId = musicInfo.musicInfo?.id;
+    const songChanged = prevMusicIdRef.current !== currentId;
+    prevMusicIdRef.current = currentId;
+
+    if (!isCoverSpin) {
+      // 关闭唱片旋转时必须立刻归零角度，避免圆角方形封面卡在倾斜角度。
+      stopAnimation(true);
+      return;
+    }
+    if (songChanged) {
+      stopAnimation(true);
+    }
+    if (isPlay) {
       startAnimation();
     } else {
-      stopAnimation();
+      stopAnimation(false);
     }
-  }, [isPlay, isCoverSpin, startAnimation, stopAnimation]);
+  }, [isPlay, isCoverSpin, musicInfo.musicInfo?.id, startAnimation, stopAnimation]);
 
   useEffect(() => {
-    stopAnimation();
-    if (isPlay && isCoverSpin) {
-      startAnimation();
-    }
-  }, [musicInfo.musicInfo?.id, isCoverSpin, startAnimation, stopAnimation]);
+    return () => {
+      stopAnimation(false);
+    };
+  }, [stopAnimation]);
 
   const spin = spinValue.interpolate({
     inputRange: [0, 1],
@@ -166,14 +188,28 @@ export default memo(({ componentId }: { componentId: string }) => {
     }
   };
 
+  const coverUrl =
+    playerMusicInfo.pic ||
+    (musicInfo.musicInfo
+      ? 'progress' in musicInfo.musicInfo
+        ? musicInfo.musicInfo.metadata.musicInfo.meta?.picUrl
+        : musicInfo.musicInfo.meta?.picUrl
+      : undefined);
+
   return (
     <View style={styles.container}>
       <TouchableWithoutFeedback onLongPress={handleLongPress}>
         <View ref={coverRef} style={[styles.shadowWrap, imageContainerStyle]}>
           <View style={[styles.clipWrap, { borderRadius: imageContainerStyle.borderRadius }]}>
-            <Animated.View style={{ width: '100%', height: '100%', transform: [{ rotate: spin }] }}>
+            <Animated.View
+              style={{
+                width: '100%',
+                height: '100%',
+                transform: isCoverSpin ? [{ rotate: spin }] : [],
+              }}
+            >
               <Image
-                url={(musicInfo.musicInfo as LX.Music.MusicInfo)?.meta?.picUrl}
+                url={coverUrl}
                 nativeID={NAV_SHEAR_NATIVE_IDS.playDetail_pic}
                 style={imageStyle}
               />

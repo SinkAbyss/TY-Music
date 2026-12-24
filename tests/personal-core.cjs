@@ -526,10 +526,28 @@ async function test(){
   assert.equal(safSongStats.playCount, 1)
   assert.equal(safSongStats.totalSeconds, 180)
 
+  const compareVer = (a, b) => {
+    const pa = String(a || '0').split('.').map(Number)
+    const pb = String(b || '0').split('.').map(Number)
+    const len = Math.max(pa.length, pb.length)
+    for (let i = 0; i < len; i++) {
+      const diff = (pa[i] || 0) - (pb[i] || 0)
+      if (diff !== 0) return diff > 0 ? 1 : -1
+    }
+    return 0
+  }
+  const defaultSettingMod = load('../config/defaultSetting', {})
+  const migrateSettingMod = load('../config/migrateSetting', {
+    '@/utils': { compareVer },
+  })
   const backupDataMod = load('backupData', {
     '@/core/localMusic': localMusicMod,
+    '@/config/defaultSetting': defaultSettingMod,
+    '@/config/migrateSetting': migrateSettingMod,
   })
   const restoredSettings = backupDataMod.normalizeBackupSettingsForRestore({
+    version: '2.0',
+    'playDetail.isCoverSpin': true,
     'common.wy_cookie': 'MUSIC_U=secret_local_only;',
     'sync.webdav.password': 'wd_pass',
     'localMusic.paths': JSON.stringify([
@@ -540,10 +558,19 @@ async function test(){
   })
   assert.equal(restoredSettings.settings['common.wy_cookie'], 'MUSIC_U=secret_local_only;')
   assert.equal(restoredSettings.settings['sync.webdav.password'], 'wd_pass')
+  assert.equal(restoredSettings.settings['playDetail.isCoverSpin'], false)
+  assert.equal('version' in restoredSettings.settings, false)
   assert.deepEqual(JSON.parse(restoredSettings.settings['localMusic.paths']), [
     '/storage/emulated/0/Music/Flac',
   ])
   assert.equal(restoredSettings.hasUnmappedContentPaths, true)
+
+  const restoredV21 = backupDataMod.normalizeBackupSettingsForRestore({
+    version: '2.1',
+    'playDetail.isCoverSpin': true,
+  })
+  assert.equal(restoredV21.settings['playDetail.isCoverSpin'], true)
+  assert.equal('version' in restoredV21.settings, false)
 
   // Corrupted user theme missing themeColors/extInfo must be rejected before restore; real LX.Theme structure (c-primary/c-850/c-450 + extInfo) must pass.
   assert.throws(

@@ -2,6 +2,8 @@ import {
   normalizeLocalMusicPathsForBackup,
   resolvePortableLocalPath,
 } from '@/core/localMusic'
+import defaultSetting from '@/config/defaultSetting'
+import migrateSetting from '@/config/migrateSetting'
 
 const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype'])
 // 按项目真实 LX.Theme['config']['themeColors'] 结构校验核心色阶（c-font 等由 buildActiveThemeColors 派生）。
@@ -41,8 +43,14 @@ export const normalizeBackupSettingsForRestore = (
     nextSettings[key] = value
   }
 
+  let finalSettings: Record<string, unknown> = nextSettings
+  if (typeof nextSettings.version === 'string' && nextSettings.version !== defaultSetting.version) {
+    finalSettings = migrateSetting(nextSettings) as Record<string, unknown>
+  }
+  delete finalSettings.version
+
   return {
-    settings: nextSettings as Partial<LX.AppSetting>,
+    settings: finalSettings as Partial<LX.AppSetting>,
     hasUnmappedContentPaths,
   }
 }

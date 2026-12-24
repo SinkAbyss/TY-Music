@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { forwardRef, memo, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react'
 import {
   Animated,
   BackHandler,
@@ -34,8 +34,15 @@ import { usePlayMode } from './components/usePlayMode'
 
 const ROW_HEIGHT = 60
 
+export interface QueueSheetHandle {
+  beginDragUp: () => void
+  moveDragUp: (dy: number) => void
+  endDragUp: (dy: number, vy: number) => void
+}
+
 interface QueueSheetProps {
   visible: boolean
+  onOpen: () => void
   onClose: () => void
 }
 
@@ -44,7 +51,7 @@ const isEditableQueueList = (listId: string | null | undefined): listId is strin
   return listId !== LIST_IDS.DOWNLOAD
 }
 
-export default memo(({ visible, onClose }: QueueSheetProps) => {
+export default memo(forwardRef<QueueSheetHandle, QueueSheetProps>(({ visible, onOpen, onClose }, ref) => {
   const t = useI18n()
   const palette = usePlayDetailPalette()
   const { height: winHeight } = useWindowSize()
@@ -59,8 +66,14 @@ export default memo(({ visible, onClose }: QueueSheetProps) => {
   const flatListRef = useRef<FlatList<LX.Player.PlayMusic>>(null)
   const mountedRef = useRef(visible)
   mountedRef.current = mounted
+  const visibleRef = useRef(visible)
+  visibleRef.current = visible
   const winHeightRef = useRef(winHeight)
   winHeightRef.current = winHeight
+  const openedByDragRef = useRef(false)
+  const isDraggingUpRef = useRef(false)
+  const animGenRef = useRef(0)
+  const dragStartYRef = useRef(Math.max(winHeight, 1))
 
   const refreshQueue = useCallback((targetListId?: string | null) => {
     const listId = targetListId !== undefined ? targetListId : playerState.playInfo.playerListId
@@ -72,12 +85,70 @@ export default memo(({ visible, onClose }: QueueSheetProps) => {
     setPlaylist([...list])
   }, [])
 
+  useImperativeHandle(ref, () => ({
+    beginDragUp() {
+      animGenRef.current += 1
+      isDraggingUpRef.current = true
+      openedByDragRef.current = false
+      const maxH = Math.max(winHeightRef.current, 1)
+      if (!mountedRef.current) {
+        mountedRef.current = true
+        setMounted(true)
+        dragStartYRef.current = maxH
+        translateY.setValue(maxH)
+      } else {
+        translateY.stopAnimation((val) => {
+          dragStartYRef.current = Number.isFinite(val) ? Math.max(0, Math.min(maxH, val)) : maxH
+        })
+      }
+      refreshQueue()
+    },
+    moveDragUp(dy: number) {
+      if (!isDraggingUpRef.current) return
+      const maxH = Math.max(winHeightRef.current, 1)
+      const nextY = Math.max(0, Math.min(maxH, dragStartYRef.current + dy))
+      translateY.setValue(nextY)
+    },
+    endDragUp(dy: number, vy: number) {
+      if (!isDraggingUpRef.current) return
+      isDraggingUpRef.current = false
+      const gen = ++animGenRef.current
+      if (dy < -60 || vy < -0.42) {
+        openedByDragRef.current = true
+        onOpen()
+        Animated.spring(translateY, {
+          toValue: 0,
+          damping: 26,
+          stiffness: 250,
+          mass: 0.85,
+          useNativeDriver: true,
+        }).start()
+      } else {
+        Animated.timing(translateY, {
+          toValue: Math.max(winHeightRef.current, 1),
+          duration: 180,
+          useNativeDriver: true,
+        }).start(({ finished }) => {
+          if (finished && !isDraggingUpRef.current && !visibleRef.current && gen === animGenRef.current) {
+            mountedRef.current = false
+            setMounted(false)
+          }
+        })
+      }
+    },
+  }), [onOpen, refreshQueue, translateY])
+
   useEffect(() => {
+    const gen = ++animGenRef.current
     if (visible) {
+      if (openedByDragRef.current) {
+        openedByDragRef.current = false
+        return
+      }
       setMounted(true)
       mountedRef.current = true
       refreshQueue()
-      translateY.setValue(winHeightRef.current)
+      translateY.setValue(Math.max(winHeightRef.current, 1))
       Animated.spring(translateY, {
         toValue: 0,
         damping: 26,
@@ -85,13 +156,13 @@ export default memo(({ visible, onClose }: QueueSheetProps) => {
         mass: 0.9,
         useNativeDriver: true,
       }).start()
-    } else if (mountedRef.current) {
+    } else if (mountedRef.current && !isDraggingUpRef.current) {
       Animated.timing(translateY, {
-        toValue: winHeightRef.current,
+        toValue: Math.max(winHeightRef.current, 1),
         duration: 210,
         useNativeDriver: true,
       }).start(({ finished }) => {
-        if (finished) {
+        if (finished && !isDraggingUpRef.current && !visibleRef.current && gen === animGenRef.current) {
           mountedRef.current = false
           setMounted(false)
         }
@@ -147,12 +218,14 @@ export default memo(({ visible, onClose }: QueueSheetProps) => {
     () =>
       PanResponder.create({
         onStartShouldSetPanResponder: () => false,
-        onMoveShouldSetPanResponder: (_evt, gs) => gs.dy > 10 && Math.abs(gs.dy) > Math.abs(gs.dx) * 1.3,
+        onMoveShouldSetPanResponderCapture: (_evt, gs) => gs.dy > 8 && Math.abs(gs.dy) > Math.abs(gs.dx) * 1.15,
+        onMoveShouldSetPanResponder: (_evt, gs) => gs.dy > 8 && Math.abs(gs.dy) > Math.abs(gs.dx) * 1.15,
+        onPanResponderTerminationRequest: () => false,
         onPanResponderMove: (_evt, gs) => {
           if (gs.dy > 0) translateY.setValue(gs.dy)
         },
         onPanResponderRelease: (_evt, gs) => {
-          if (gs.dy > 110 || gs.vy > 0.65) {
+          if (gs.dy > 85 || gs.vy > 0.45) {
             onClose()
           } else {
             Animated.spring(translateY, {
@@ -425,7 +498,7 @@ export default memo(({ visible, onClose }: QueueSheetProps) => {
       />
     </Animated.View>
   )
-})
+}))
 
 const styles = createStyle({
   overlay: {

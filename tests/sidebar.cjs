@@ -262,14 +262,30 @@ assert.equal(queueSheetSrc.includes('clearListMusics([listId])'), false)
 assert.equal(queueSheetSrc.includes('removeListMusics(listId'), false)
 assert.equal(queueSheetSrc.includes('playerState.playMusicInfo.listId ='), false)
 
-// Pre-push review regressions: Marquee height guard, ProgressBar cancel/scrub lock, RNN statusBar, CoverBackdrop pic/SVG IDs.
+// Pre-push review & real-device regressions:
+// 1) Unified 4-way gesture stage without react-native-pager-view NestedScrollableHost cancellation;
+// 2) Marquee height guard, ProgressBar cancel/scrub lock, RNN statusBar;
+// 3) CoverBackdrop native AGSL flow background + CoverColorExtractor;
+// 4) Pic spin reset & 2.0 -> 2.1 default cover-spin migration.
 const playDetailVerticalSrc = fs.readFileSync('src/screens/PlayDetail/Vertical/index.tsx', 'utf8')
 assert.ok(playDetailVerticalSrc.includes('styles.trackTitleWrap'))
-assert.ok(playDetailVerticalSrc.includes('scrollEnabled={!queueVisible && !isScrubbing}'))
+assert.ok(playDetailVerticalSrc.includes('onMoveShouldSetPanResponderCapture'))
+assert.ok(playDetailVerticalSrc.includes("gestureModeRef.current = 'queue'"))
+assert.ok(playDetailVerticalSrc.includes("gestureModeRef.current = 'dismiss'"))
+assert.ok(playDetailVerticalSrc.includes('queueSheetRef.current?.beginDragUp()'))
 assert.ok(playDetailVerticalSrc.includes('Navigation.mergeOptions(componentId'))
 assert.ok(playDetailVerticalSrc.includes('registerComponentDidAppearListener'))
+assert.equal(playDetailVerticalSrc.includes("from 'react-native-pager-view'"), false)
 assert.equal(playDetailVerticalSrc.includes('componentIds.comment'), false)
 assert.equal(playDetailVerticalSrc.includes('<RNStatusBar'), false)
+
+const picSrc = fs.readFileSync('src/screens/PlayDetail/Vertical/Pic.tsx', 'utf8')
+assert.ok(picSrc.includes('spinValue.setValue(0)'))
+assert.ok(picSrc.includes('transform: isCoverSpin ? [{ rotate: spin }] : []'))
+
+const migrateSrc = fs.readFileSync('src/config/migrateSetting.ts', 'utf8')
+assert.ok(migrateSrc.includes("compareVer((setting.version as string) || '2.0', '2.1') < 0"))
+assert.ok(migrateSrc.includes("setting['playDetail.isCoverSpin'] = false"))
 
 const progressBarSrc = fs.readFileSync('src/components/player/ProgressBar.tsx', 'utf8')
 assert.ok(progressBarSrc.includes('onPanResponderTerminate'))
@@ -278,7 +294,24 @@ assert.ok(progressBarSrc.includes('onDragStateChange'))
 
 const coverBackdropSrc = fs.readFileSync('src/screens/PlayDetail/Vertical/components/CoverBackdrop.tsx', 'utf8')
 assert.ok(coverBackdropSrc.includes('usePlayerMusicInfo'))
+assert.ok(coverBackdropSrc.includes('extractCoverColors'))
+assert.ok(coverBackdropSrc.includes('TYFlowBackgroundView'))
 assert.ok(coverBackdropSrc.includes('backdropSvgSeq'))
+
+assert.ok(fs.existsSync('android/app/src/main/java/com/lxnetease/music/mobile/utils/CoverColorExtractor.java'))
+assert.ok(fs.existsSync('android/app/src/main/java/com/lxnetease/music/mobile/utils/FlowBackgroundView.java'))
+assert.ok(fs.existsSync('android/app/src/main/java/com/lxnetease/music/mobile/utils/FlowBackgroundViewManager.java'))
+
+const flowBgJava = fs.readFileSync('android/app/src/main/java/com/lxnetease/music/mobile/utils/FlowBackgroundView.java', 'utf8')
+assert.ok(flowBgJava.includes('@RequiresApi(Build.VERSION_CODES.TIRAMISU)'))
+assert.ok(flowBgJava.includes('canvas.isHardwareAccelerated()'))
+assert.ok(flowBgJava.includes('onVisibilityChanged'))
+assert.ok(flowBgJava.includes('isShown()'))
+
+assert.ok(queueSheetSrc.includes('animGenRef'))
+assert.ok(queueSheetSrc.includes('!visibleRef.current'))
+assert.ok(picSrc.includes('spinTokenRef'))
+assert.ok(playDetailVerticalSrc.includes('paused={!isScreenFocused || !isAppActive || queueVisible}'))
 
 const coreThemeSrc = fs.readFileSync('src/core/theme.ts', 'utf8')
 assert.ok(coreThemeSrc.includes("'theme.darkId': id"))

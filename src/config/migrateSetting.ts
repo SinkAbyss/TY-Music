@@ -4,7 +4,7 @@ export default (setting: any): Partial<LX.AppSetting> => {
   setting = { ...setting }
 
   // 迁移 v1 之前的配置
-  if (compareVer(setting.version as string, '2.0') < 0) {
+  if (typeof setting.version === 'string' && compareVer(setting.version, '2.0') < 0) {
     setting['player.startupAutoPlay'] = setting.startupAutoPlay
     setting['player.togglePlayMethod'] = setting.player?.togglePlayMethod
     setting['player.isSavePlayTime'] = setting.player?.isSavePlayTime
@@ -44,6 +44,11 @@ export default (setting: any): Partial<LX.AppSetting> => {
     setting['common.isAgreePact'] = setting.isAgreePact
     setting['sync.enable'] = setting.sync?.enable
     setting['theme.id'] = setting.themeId
+  }
+
+  // 2.1：竖屏播放页默认改用静止圆角专辑封面，旧版 2.0 升级时一次性关闭默认唱片旋转。
+  if (compareVer((setting.version as string) || '2.0', '2.1') < 0) {
+    setting['playDetail.isCoverSpin'] = false
   }
 
   return setting

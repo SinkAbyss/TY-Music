@@ -2,13 +2,13 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Animated,
   AppState,
+  Easing,
   PanResponder,
   StatusBar as RNStatusBar,
   TouchableOpacity,
   View,
 } from 'react-native'
 import { Navigation } from 'react-native-navigation'
-import PagerView, { type PagerViewOnPageSelectedEvent } from 'react-native-pager-view'
 import { pop, navigations } from '@/navigation'
 import { screenkeepAwake, screenUnkeepAwake } from '@/utils/nativeModules/utils'
 import { useStatusbarHeight } from '@/store/common/hook'
@@ -47,7 +47,7 @@ import Marquee from './components/Marquee'
 import Pic from './Pic'
 import Lyric from './Lyric'
 import SongInfoPage from './SongInfoPage'
-import QueueSheet from './QueueSheet'
+import QueueSheet, { type QueueSheetHandle } from './QueueSheet'
 
 const PAGE_INFO = 0
 const PAGE_COVER = 1
@@ -268,6 +268,9 @@ const CoverPlayerControls = memo(({
           <SvgIcon name="queue-list" size={21} color={palette.textSecondary} />
         </TouchableOpacity>
       </View>
+      <TouchableOpacity activeOpacity={0.65} style={styles.swipeUpCueWrap} onPress={onOpenQueue}>
+        <View style={[styles.swipeUpCueBar, { backgroundColor: palette.textMuted }]} />
+      </TouchableOpacity>
     </View>
   )
 })
@@ -276,7 +279,7 @@ export default memo(({ componentId }: { componentId: string }) => {
   const t = useI18n()
   const palette = usePlayDetailPalette()
   const statusBarHeight = useStatusbarHeight()
-  const { height: winHeight } = useWindowSize()
+  const { width: winWidth, height: winHeight } = useWindowSize()
   const playMusicInfo = usePlayMusicInfo()
   const downloadEnable = useSettingValue('download.enable')
 
@@ -292,15 +295,13 @@ export default memo(({ componentId }: { componentId: string }) => {
   const [queueVisible, setQueueVisible] = useState(false)
   const queueVisibleRef = useRef(false)
   queueVisibleRef.current = queueVisible
-  const [isScrubbing, setIsScrubbing] = useState(false)
   const isScrubbingRef = useRef(false)
 
   const handleScrubStateChange = useCallback((dragging: boolean) => {
     isScrubbingRef.current = dragging
-    setIsScrubbing(dragging)
   }, [])
 
-  const pagerViewRef = useRef<PagerView>(null)
+  const queueSheetRef = useRef<QueueSheetHandle>(null)
   const settingPopupRef = useRef<SettingPopupType>(null)
   const menuRef = useRef<PlayDetailMenuType>(null)
   const moreBtnRef = useRef<TouchableOpacity>(null)
@@ -309,14 +310,29 @@ export default memo(({ componentId }: { componentId: string }) => {
   const similarSongsModalRef = useRef<SimilarSongsModalType>(null)
   const songInfoModalRef = useRef<SongInfoModalType>(null)
 
+  const safeWidth = Math.max(winWidth, 1)
+  const pagerX = useRef(new Animated.Value(-initialPage.current * safeWidth)).current
   const dismissY = useRef(new Animated.Value(0)).current
   const dismissingRef = useRef(false)
   const [isDraggingDismiss, setIsDraggingDismiss] = useState(false)
-  const verticalGestureMode = useRef<'dismiss' | 'queue' | null>(null)
+  const gestureModeRef = useRef<'horizontal' | 'dismiss' | 'queue' | null>(null)
+  const touchStartYRef = useRef(0)
   const showLyricRef = useRef(initialPage.current === PAGE_LYRIC)
   const isScreenFocusedRef = useRef(true)
+  const [isScreenFocused, setIsScreenFocused] = useState(true)
+  const [isAppActive, setIsAppActive] = useState(AppState.currentState === 'active')
   const immersiveDarkRef = useRef(palette.immersiveDark)
   immersiveDarkRef.current = palette.immersiveDark
+  const statusBarHeightRef = useRef(statusBarHeight)
+  statusBarHeightRef.current = statusBarHeight
+  const winWidthRef = useRef(safeWidth)
+  winWidthRef.current = safeWidth
+  const winHeightRef = useRef(winHeight)
+  winHeightRef.current = winHeight
+
+  useEffect(() => {
+    pagerX.setValue(-pageIndexRef.current * safeWidth)
+  }, [safeWidth, pagerX])
 
   const resetDismissVisual = useCallback(() => {
     dismissingRef.current = false
@@ -324,22 +340,23 @@ export default memo(({ componentId }: { componentId: string }) => {
     dismissY.setValue(0)
   }, [dismissY])
 
-  const handleDismiss = useCallback((instantPop = false) => {
+  const handleDismiss = useCallback((animatedSlide = true) => {
     if (dismissingRef.current) return
     dismissingRef.current = true
-    if (!instantPop) {
+    if (!animatedSlide) {
       void pop(componentId).catch(resetDismissVisual)
       return
     }
     setIsDraggingDismiss(true)
     Animated.timing(dismissY, {
-      toValue: Math.max(winHeight, 1),
-      duration: 190,
+      toValue: Math.max(winHeightRef.current, 1),
+      duration: 230,
+      easing: Easing.out(Easing.cubic),
       useNativeDriver: true,
     }).start(() => {
       void pop(componentId, { animations: { pop: { enabled: false } } }).catch(resetDismissVisual)
     })
-  }, [dismissY, winHeight, componentId, resetDismissVisual])
+  }, [dismissY, componentId, resetDismissVisual])
 
   const handleOpenQueue = useCallback(() => {
     setQueueVisible(true)
@@ -353,26 +370,35 @@ export default memo(({ componentId }: { componentId: string }) => {
     settingPopupRef.current?.show()
   }, [])
 
-  const onPageSelected = useCallback(({ nativeEvent }: PagerViewOnPageSelectedEvent) => {
-    const pos = nativeEvent.position
-    pageIndexRef.current = pos
-    setPageIndex(pos)
-    if (pos === PAGE_COVER) {
-      updateSetting({ 'playDetail.lastPage': 0 })
-    } else if (pos === PAGE_LYRIC) {
-      updateSetting({ 'playDetail.lastPage': 1 })
+  const commitPage = useCallback((pos: number) => {
+    const clamped = Math.max(PAGE_INFO, Math.min(PAGE_LYRIC, pos))
+    Animated.spring(pagerX, {
+      toValue: -clamped * winWidthRef.current,
+      damping: 26,
+      stiffness: 280,
+      mass: 0.85,
+      useNativeDriver: true,
+    }).start()
+    if (clamped !== pageIndexRef.current) {
+      pageIndexRef.current = clamped
+      setPageIndex(clamped)
+      if (clamped === PAGE_COVER) {
+        updateSetting({ 'playDetail.lastPage': 0 })
+      } else if (clamped === PAGE_LYRIC) {
+        updateSetting({ 'playDetail.lastPage': 1 })
+      }
+      showLyricRef.current = clamped === PAGE_LYRIC
+      if (showLyricRef.current && isScreenFocusedRef.current) {
+        screenkeepAwake()
+      } else {
+        screenUnkeepAwake()
+      }
     }
-    showLyricRef.current = pos === PAGE_LYRIC
-    if (showLyricRef.current) {
-      screenkeepAwake()
-    } else {
-      screenUnkeepAwake()
-    }
-  }, [])
+  }, [pagerX])
 
   const jumpToPage = useCallback((idx: number) => {
-    pagerViewRef.current?.setPage(idx)
-  }, [])
+    commitPage(idx)
+  }, [commitPage])
 
   const syncStatusBarOption = useCallback((immersiveDark: boolean) => {
     Navigation.mergeOptions(componentId, {
@@ -392,7 +418,9 @@ export default memo(({ componentId }: { componentId: string }) => {
   useEffect(() => {
     if (showLyricRef.current && isScreenFocusedRef.current) screenkeepAwake()
     const appStateSub = AppState.addEventListener('change', (state) => {
-      if (state === 'active') {
+      const active = state === 'active'
+      setIsAppActive(active)
+      if (active) {
         if (showLyricRef.current && isScreenFocusedRef.current) screenkeepAwake()
       } else if (state === 'background') {
         screenUnkeepAwake()
@@ -401,12 +429,14 @@ export default memo(({ componentId }: { componentId: string }) => {
     const appearSub = Navigation.events().registerComponentDidAppearListener((event) => {
       if (event.componentId !== componentId) return
       isScreenFocusedRef.current = true
+      setIsScreenFocused(true)
       syncStatusBarOption(immersiveDarkRef.current)
       if (showLyricRef.current && AppState.currentState === 'active') screenkeepAwake()
     })
     const disappearSub = Navigation.events().registerComponentDidDisappearListener((event) => {
       if (event.componentId !== componentId) return
       isScreenFocusedRef.current = false
+      setIsScreenFocused(false)
       screenUnkeepAwake()
     })
     return () => {
@@ -418,77 +448,134 @@ export default memo(({ componentId }: { componentId: string }) => {
     }
   }, [componentId, syncStatusBarOption])
 
-  // 封面页与顶栏支持跟手下拉收起；封面页支持上划直达沉浸式播放队列。
-  const createVerticalPanResponder = (allowUpForQueue: boolean) =>
-    PanResponder.create({
-      onStartShouldSetPanResponder: () => false,
-      onMoveShouldSetPanResponder: (_evt, gs) => {
-        if (queueVisibleRef.current || dismissingRef.current || isScrubbingRef.current) return false
-        if (allowUpForQueue && pageIndexRef.current !== PAGE_COVER) return false
-        const absDy = Math.abs(gs.dy)
-        const absDx = Math.abs(gs.dx)
-        if (absDy < 14 || absDy <= absDx * 1.45) return false
-        if (gs.dy > 0) {
-          verticalGestureMode.current = 'dismiss'
-          return true
-        }
-        if (allowUpForQueue && gs.dy < 0) {
-          verticalGestureMode.current = 'queue'
-          return true
-        }
-        return false
-      },
-      onPanResponderGrant: () => {
-        if (verticalGestureMode.current === 'dismiss') {
-          setIsDraggingDismiss(true)
-        }
-      },
-      onPanResponderReject: () => {
-        verticalGestureMode.current = null
-        setIsDraggingDismiss(false)
-      },
-      onPanResponderMove: (_evt, gs) => {
-        if (verticalGestureMode.current === 'dismiss') {
-          dismissY.setValue(Math.max(0, gs.dy))
-        }
-      },
-      onPanResponderRelease: (_evt, gs) => {
-        const mode = verticalGestureMode.current
-        verticalGestureMode.current = null
-        if (mode === 'dismiss') {
-          if (gs.dy > 110 || gs.vy > 0.65) {
-            handleDismiss(true)
-          } else {
-            Animated.spring(dismissY, {
-              toValue: 0,
-              damping: 22,
-              stiffness: 260,
-              useNativeDriver: true,
-            }).start(() => {
-              setIsDraggingDismiss(false)
-            })
-          }
-        } else if (mode === 'queue') {
-          if (gs.dy < -55 || gs.vy < -0.55) {
-            handleOpenQueue()
-          }
-        }
-      },
-      onPanResponderTerminate: () => {
-        verticalGestureMode.current = null
-        Animated.spring(dismissY, {
-          toValue: 0,
-          damping: 22,
-          stiffness: 260,
-          useNativeDriver: true,
-        }).start(() => {
-          setIsDraggingDismiss(false)
-        })
-      },
-    })
+  // 统一四向跟手手势调度器（不再依赖 react-native-pager-view，彻底规避 Android NestedScrollableHost 取消纵向手势的问题）：
+  // - 左右划：跟手切换「歌曲信息 / 封面主屏 / 沉浸歌词」三页；
+  // - 下拉（封面页全屏任意位置，信息/歌词页顶栏区）：跟手缩小圆角并平滑收起；
+  // - 上划（封面页全屏任意位置）：跟手拉起沉浸式播放队列。
+  const rootGesturePanResponder = useMemo(
+    () =>
+      PanResponder.create({
+        onStartShouldSetPanResponder: () => false,
+        onStartShouldSetPanResponderCapture: (evt) => {
+          touchStartYRef.current = evt.nativeEvent.pageY
+          return false
+        },
+        onMoveShouldSetPanResponderCapture: (evt, gs) => {
+          if (evt.nativeEvent.touches.length > 1) return false
+          if (queueVisibleRef.current || dismissingRef.current || isScrubbingRef.current) return false
+          const absDx = Math.abs(gs.dx)
+          const absDy = Math.abs(gs.dy)
+          if (Math.max(absDx, absDy) < 8) return false
 
-  const headerPanResponder = useMemo(() => createVerticalPanResponder(false), [handleDismiss, handleOpenQueue, dismissY])
-  const coverPanResponder = useMemo(() => createVerticalPanResponder(true), [handleDismiss, handleOpenQueue, dismissY])
+          if (absDx > absDy * 1.15) {
+            gestureModeRef.current = 'horizontal'
+            return true
+          }
+          if (absDy > absDx * 1.15) {
+            const isCoverPage = pageIndexRef.current === PAGE_COVER
+            const inHeaderZone = touchStartYRef.current <= statusBarHeightRef.current + 56
+            if (gs.dy > 0 && (isCoverPage || inHeaderZone)) {
+              gestureModeRef.current = 'dismiss'
+              return true
+            }
+            if (gs.dy < 0 && isCoverPage) {
+              gestureModeRef.current = 'queue'
+              return true
+            }
+          }
+          return false
+        },
+        onPanResponderTerminationRequest: (evt) =>
+          pageIndexRef.current === PAGE_LYRIC && evt.nativeEvent.touches.length > 1,
+        onPanResponderGrant: () => {
+          const mode = gestureModeRef.current
+          if (mode === 'horizontal') {
+            pagerX.stopAnimation()
+          } else if (mode === 'dismiss') {
+            dismissY.stopAnimation()
+            setIsDraggingDismiss(true)
+          } else if (mode === 'queue') {
+            queueSheetRef.current?.beginDragUp()
+          }
+        },
+        onPanResponderReject: () => {
+          const mode = gestureModeRef.current
+          gestureModeRef.current = null
+          if (mode === 'queue') {
+            queueSheetRef.current?.endDragUp(0, 0)
+          } else if (mode === 'dismiss') {
+            setIsDraggingDismiss(false)
+          }
+        },
+        onPanResponderMove: (evt, gs) => {
+          if (evt.nativeEvent.touches.length > 1) return
+          const mode = gestureModeRef.current
+          if (mode === 'horizontal') {
+            const w = winWidthRef.current
+            const cur = pageIndexRef.current
+            let dx = gs.dx
+            if ((cur === PAGE_INFO && dx > 0) || (cur === PAGE_LYRIC && dx < 0)) {
+              dx *= 0.28
+            }
+            pagerX.setValue(-cur * w + dx)
+          } else if (mode === 'dismiss') {
+            dismissY.setValue(Math.max(0, gs.dy))
+          } else if (mode === 'queue') {
+            queueSheetRef.current?.moveDragUp(gs.dy)
+          }
+        },
+        onPanResponderRelease: (_evt, gs) => {
+          const mode = gestureModeRef.current
+          gestureModeRef.current = null
+          if (mode === 'horizontal') {
+            const w = winWidthRef.current
+            let target = pageIndexRef.current
+            if ((gs.dx < -w * 0.18 || (gs.vx < -0.38 && gs.dx < -16)) && target < PAGE_LYRIC) {
+              target += 1
+            } else if ((gs.dx > w * 0.18 || (gs.vx > 0.38 && gs.dx > 16)) && target > PAGE_INFO) {
+              target -= 1
+            }
+            commitPage(target)
+          } else if (mode === 'dismiss') {
+            if (gs.dy > 75 || gs.vy > 0.42) {
+              handleDismiss(true)
+            } else {
+              Animated.spring(dismissY, {
+                toValue: 0,
+                damping: 22,
+                stiffness: 260,
+                useNativeDriver: true,
+              }).start(({ finished }) => {
+                if (finished && !dismissingRef.current) setIsDraggingDismiss(false)
+              })
+            }
+          } else if (mode === 'queue') {
+            queueSheetRef.current?.endDragUp(gs.dy, gs.vy)
+          }
+        },
+        onPanResponderTerminate: () => {
+          const mode = gestureModeRef.current
+          gestureModeRef.current = null
+          if (mode === 'horizontal') {
+            commitPage(pageIndexRef.current)
+            return
+          }
+          if (mode === 'queue') {
+            queueSheetRef.current?.endDragUp(0, 0)
+            return
+          }
+          Animated.spring(dismissY, {
+            toValue: 0,
+            damping: 22,
+            stiffness: 260,
+            useNativeDriver: true,
+          }).start(({ finished }) => {
+            if (finished && !dismissingRef.current) setIsDraggingDismiss(false)
+          })
+        },
+      }),
+    [commitPage, handleDismiss, dismissY, pagerX],
+  )
 
   const handleShowMenu = useCallback(() => {
     const raw = playerState.playMusicInfo.musicInfo
@@ -557,8 +644,14 @@ export default memo(({ componentId }: { componentId: string }) => {
   }, [])
 
   const cardScale = dismissY.interpolate({
-    inputRange: [0, Math.max(winHeight, 1)],
-    outputRange: [1, 0.92],
+    inputRange: [0, Math.max(winHeight * 0.65, 1)],
+    outputRange: [1, 0.88],
+    extrapolate: 'clamp',
+  })
+
+  const cardOpacity = dismissY.interpolate({
+    inputRange: [0, Math.max(winHeight * 0.88, 1)],
+    outputRange: [1, 0.35],
     extrapolate: 'clamp',
   })
 
@@ -578,104 +671,110 @@ export default memo(({ componentId }: { componentId: string }) => {
           styles.animatedShell,
           isDraggingDismiss ? styles.animatedShellDragging : null,
           {
+            opacity: cardOpacity,
             transform: [{ translateY: dismissY }, { scale: cardScale }],
           },
         ]}
       >
-        <CoverBackdrop>
-          {/* 极简顶栏 */}
-          <View
-            style={[styles.topBar, { paddingTop: statusBarHeight + 6 }]}
-            nativeID={NAV_SHEAR_NATIVE_IDS.playDetail_header}
-            {...headerPanResponder.panHandlers}
-          >
-            <TouchableOpacity activeOpacity={0.7} style={styles.topBtn} onPress={() => handleDismiss(false)}>
-              <SvgIcon name="chevron-down" size={24} color={palette.textPrimary} />
-            </TouchableOpacity>
-
-            {pageIndex === PAGE_COVER ? (
-              <View style={styles.pageDots}>
-                {pageLabels.map(item => {
-                  const active = pageIndex === item.idx
-                  return (
-                    <TouchableOpacity
-                      key={item.idx}
-                      activeOpacity={0.7}
-                      onPress={() => jumpToPage(item.idx)}
-                      style={[
-                        styles.pageDotBtn,
-                        active ? { backgroundColor: palette.surfaceGlassStrong } : null,
-                      ]}
-                    >
-                      <Text
-                        size={11}
-                        color={active ? palette.textPrimary : palette.textMuted}
-                        style={active ? styles.activeDotText : undefined}
-                      >
-                        {item.label}
-                      </Text>
-                    </TouchableOpacity>
-                  )
-                })}
-              </View>
-            ) : (
-              <View style={styles.compactHeaderTitle}>
-                <Text size={15} color={palette.textPrimary} style={styles.compactTitleText} numberOfLines={1}>
-                  {musicInfo?.name || ''}
-                </Text>
-                <Text size={11} color={palette.textSecondary} numberOfLines={1}>
-                  {musicInfo?.singer || ''}
-                </Text>
-              </View>
-            )}
-
-            {pageIndex === PAGE_COVER ? (
-              <View style={styles.topBtn} />
-            ) : (
-              <TouchableOpacity activeOpacity={0.7} style={styles.topBtn} onPress={handleOpenSetting}>
-                <SvgIcon name="sliders" size={20} color={palette.textPrimary} />
+        <CoverBackdrop paused={!isScreenFocused || !isAppActive || queueVisible}>
+          <View style={styles.gestureHost} {...rootGesturePanResponder.panHandlers}>
+            {/* 极简顶栏 */}
+            <View
+              style={[styles.topBar, { paddingTop: statusBarHeight + 6 }]}
+              nativeID={NAV_SHEAR_NATIVE_IDS.playDetail_header}
+            >
+              <TouchableOpacity activeOpacity={0.7} style={styles.topBtn} onPress={() => handleDismiss(true)}>
+                <SvgIcon name="chevron-down" size={24} color={palette.textPrimary} />
               </TouchableOpacity>
-            )}
+
+              {pageIndex === PAGE_COVER ? (
+                <View style={styles.pageDots}>
+                  {pageLabels.map(item => {
+                    const active = pageIndex === item.idx
+                    return (
+                      <TouchableOpacity
+                        key={item.idx}
+                        activeOpacity={0.7}
+                        onPress={() => jumpToPage(item.idx)}
+                        style={[
+                          styles.pageDotBtn,
+                          active ? { backgroundColor: palette.surfaceGlassStrong } : null,
+                        ]}
+                      >
+                        <Text
+                          size={11}
+                          color={active ? palette.textPrimary : palette.textMuted}
+                          style={active ? styles.activeDotText : undefined}
+                        >
+                          {item.label}
+                        </Text>
+                      </TouchableOpacity>
+                    )
+                  })}
+                </View>
+              ) : (
+                <View style={styles.compactHeaderTitle}>
+                  <Text size={15} color={palette.textPrimary} style={styles.compactTitleText} numberOfLines={1}>
+                    {musicInfo?.name || ''}
+                  </Text>
+                  <Text size={11} color={palette.textSecondary} numberOfLines={1}>
+                    {musicInfo?.singer || ''}
+                  </Text>
+                </View>
+              )}
+
+              {pageIndex === PAGE_COVER ? (
+                <View style={styles.topBtn} />
+              ) : (
+                <TouchableOpacity activeOpacity={0.7} style={styles.topBtn} onPress={handleOpenSetting}>
+                  <SvgIcon name="sliders" size={20} color={palette.textPrimary} />
+                </TouchableOpacity>
+              )}
+            </View>
+
+            {/* 四向手势主内容区：左=信息(右划进入) · 中=封面主屏 · 右=歌词(左划进入) */}
+            <View style={styles.pagerView}>
+              <Animated.View
+                style={[
+                  styles.pagerTrack,
+                  {
+                    width: safeWidth * 3,
+                    transform: [{ translateX: pagerX }],
+                  },
+                ]}
+              >
+                <View style={[styles.page, { width: safeWidth }]}>
+                  <InfoPageWrapper activeIndex={pageIndex} onOpenSetting={handleOpenSetting} />
+                </View>
+
+                <View style={[styles.coverPage, { width: safeWidth }]}>
+                  <View style={styles.coverArtWrap}>
+                    <Pic componentId={componentId} />
+                  </View>
+                  <CoverPlayerControls
+                    componentId={componentId}
+                    musicInfo={musicInfo}
+                    onOpenQueue={handleOpenQueue}
+                    onShowMenu={handleShowMenu}
+                    onScrubStateChange={handleScrubStateChange}
+                    moreBtnRef={moreBtnRef}
+                  />
+                </View>
+
+                <View style={[styles.page, { width: safeWidth }]}>
+                  <LyricPage activeIndex={pageIndex} />
+                  <CompactLyricPlayer onScrubStateChange={handleScrubStateChange} />
+                </View>
+              </Animated.View>
+            </View>
           </View>
 
-          {/* 四向手势主内容区：左=信息(右划进入) · 中=封面主屏 · 右=歌词(左划进入) */}
-          <PagerView
-            ref={pagerViewRef}
-            initialPage={initialPage.current}
-            onPageSelected={onPageSelected}
-            scrollEnabled={!queueVisible && !isScrubbing}
-            style={styles.pagerView}
-          >
-            <View key="info" collapsable={false} style={styles.page}>
-              <InfoPageWrapper activeIndex={pageIndex} onOpenSetting={handleOpenSetting} />
-            </View>
-
-            <View
-              key="cover"
-              collapsable={false}
-              style={styles.coverPage}
-              {...coverPanResponder.panHandlers}
-            >
-              <View style={styles.coverArtWrap}>
-                <Pic componentId={componentId} />
-              </View>
-              <CoverPlayerControls
-                componentId={componentId}
-                musicInfo={musicInfo}
-                onOpenQueue={handleOpenQueue}
-                onShowMenu={handleShowMenu}
-                onScrubStateChange={handleScrubStateChange}
-                moreBtnRef={moreBtnRef}
-              />
-            </View>
-
-            <View key="lyric" collapsable={false} style={styles.page}>
-              <LyricPage activeIndex={pageIndex} />
-              <CompactLyricPlayer onScrubStateChange={handleScrubStateChange} />
-            </View>
-          </PagerView>
-
-          <QueueSheet visible={queueVisible} onClose={handleCloseQueue} />
+          <QueueSheet
+            ref={queueSheetRef}
+            visible={queueVisible}
+            onOpen={handleOpenQueue}
+            onClose={handleCloseQueue}
+          />
         </CoverBackdrop>
       </Animated.View>
 
@@ -714,7 +813,10 @@ const styles = createStyle({
     overflow: 'hidden',
   },
   animatedShellDragging: {
-    borderRadius: 26,
+    borderRadius: 28,
+  },
+  gestureHost: {
+    flex: 1,
   },
   topBar: {
     flexDirection: 'row',
@@ -755,14 +857,19 @@ const styles = createStyle({
   },
   pagerView: {
     flex: 1,
+    overflow: 'hidden',
+  },
+  pagerTrack: {
+    flex: 1,
+    flexDirection: 'row',
   },
   page: {
-    flex: 1,
+    height: '100%',
   },
   coverPage: {
-    flex: 1,
+    height: '100%',
     justifyContent: 'space-between',
-    paddingBottom: 18,
+    paddingBottom: 14,
   },
   coverArtWrap: {
     flex: 1,
@@ -857,6 +964,17 @@ const styles = createStyle({
     borderRadius: 22,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  swipeUpCueWrap: {
+    alignItems: 'center',
+    paddingTop: 2,
+    paddingBottom: 2,
+  },
+  swipeUpCueBar: {
+    width: 36,
+    height: 4,
+    borderRadius: 2,
+    opacity: 0.72,
   },
   lyricFooter: {
     paddingHorizontal: 24,

@@ -75,6 +75,12 @@ public class UtilsModule extends ReactContextBaseJavaModule {
     LocalMediaIndex.query(reactContext, paths, promise);
   }
 
+  // 提取专辑封面主色调与流光调色板，用于播放页沉浸式流光背景。
+  @ReactMethod
+  public void extractCoverColors(String uri, Promise promise) {
+    CoverColorExtractor.extract(reactContext, uri, promise);
+  }
+
   @ReactMethod
   public void addListener(String eventName) {
     if (listenerCount == 0) {

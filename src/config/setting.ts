@@ -107,6 +107,8 @@ export const initSetting = async () => {
       }
       await removeData(storageDataPrefixOld.setting)
     }
+  } else if (setting.version !== defaultSetting.version) {
+    setting = migrateSetting(setting)
   }
 
   // console.log(setting)
