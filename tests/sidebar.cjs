@@ -423,11 +423,18 @@ assert.ok(coverExtractorJava.includes('map.putString("inkPrimary"'))
 
 const frostedJava = fs.readFileSync('android/app/src/main/java/com/lxnetease/music/mobile/utils/FrostedGlassView.java', 'utf8')
 assert.ok(frostedJava.includes('extends ReactViewGroup'))
+assert.equal(frostedJava.includes('setBackground(null)'), false, 'ReactViewGroup.setBackground throws UnsupportedOperationException')
+assert.equal(frostedJava.includes('rootView.draw(rc)'), false, 'Never draw rootView into hardware RecordingCanvas (RenderNode cycle crash)')
+assert.ok(frostedJava.includes('rootView.draw(snapshotCanvas)'))
+assert.ok(frostedJava.includes('updateFromBitmap('))
 assert.ok(frostedJava.includes('@RequiresApi(Build.VERSION_CODES.S)'))
 assert.ok(frostedJava.includes('RenderEffect.createBlurEffect'))
 assert.ok(frostedJava.includes('if (sIsCapturingBackdrop) return;'))
 assert.ok(frostedJava.includes('SHARED_PRE_DRAW_LISTENER'))
 assert.ok(frostedJava.includes('public void setPaused('))
+
+const frostedTsx = fs.readFileSync('src/components/common/FrostedGlass.tsx', 'utf8')
+assert.equal(frostedTsx.includes('processColor('), false, 'Do not double-process customType=Color props')
 
 const opticalBlurJava = fs.readFileSync('android/app/src/main/java/com/lxnetease/music/mobile/utils/OpticalBlurView.java', 'utf8')
 assert.ok(opticalBlurJava.includes('extends ReactViewGroup'))

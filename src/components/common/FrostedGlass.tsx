@@ -1,7 +1,6 @@
 import { createContext, memo, useContext } from 'react'
 import {
   Platform,
-  processColor,
   requireNativeComponent,
   StyleSheet,
   UIManager,
@@ -19,8 +18,8 @@ interface NativeFrostedGlassProps extends ViewProps {
   cornerRadius?: number
   borderWidth?: number
   downsampleFactor?: number
-  tintColor?: ReturnType<typeof processColor>
-  borderColor?: ReturnType<typeof processColor>
+  tintColor?: string
+  borderColor?: string
   paused?: boolean
 }
 
@@ -52,7 +51,7 @@ export default memo(
     blurRadius = 18,
     cornerRadius = 20,
     borderWidth = 1,
-    downsampleFactor = 2.5,
+    downsampleFactor = 6,
     tintColor,
     borderColor,
     paused,
@@ -75,8 +74,8 @@ export default memo(
           cornerRadius={cornerRadius}
           borderWidth={borderWidth}
           downsampleFactor={downsampleFactor}
-          tintColor={processColor(resolvedTint)}
-          borderColor={processColor(resolvedBorder)}
+          tintColor={resolvedTint}
+          borderColor={resolvedBorder}
           paused={effectivePaused}
           style={[styles.base, style]}
           {...rest}

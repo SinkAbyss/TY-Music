@@ -46,13 +46,15 @@ public class OpticalBlurView extends ReactViewGroup {
   @RequiresApi(Build.VERSION_CODES.S)
   private static final class Api31Helper {
     static void applyBlur(View view, float radiusPx) {
-      if (radiusPx <= 0.15f) {
-        view.setRenderEffect(null);
-      } else {
-        view.setRenderEffect(
-          RenderEffect.createBlurEffect(radiusPx, radiusPx, Shader.TileMode.DECAL)
-        );
-      }
+      try {
+        if (radiusPx <= 0.15f) {
+          view.setRenderEffect(null);
+        } else {
+          view.setRenderEffect(
+            RenderEffect.createBlurEffect(radiusPx, radiusPx, Shader.TileMode.DECAL)
+          );
+        }
+      } catch (Throwable ignored) {}
     }
   }
 }

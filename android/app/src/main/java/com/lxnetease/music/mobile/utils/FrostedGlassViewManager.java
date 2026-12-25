@@ -39,7 +39,7 @@ public class FrostedGlassViewManager extends ViewGroupManager<FrostedGlassView> 
     view.setBorderWidth(width);
   }
 
-  @ReactProp(name = "downsampleFactor", defaultFloat = 2.5f)
+  @ReactProp(name = "downsampleFactor", defaultFloat = 6f)
   public void setDownsampleFactor(FrostedGlassView view, float factor) {
     view.setDownsampleFactor(factor);
   }
