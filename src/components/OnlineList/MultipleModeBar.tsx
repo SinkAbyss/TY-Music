@@ -1,3 +1,4 @@
+import { useMiniPlayerInset } from '@/screens/Home/Vertical/homeOverlayBridge'
 import { useState, useRef, useCallback, useMemo, forwardRef, useImperativeHandle } from 'react'
 import { Animated, View, TouchableOpacity } from 'react-native'
 
@@ -35,6 +36,7 @@ export default forwardRef<MultipleModeBarType, MultipleModeBarProps>(
     const [selectMode, setSelectMode] = useState<SelectMode>('single')
     const [isSelectAll, setIsSelectAll] = useState(false)
     const theme = useTheme()
+    const bottom = useMiniPlayerInset()
 
     useImperativeHandle(ref, () => ({
       show() {
@@ -98,13 +100,14 @@ export default forwardRef<MultipleModeBarType, MultipleModeBarProps>(
     const animaStyle = useMemo(
       () => ({
         ...styles.container,
+        bottom,
         height: MULTI_SELECT_BAR_HEIGHT,
         // backgroundColor: theme['c-content-background'],
         borderBottomColor: theme['c-border-background'],
         opacity: animFade, // Bind opacity to animated value
         transform: [{ translateY: animTranslateY }],
       }),
-      [animFade, animTranslateY, theme]
+      [animFade, animTranslateY, theme, bottom]
     )
 
     const handleSelectAll = useCallback(() => {
@@ -177,7 +180,6 @@ const styles = createStyle({
     flex: 1,
     position: 'absolute',
     left: 0,
-    bottom: 0,
     width: '100%',
     // height: 40,
     flexDirection: 'row',

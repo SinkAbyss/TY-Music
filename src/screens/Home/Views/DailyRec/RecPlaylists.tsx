@@ -1,3 +1,4 @@
+import { useMiniPlayerInset } from '@/screens/Home/Vertical/homeOverlayBridge'
 import { memo, useEffect, useState, useCallback } from 'react'
 import { View, FlatList, RefreshControl, Keyboard } from 'react-native'
 import { useSettingValue } from '@/store/setting/hook'
@@ -9,6 +10,7 @@ import ListItem from '../MyPlaylist/ListItem'
 import { getDailyRecPlaylistsCache, setDailyRecPlaylistsCache, clearDailyRecPlaylistsCache } from '@/core/cache'
 
 export default memo(({ onOpenDetail }: { onOpenDetail: (info: any) => void }) => {
+  const paddingBottom = useMiniPlayerInset()
   const [playlists, setPlaylists] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const cookie = useSettingValue('common.wy_cookie')
@@ -86,6 +88,7 @@ export default memo(({ onOpenDetail }: { onOpenDetail: (info: any) => void }) =>
   return (
     <View style={{ flex: 1 }}>
       <FlatList
+        contentContainerStyle={{ paddingBottom }}
         onScrollBeginDrag={Keyboard.dismiss}
         data={playlists}
         renderItem={({ item }) => <ListItem item={item} onPress={handleItemPress} />}

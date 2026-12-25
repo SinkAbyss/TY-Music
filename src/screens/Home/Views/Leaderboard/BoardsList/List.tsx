@@ -1,3 +1,4 @@
+import { useMiniPlayerInset } from '@/screens/Home/Vertical/homeOverlayBridge'
 import { forwardRef, useImperativeHandle, useState } from 'react'
 import { View, ScrollView } from 'react-native'
 
@@ -16,6 +17,7 @@ export interface ListType {
 }
 
 export default forwardRef<ListType, ListProps>(({ onBoundChange, onShowMenu }, ref) => {
+  const paddingBottom = useMiniPlayerInset()
   const [activeId, setActiveId] = useState('')
   const [longPressIndex, setLongPressIndex] = useState(-1)
   const [list, setList] = useState<BoardItem[]>([])
@@ -45,7 +47,11 @@ export default forwardRef<ListType, ListProps>(({ onBoundChange, onShowMenu }, r
   }
 
   return (
-    <ScrollView style={styles.scrollView} keyboardShouldPersistTaps={'always'}>
+    <ScrollView
+      style={styles.scrollView}
+      contentContainerStyle={{ paddingBottom }}
+      keyboardShouldPersistTaps="always"
+    >
       <View>
         {list.map((item, index) => {
           return (

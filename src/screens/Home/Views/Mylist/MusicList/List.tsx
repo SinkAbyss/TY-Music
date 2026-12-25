@@ -1,3 +1,4 @@
+import { useMiniPlayerInset } from '@/screens/Home/Vertical/homeOverlayBridge'
 import { playList } from '@/core/player/player'
 import { useMemo, useRef, useState, useEffect, forwardRef, useImperativeHandle } from 'react'
 import {
@@ -56,6 +57,7 @@ const usePlayIndex = () => {
 const List = forwardRef<ListType, ListProps>(
   ({ onShowMenu, onMuiltSelectMode, onSelectAll, showCover }, ref) => {
     const t = useI18n()
+    const paddingBottom = useMiniPlayerInset()
     const flatListRef = useRef<FlatList>(null)
     const [currentList, setList] = useState<LX.List.ListMusics>([])
     const listFirstScrollRef = useRef(false)
@@ -307,6 +309,7 @@ const List = forwardRef<ListType, ListProps>(
 
     return (
       <FlatList
+        contentContainerStyle={{ paddingBottom }}
         ref={flatListRef}
         onScroll={handleScroll}
         style={styles.list}

@@ -1,3 +1,4 @@
+import { useMiniPlayerInset } from '@/screens/Home/Vertical/homeOverlayBridge'
 import { useHomeBack } from '@/screens/Home/HomeInteractionContext'
 import { useNavActiveId } from '@/store/common/hook'
 import liveSetting from '@/store/setting/state'
@@ -25,6 +26,7 @@ import { refreshWyPlaylists, reloadWyAccount } from '@/core/wyAccount'
 import MusicInfoOnline = LX.Music.MusicInfoOnline;
 
 export default memo(() => {
+  const paddingBottom = useMiniPlayerInset()
   const playlists = useWySubscribedPlaylists()
   const uid = useWyUid()
   const [loading, setLoading] = useState(true)
@@ -155,6 +157,7 @@ export default memo(() => {
     <View style={{ flex: 1 }}>
       <View style={[{ flex: 1 }, selectedPlaylist ? { opacity: 0 } : null]} pointerEvents={selectedPlaylist ? 'none' : 'auto'}>
         <FlatList
+          contentContainerStyle={{ paddingBottom }}
           onScrollBeginDrag={Keyboard.dismiss}
           data={playlists}
           ListEmptyComponent={<Text style={{ padding: 20 }}>{loading ? '正在读取歌单…' : '暂无歌单，下拉重新加载'}</Text>}

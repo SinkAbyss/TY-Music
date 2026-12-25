@@ -89,7 +89,7 @@ import Lyric from './Lyric'
 import SongInfoPage from './SongInfoPage'
 import QueueSheet from './QueueSheet'
 
-const SALT_EASING = Easing.bezier(0.18, 0.9, 0.25, 1)
+const SALT_EASING = Easing.bezier(0.32, 0.72, 0, 1)
 
 export interface PlayDetailVerticalProps {
   componentId: string
@@ -529,12 +529,12 @@ const PlayDetailStage = memo(
       [safeWidth, safeHeight, statusBarHeight],
     )
 
-    // 错峰淡入：收起与中段只露出纯净流光与变形封面，0.54 -> 0.92 才浮现顶栏与控制区
+    // 流光铺开后，顶栏与控制区跟随封面展开渐显。
     const uiOpacity = useMemo(
       () =>
         overlayMode && expandProgress
           ? expandProgress.interpolate({
-              inputRange: [0.54, 0.92],
+              inputRange: [0.18, 0.76],
               outputRange: [0, 1],
               extrapolate: 'clamp',
             })
@@ -545,8 +545,8 @@ const PlayDetailStage = memo(
       () =>
         overlayMode && expandProgress
           ? expandProgress.interpolate({
-              inputRange: [0.54, 1],
-              outputRange: [20, 0],
+              inputRange: [0.18, 1],
+              outputRange: [14, 0],
               extrapolate: 'clamp',
             })
           : 0,
@@ -556,7 +556,7 @@ const PlayDetailStage = memo(
       () =>
         overlayMode && expandProgress
           ? expandProgress.interpolate({
-              inputRange: [0.32, 0.86],
+              inputRange: [0.15, 0.70],
               outputRange: [0, 1],
               extrapolate: 'clamp',
             })
@@ -803,7 +803,7 @@ export default memo(
       const remaining = Math.min(1, Math.abs(toValue - queueOffset.current) / safeHeight)
       const animation = Animated.timing(queueTrackY, {
         toValue,
-        duration: 280 + Math.round(110 * remaining),
+        duration: 360 + Math.round(120 * remaining),
         easing: SALT_EASING,
         useNativeDriver: true,
       })
@@ -849,7 +849,7 @@ export default memo(
         }
         Animated.timing(internalDismissY, {
           toValue: winHeightRef.current,
-          duration: 360,
+          duration: 420,
           easing: SALT_EASING,
           useNativeDriver: true,
         }).start(() => {
@@ -877,7 +877,7 @@ export default memo(
         const remaining = Math.min(1, Math.abs(toValue - pageOffset.current) / winWidthRef.current)
         Animated.timing(pagerX, {
           toValue,
-          duration: 300 + Math.round(80 * remaining),
+          duration: 360 + Math.round(100 * remaining),
           easing: SALT_EASING,
           useNativeDriver: true,
         }).start()
@@ -1064,7 +1064,7 @@ export default memo(
               } else {
                 Animated.timing(internalDismissY, {
                   toValue: 0,
-                  duration: 320,
+                  duration: 420,
                   easing: SALT_EASING,
                   useNativeDriver: true,
                 }).start(({ finished }) => {
@@ -1087,7 +1087,7 @@ export default memo(
             } else if (mode === 'dismiss') {
               Animated.timing(internalDismissY, {
                 toValue: 0,
-                duration: 320,
+                duration: 420,
                 easing: SALT_EASING,
                 useNativeDriver: true,
               }).start(({ finished }) => {
@@ -1194,7 +1194,7 @@ export default memo(
       () =>
         overlayMode && expandProgress
           ? expandProgress.interpolate({
-              inputRange: [0, 0.18],
+              inputRange: [0, 0.14],
               outputRange: [0, 1],
               extrapolate: 'clamp',
             })

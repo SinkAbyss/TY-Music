@@ -349,15 +349,6 @@ export default memo(
         }),
       [expandProgress],
     )
-    const morphTintOpacity = useMemo(
-      () =>
-        expandProgress.interpolate({
-          inputRange: [0, 0.03, 0.18, 0.26],
-          outputRange: [0, 1, 1, 0],
-          extrapolate: 'clamp',
-        }),
-      [expandProgress],
-    )
     const miniContentOpacity = useMemo(
       () =>
         expandProgress.interpolate({
@@ -438,21 +429,7 @@ export default memo(
           pointerEvents={pointerEvents.morphClip}
           style={keyboardHidden ? MORPH_STYLE_HIDDEN : MORPH_STYLE_VISIBLE}
         >
-          {/* 1. 胶囊 -> 全屏流光的无缝过渡底色层（消除慢拖 0.02..0.16 期间的胶囊边界台阶） */}
-          {overlayActive ? (
-            <Animated.View
-              pointerEvents="none"
-              style={[
-                StyleSheet.absoluteFill,
-                {
-                  backgroundColor: theme.isDark ? '#1A242A' : '#F4F8FA',
-                  opacity: morphTintOpacity,
-                },
-              ]}
-            />
-          ) : null}
-
-          {/* 2. 底部常驻实时毛玻璃胶囊底板（变形/拖拽/展开期暂停 CPU 抓拍，定格回 p=0 自动刷新） */}
+          {/* 1. 底部常驻实时毛玻璃胶囊底板（变形/拖拽/展开期暂停 CPU 抓拍，定格回 p=0 自动刷新） */}
           <Animated.View
             pointerEvents="none"
             style={[styles.miniAnchored, { opacity: frostedOpacity }]}
@@ -464,7 +441,7 @@ export default memo(
             />
           </Animated.View>
 
-          {/* 3. 全屏播放页层（收起定格时彻底卸载，零后台订阅） */}
+          {/* 2. 全屏播放页层（收起定格时彻底卸载，零后台订阅） */}
           {mountPlayDetail ? (
             <View
               style={StyleSheet.absoluteFill}
@@ -484,7 +461,7 @@ export default memo(
             </View>
           ) : null}
 
-          {/* 4. MiniPlayer 交互内容层（独立订阅播放态，0 -> 0.16 率先淡出） */}
+          {/* 3. MiniPlayer 交互内容层（独立订阅播放态，0 -> 0.16 率先淡出） */}
           <MiniPlayerBar
             hasTrack={hasTrack}
             coverSource={coverSource}
@@ -498,7 +475,7 @@ export default memo(
             onPicError={handlePicError}
           />
 
-          {/* 5. 常驻预热的单一共享变形封面层（零重挂闪烁，原生插值位移/缩放/圆角/阴影） */}
+          {/* 4. 常驻预热的单一共享变形封面层（零重挂闪烁，原生插值位移/缩放/圆角/阴影） */}
           {hasTrack ? (
             <Animated.View
               pointerEvents="none"

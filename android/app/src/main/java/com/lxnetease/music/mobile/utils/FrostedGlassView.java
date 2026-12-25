@@ -13,6 +13,7 @@ import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.RenderEffect;
 import android.graphics.RenderNode;
+import android.graphics.RuntimeShader;
 import android.graphics.Shader;
 import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.Drawable;
@@ -44,7 +45,7 @@ import java.util.Set;
 import java.util.WeakHashMap;
 
 /**
- * Android 12+ (API 31+) GPU 实时背景毛玻璃胶囊视图（窗口级共享双缓冲快照 + GPU RenderNode/RenderEffect）。
+ * Android 12+ 实时背景柔焦，Android 13+ 在共享快照上叠加 AGSL 边缘折射。
  *
  * 架构与安全保证：
  * 1. 继承 ReactViewGroup 完整保留 Yoga Flex 布局；绝不调用 ReactViewGroup.setBackground(Drawable)。
@@ -55,8 +56,8 @@ import java.util.WeakHashMap;
  *    Hardware Bitmap 做零异常预检跳过；无论成功或失败均更新节流时间戳并带连续失败退避。
  */
 public class FrostedGlassView extends ReactViewGroup {
-  private static final float WINDOW_SNAPSHOT_SCALE = 0.35f;
-  private static final int MAX_SNAPSHOT_DIM = 760;
+  private static final float WINDOW_SNAPSHOT_SCALE = 0.5f;
+  private static final int MAX_SNAPSHOT_DIM = 1080;
   private static final long MIN_CAPTURE_INTERVAL_MS = 32L;
   private static final int MAX_TRAVERSE_DEPTH = 48;
 
@@ -181,7 +182,7 @@ public class FrostedGlassView extends ReactViewGroup {
           it.remove();
           continue;
         }
-        if (!v.paused && v.isShown() && v.getWidth() > 0 && v.getHeight() > 0 && v.blurRadiusDp > 0.25f) {
+        if (!v.paused && v.isShown() && v.getWidth() > 0 && v.getHeight() > 0 && v.needsBackdrop()) {
           activeBatch.add(v);
           if (!v.hasSnapshot) anyNeedsInitial = true;
         }
@@ -250,7 +251,7 @@ public class FrostedGlassView extends ReactViewGroup {
       }
 
       // 外扩少量边距让边缘高斯核有连续颜色，避免边缘黑晕
-      float pad = 28f;
+      float pad = 36f;
       unionRect.left = Math.max(0f, unionRect.left - pad);
       unionRect.top = Math.max(0f, unionRect.top - pad);
       unionRect.right = Math.min((float) rootW, unionRect.right + pad);
@@ -516,7 +517,7 @@ public class FrostedGlassView extends ReactViewGroup {
       int w = sw.getWidth();
       int h = sw.getHeight();
       if (w <= 0 || h <= 0) return null;
-      int maxDim = (w > 400 || h > 400) ? 180 : 96;
+      int maxDim = (w > 400 || h > 400) ? 192 : 128;
       Bitmap thumb = sw;
       if (w > maxDim || h > maxDim) {
         float ratio = Math.min(maxDim / (float) w, maxDim / (float) h);
@@ -570,7 +571,7 @@ public class FrostedGlassView extends ReactViewGroup {
   // 圆钮的弧边只覆盖外接矩形对角线约 15% 至 85% 的区间，亮点要落在可见边缘。
   private static final float[] RIM_STOPS = { 0.15f, 0.5f, 0.85f };
 
-  private float blurRadiusDp = 4.5f;
+  private float blurRadiusDp = 2.5f;
   private float cornerRadiusDp = 20f;
   private float borderWidthDp = 1f;
   private float downsampleFactor = 4f;
@@ -582,7 +583,6 @@ public class FrostedGlassView extends ReactViewGroup {
   @Nullable private LinearGradient rimGradient;
 
   private final Paint tintPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-  private final Paint glossPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
   private final Paint edgePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
   private final Paint borderPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
   private final Paint bitmapPaint = new Paint(Paint.FILTER_BITMAP_FLAG);
@@ -602,9 +602,147 @@ public class FrostedGlassView extends ReactViewGroup {
   @RequiresApi(Build.VERSION_CODES.S)
   private static final class BackdropBlurRenderer {
     private final RenderNode node = new RenderNode("TYFrostedGlassBackdrop");
+    @Nullable private Refraction refraction;
     private float appliedBlurPx = -1f;
+    private float appliedPxPerDp;
+    private float appliedRadius;
+    private float appliedRim;
+    private boolean appliedDark;
+    private final RectF appliedSampleBounds = new RectF();
     private int nodeW = 0;
     private int nodeH = 0;
+
+    BackdropBlurRenderer() {
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        try {
+          refraction = new Refraction();
+        } catch (Throwable ignored) {
+          // 设备不支持编译该着色器时保留纯模糊路径。
+        }
+      }
+    }
+
+    // 参考 Haze GlassShaders.kt 的凸透镜轮廓与 SaltUI GlassStyles.kt 的通透参数（Apache 2.0）。
+    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
+    private static final class Refraction {
+      private static final String AGSL =
+        "uniform shader content;\n" +
+        "uniform float2 uSize;\n" +
+        "uniform float2 uSampleLo;\n" +
+        "uniform float2 uSampleHi;\n" +
+        "uniform float uCornerRadius;\n" +
+        "uniform float uRefractionHeight;\n" +
+        "uniform float uRefractionStrength;\n" +
+        "uniform float uChromatic;\n" +
+        "uniform float uIsDark;\n" +
+        "uniform float uRimIntensity;\n" +
+        "\n" +
+        "float sdRoundedRect(float2 p, float2 halfSize, float r) {\n" +
+        "  float2 q = abs(p) - (halfSize - float2(r));\n" +
+        "  return length(max(q, float2(0.0))) + min(max(q.x, q.y), 0.0) - r;\n" +
+        "}\n" +
+        "\n" +
+        "float2 roundedRectNormal(float2 p, float2 halfSize, float r) {\n" +
+        "  float2 q = abs(p) - (halfSize - float2(r));\n" +
+        "  float2 arc = max(q, float2(0.0));\n" +
+        "  if (dot(arc, arc) > 0.0) return sign(p) * normalize(arc);\n" +
+        "  return sign(p) * (q.x > q.y ? float2(1.0, 0.0) : float2(0.0, 1.0));\n" +
+        "}\n" +
+        "\n" +
+        "half4 main(float2 fragCoord) {\n" +
+        "  float2 halfSize = uSize * 0.5;\n" +
+        "  float2 p = fragCoord - halfSize;\n" +
+        "  float sd = sdRoundedRect(p, halfSize, uCornerRadius);\n" +
+        "  float dist = max(-sd, 0.0);\n" +
+        "  float t = clamp(dist / max(uRefractionHeight, 1.0), 0.0, 1.0);\n" +
+        "  float rim = 0.0;\n" +
+        "  half4 color;\n" +
+        "  if (t < 1.0) {\n" +
+        "    float2 grad = roundedRectNormal(p, halfSize, uCornerRadius);\n" +
+        "    float x = 1.0 - t;\n" +
+        "    float profile = 1.0 - sqrt(max(0.0, 1.0 - x * x));\n" +
+        "    float2 disp = -grad * (profile * uRefractionStrength);\n" +
+        "    color = content.eval(clamp(fragCoord + disp, uSampleLo, uSampleHi));\n" +
+        "    color.r = content.eval(clamp(fragCoord + disp * (1.0 + uChromatic), uSampleLo, uSampleHi)).r;\n" +
+        "    color.b = content.eval(clamp(fragCoord + disp * (1.0 - uChromatic), uSampleLo, uSampleHi)).b;\n" +
+        "    float edgeBand = pow(x, 3.0);\n" +
+        "    float light = 0.6 + 0.4 * dot(grad, float2(-0.7071, -0.7071));\n" +
+        "    rim = 0.30 * uRimIntensity * edgeBand * light;\n" +
+        "  } else {\n" +
+        "    color = content.eval(clamp(fragCoord, uSampleLo, uSampleHi));\n" +
+        "  }\n" +
+        "  float3 rgb = float3(color.rgb);\n" +
+        "  float luma = dot(rgb, float3(0.2126, 0.7152, 0.0722));\n" +
+        "  rgb = mix(float3(luma), rgb, mix(1.08, 1.18, uIsDark));\n" +
+        "  float3 glow = mix(float3(1.0), float3(0.83, 0.92, 1.0), uIsDark);\n" +
+        "  rgb = mix(rgb, glow * color.a, rim);\n" +
+        "  return half4(clamp(rgb, float3(0.0), float3(color.a)), color.a);\n" +
+        "}\n";
+
+      private final RuntimeShader refractionShader = new RuntimeShader(AGSL);
+
+      RenderEffect createEffect(int w, int h, float pxPerDp, float radius, boolean dark, float rim, RectF sampleBounds) {
+        float shortSide = Math.min(w, h);
+        refractionShader.setFloatUniform("uSize", w, h);
+        refractionShader.setFloatUniform("uSampleLo", sampleBounds.left, sampleBounds.top);
+        refractionShader.setFloatUniform("uSampleHi", sampleBounds.right, sampleBounds.bottom);
+        refractionShader.setFloatUniform("uCornerRadius", radius);
+        refractionShader.setFloatUniform("uRefractionHeight", Math.min(shortSide * 0.42f, 16f * pxPerDp));
+        refractionShader.setFloatUniform("uRefractionStrength", Math.min(shortSide * 0.26f, 12f * pxPerDp));
+        refractionShader.setFloatUniform("uChromatic", 0.045f);
+        refractionShader.setFloatUniform("uIsDark", dark ? 1f : 0f);
+        refractionShader.setFloatUniform("uRimIntensity", rim);
+        return RenderEffect.createRuntimeShaderEffect(refractionShader, "content");
+      }
+    }
+
+    private void updateEffect(int w, int h, RectF dst, float pxPerDp, FrostedGlassView view) {
+      // w、h 已按快照比例缩放，所有 dp 参数也只换算一次到同一节点空间。
+      float blurPx = view.blurRadiusDp * pxPerDp;
+      // 纯模糊路径沿用原有最小半径，只有折射路径可以完全跳过柔焦。
+      if (refraction == null) blurPx = Math.max(0.6f, blurPx);
+      float radius = Math.min(view.cornerRadiusDp * pxPerDp, Math.min(w, h) * 0.5f);
+      float rim = view.resolveHighlightIntensity();
+      boolean dark = view.isDark;
+      // 采样限制在实际绘制区域的像素中心，宽或高不足一像素时取中点。
+      float sampleLoX = Math.max(0.5f, dst.left + 0.5f);
+      float sampleLoY = Math.max(0.5f, dst.top + 0.5f);
+      float sampleHiX = Math.min(w - 0.5f, dst.right - 0.5f);
+      float sampleHiY = Math.min(h - 0.5f, dst.bottom - 0.5f);
+      if (sampleHiX < sampleLoX) sampleLoX = sampleHiX = (sampleLoX + sampleHiX) * 0.5f;
+      if (sampleHiY < sampleLoY) sampleLoY = sampleHiY = (sampleLoY + sampleHiY) * 0.5f;
+      boolean lensChanged = refraction != null && (
+        w != nodeW || h != nodeH || pxPerDp != appliedPxPerDp ||
+        radius != appliedRadius || rim != appliedRim || dark != appliedDark ||
+        Math.abs(sampleLoX - appliedSampleBounds.left) > 0.25f ||
+        Math.abs(sampleLoY - appliedSampleBounds.top) > 0.25f ||
+        Math.abs(sampleHiX - appliedSampleBounds.right) > 0.25f ||
+        Math.abs(sampleHiY - appliedSampleBounds.bottom) > 0.25f
+      );
+      if (blurPx == appliedBlurPx && !lensChanged) return;
+
+      RenderEffect blurEffect = blurPx > 0.25f
+        ? RenderEffect.createBlurEffect(blurPx, blurPx, Shader.TileMode.MIRROR)
+        : null;
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && refraction != null) {
+        try {
+          appliedSampleBounds.set(sampleLoX, sampleLoY, sampleHiX, sampleHiY);
+          RenderEffect refractEffect = refraction.createEffect(w, h, pxPerDp, radius, dark, rim, appliedSampleBounds);
+          node.setRenderEffect(blurEffect == null
+            ? refractEffect
+            : RenderEffect.createChainEffect(refractEffect, blurEffect));
+        } catch (Throwable ignored) {
+          // 隔离 uniform 或效果链创建失败，后续快照不再尝试该着色器。
+          refraction = null;
+        }
+      }
+      if (refraction == null) node.setRenderEffect(blurEffect);
+      appliedBlurPx = blurPx;
+      appliedPxPerDp = pxPerDp;
+      appliedRadius = radius;
+      appliedRim = rim;
+      appliedDark = dark;
+    }
 
     boolean updateFromRegion(
       Bitmap sharedBitmap,
@@ -612,25 +750,19 @@ public class FrostedGlassView extends ReactViewGroup {
       RectF dst,
       int fullNodeW,
       int fullNodeH,
-      float blurPx,
-      Paint paint
+      float pxPerDp,
+      FrostedGlassView view
     ) {
       int rw = Math.max(1, fullNodeW);
       int rh = Math.max(1, fullNodeH);
-      if (blurPx <= 0.25f) return false;
       try {
-        if (Math.abs(blurPx - appliedBlurPx) > 0.2f) {
-          node.setRenderEffect(
-            RenderEffect.createBlurEffect(blurPx, blurPx, Shader.TileMode.MIRROR)
-          );
-          appliedBlurPx = blurPx;
-        }
+        updateEffect(rw, rh, dst, pxPerDp, view);
         node.setPosition(0, 0, rw, rh);
         nodeW = rw;
         nodeH = rh;
         RecordingCanvas rc = node.beginRecording(rw, rh);
         try {
-          rc.drawBitmap(sharedBitmap, src, dst, paint);
+          rc.drawBitmap(sharedBitmap, src, dst, view.bitmapPaint);
         } finally {
           node.endRecording();
         }
@@ -722,21 +854,21 @@ public class FrostedGlassView extends ReactViewGroup {
   }
 
   private void updateTintPaint() {
-    int defaultTint = isDark ? Color.argb(61, 22, 28, 36) : Color.argb(41, 255, 255, 255);
+    int defaultTint = isDark ? Color.argb(46, 20, 26, 34) : Color.argb(20, 255, 255, 255);
     tintPaint.setColor(tintColor != null ? tintColor : defaultTint);
   }
 
   private void rebuildGradients(int w, int h) {
     if (w <= 0 || h <= 0) return;
-    glossPaint.setShader(new LinearGradient(
-      0f, 0f, 0f, h * 0.5f,
-      isDark ? 0x14FFFFFF : 0x24FFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP
-    ));
     rimGradient = new LinearGradient(
       0f, 0f, w, h, isDark ? DARK_RIM : LIGHT_RIM, RIM_STOPS, Shader.TileMode.CLAMP
     );
     edgePaint.setColor(isDark ? 0x28000000 : 0x18000000);
     updateBorderPaint();
+  }
+
+  private float resolveHighlightIntensity() {
+    return Float.isNaN(highlightIntensity) ? (isDark ? 0.25f : 0.70f) : highlightIntensity;
   }
 
   private void updateBorderPaint() {
@@ -745,9 +877,15 @@ public class FrostedGlassView extends ReactViewGroup {
       borderPaint.setColor(borderColor);
       return;
     }
-    float intensity = Float.isNaN(highlightIntensity) ? (isDark ? 0.26f : 0.72f) : highlightIntensity;
     borderPaint.setShader(rimGradient);
-    borderPaint.setAlpha(Math.round(intensity * 255f));
+    borderPaint.setAlpha(Math.round(resolveHighlightIntensity() * 255f));
+  }
+
+  private boolean needsBackdrop() {
+    return blurRadiusDp > 0.25f || (
+      Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && backdropRenderer != null &&
+      ((BackdropBlurRenderer) backdropRenderer).refraction != null
+    );
   }
 
   private boolean applySharedSnapshot(
@@ -761,15 +899,14 @@ public class FrostedGlassView extends ReactViewGroup {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || backdropRenderer == null) {
       return false;
     }
-    float effectiveBlur = Math.max(0.6f, dpToPx(blurRadiusDp) * avgScale);
     hasSnapshot = ((BackdropBlurRenderer) backdropRenderer).updateFromRegion(
       sharedBitmap,
       src,
       dst,
       fullNodeW,
       fullNodeH,
-      effectiveBlur,
-      bitmapPaint
+      dpToPx(1f) * avgScale,
+      this
     );
     return hasSnapshot;
   }
@@ -927,7 +1064,7 @@ public class FrostedGlassView extends ReactViewGroup {
       hasSnapshot &&
       Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
       backdropRenderer != null &&
-      blurRadiusDp > 0.25f &&
+      needsBackdrop() &&
       canvas.isHardwareAccelerated()
     ) {
       ((BackdropBlurRenderer) backdropRenderer).draw(canvas, clipPath, w, h);
@@ -935,7 +1072,6 @@ public class FrostedGlassView extends ReactViewGroup {
 
     float radius = resolveCornerRadiusPx(w, h);
     canvas.drawRoundRect(boundsRect, radius, radius, tintPaint);
-    canvas.drawRoundRect(boundsRect, radius, radius, glossPaint);
 
     if (borderWidthDp > 0f) {
       float borderRadius = Math.max(0f, radius - borderPaint.getStrokeWidth() * 0.5f);

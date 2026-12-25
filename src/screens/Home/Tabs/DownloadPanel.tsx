@@ -1,3 +1,4 @@
+import { useMiniPlayerInset } from '@/screens/Home/Vertical/homeOverlayBridge'
 import { useHomeBack } from '@/screens/Home/HomeInteractionContext'
 import { memo, useCallback, useEffect, useMemo, useState } from 'react'
 import { FlatList, ScrollView, TouchableOpacity, View } from 'react-native'
@@ -19,6 +20,7 @@ const filters: Array<{ id: TaskFilter; label: string }> = [
 ]
 
 export default memo(() => {
+  const paddingBottom = useMiniPlayerInset()
   const tasks = useDownloadTasks()
   const theme = useTheme()
 
@@ -176,6 +178,7 @@ export default memo(() => {
       ) : null}
 
       <FlatList
+        contentContainerStyle={{ paddingBottom }}
         data={visibleTasks}
         keyExtractor={item => item.id}
         renderItem={({ item }) => (

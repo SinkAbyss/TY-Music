@@ -1,3 +1,4 @@
+import { useMiniPlayerInset } from '@/screens/Home/Vertical/homeOverlayBridge'
 import {useMemo, useRef, useState, forwardRef, useImperativeHandle, useEffect} from 'react'
 import {FlatList, type FlatListProps, Keyboard, RefreshControl, View} from 'react-native'
 import ListItem, { ITEM_HEIGHT } from './ListItem'
@@ -69,6 +70,7 @@ const List = forwardRef<ListType, ListProps>(
     },
     ref,
   ) => {
+    const miniPlayerInset = useMiniPlayerInset()
     const theme = useTheme()
     const t = useI18n()
     const flatListRef = useRef<FlatList>(null)
@@ -278,14 +280,8 @@ const List = forwardRef<ListType, ListProps>(
           label = null
           break
       }
-      return (
-        <View
-          style={{ width: '100%', paddingBottom: visibleMultiSelect ? MULTI_SELECT_BAR_HEIGHT : 0 }}
-        >
-          <Footer label={label} onLoadMore={onLoadMore} />
-        </View>
-      )
-    }, [onLoadMore, status, visibleMultiSelect, ListFooterComponent, query, visible.length])
+      return <Footer label={label} onLoadMore={onLoadMore} />
+    }, [onLoadMore, status, ListFooterComponent, query, visible.length])
 
     const handleScrollBeginDrag = () => {
       if (listId !== 'search') Keyboard.dismiss()
@@ -293,6 +289,9 @@ const List = forwardRef<ListType, ListProps>(
 
     return (
       <FlatList
+        contentContainerStyle={{
+          paddingBottom: miniPlayerInset + (visibleMultiSelect ? MULTI_SELECT_BAR_HEIGHT : 0),
+        }}
         ref={flatListRef}
         style={styles.list}
         data={visible}

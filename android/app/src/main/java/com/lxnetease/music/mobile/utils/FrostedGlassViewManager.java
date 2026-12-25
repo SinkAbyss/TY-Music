@@ -24,7 +24,7 @@ public class FrostedGlassViewManager extends ViewGroupManager<FrostedGlassView> 
     return new FrostedGlassView(reactContext);
   }
 
-  @ReactProp(name = "blurRadius", defaultFloat = 4.5f)
+  @ReactProp(name = "blurRadius", defaultFloat = 2.5f)
   public void setBlurRadius(FrostedGlassView view, float radius) {
     view.setBlurRadius(radius);
   }

@@ -1,3 +1,4 @@
+import { useMiniPlayerInset } from '@/screens/Home/Vertical/homeOverlayBridge'
 import { memo, useEffect, useRef } from 'react'
 import {
   View,
@@ -110,6 +111,7 @@ export default ({
 }: {
   onShowMenu: (info: { listInfo: LX.List.MyListInfo; index: number }, position: Position) => void
 }) => {
+  const paddingBottom = useMiniPlayerInset()
   const flatListRef = useRef<FlatList>(null)
   const allList = useMyList()
   const activeListId = useActiveListId()
@@ -153,6 +155,7 @@ export default ({
 
   return (
     <FlatList
+      contentContainerStyle={{ paddingBottom }}
       ref={flatListRef}
       onScroll={handleScroll}
       style={styles.container}

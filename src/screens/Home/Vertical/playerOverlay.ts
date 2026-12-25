@@ -87,6 +87,7 @@ export function createPlayerOverlay(driver: ProgressDriver, travel: () => number
     const token = animToken
     const opening = target === 'open'
     const { isAnimating } = derivePlayerView(phase)
+    const interrupted = isAnimating || activeDrag?.kind === 'interrupt'
     const needRead = isAnimating || activeDrag?.reading
     activeDrag = null
     setPhase(opening ? 'opening' : 'closing')
@@ -102,10 +103,10 @@ export function createPlayerOverlay(driver: ProgressDriver, travel: () => number
         return
       }
       const duration = !opening
-        ? Math.max(260, Math.round(420 * p))
+        ? Math.max(300, Math.round(460 * p))
         : rebound
-          ? Math.max(240, Math.round(340 * (1 - p)))
-          : isAnimating ? 340 : Math.max(280, Math.round(440 * (1 - p)))
+          ? Math.max(280, Math.round(380 * (1 - p)))
+          : interrupted ? 400 : Math.max(320, Math.round(500 * (1 - p)))
       driver.animate(to, duration, finished => {
         if (token !== animToken) return
         if (finished) lastProgress = to

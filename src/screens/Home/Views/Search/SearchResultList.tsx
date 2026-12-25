@@ -1,3 +1,4 @@
+import { useMiniPlayerInset } from '@/screens/Home/Vertical/homeOverlayBridge'
 import {forwardRef, useImperativeHandle, useRef, useState, useCallback, memo, useEffect} from 'react'
 import { FlatList, RefreshControl } from 'react-native'
 import musicSearch from '@/utils/musicSdk/wy/musicSearch'
@@ -9,6 +10,7 @@ export default forwardRef(({ searchType }, ref) => {
   const [list, setList] = useState([])
   const [loading, setLoading] = useState(false)
   const searchInfoRef = useRef({ text: '', page: 1, hasMore: true })
+  const paddingBottom = useMiniPlayerInset()
   const theme = useTheme()
 
   useEffect(() => {
@@ -59,6 +61,7 @@ export default forwardRef(({ searchType }, ref) => {
 
   return (
     <FlatList
+      contentContainerStyle={{ paddingBottom }}
       data={list}
       renderItem={renderItem}
       keyExtractor={item => String(item.id)}

@@ -1,3 +1,4 @@
+import { useMiniPlayerInset } from '@/screens/Home/Vertical/homeOverlayBridge'
 import { memo, useState, useCallback, useEffect } from 'react'
 import { View, FlatList, RefreshControl, Keyboard } from 'react-native'
 import { useWySubscribedAlbums } from '@/store/user/hook'
@@ -15,6 +16,7 @@ export default memo(() => {
   const [loading, setLoading] = useState(false)
   const theme = useTheme()
   const cookie = useSettingValue('common.wy_cookie')
+  const paddingBottom = useMiniPlayerInset()
   const isHorizontal = useHorizontalMode()
 
   const onRefresh = useCallback(() => {
@@ -53,6 +55,7 @@ export default memo(() => {
   return (
     <View style={{ flex: 1 }}>
       <FlatList
+        contentContainerStyle={{ paddingBottom }}
         onScrollBeginDrag={Keyboard.dismiss}
         data={subscribedAlbums}
         key={isHorizontal ? 'horizontal' : 'vertical'}

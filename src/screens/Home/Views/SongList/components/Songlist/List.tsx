@@ -1,3 +1,4 @@
+import { useMiniPlayerInset } from '@/screens/Home/Vertical/homeOverlayBridge'
 import { useRef, useState, useMemo, forwardRef, useImperativeHandle } from 'react'
 import {FlatList, View, RefreshControl, type FlatListProps, Keyboard} from 'react-native'
 
@@ -30,6 +31,7 @@ export interface ListType {
 }
 
 export default forwardRef<ListType, ListProps>(({ onRefresh, onLoadMore, onOpenDetail }, ref) => {
+  const paddingBottom = useMiniPlayerInset()
   const flatListRef = useRef<FlatList>(null)
   const [currentList, setList] = useState<ListInfoItem[]>([])
   const [showSource, setShowSource] = useState(false)
@@ -151,6 +153,7 @@ export default forwardRef<ListType, ListProps>(({ onRefresh, onLoadMore, onOpenD
     <View style={styles.container} onLayout={onLayout}>
       {width == 0 ? null : (
         <FlatList
+          contentContainerStyle={{ paddingBottom }}
           key={String(rowInfo.num)}
           ref={flatListRef}
           style={styles.list}

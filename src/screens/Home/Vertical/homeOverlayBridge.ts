@@ -1,8 +1,13 @@
-import { createContext } from 'react'
+import { createContext, useContext } from 'react'
 import { type HomeLayers } from '../homeBack'
 import { type Animated } from 'react-native'
 
 export const HomeExpandProgressContext = createContext<Animated.Value | null>(null)
+
+// 只有竖屏首页提供展开进度，横屏和独立详情页不需要为胶囊留白。
+export function useMiniPlayerInset() {
+  return useContext(HomeExpandProgressContext) ? 96 : 0
+}
 
 interface HomeOverlayHandlers extends HomeLayers {
   openPlayer: (openQueue?: boolean) => void

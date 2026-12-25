@@ -51,6 +51,10 @@ function getItemLayout(_data: unknown, index: number) {
   return { length, offset: styles.listContent.paddingTop + length * index, index }
 }
 
+function getInitialQueue(listId: string | null): LX.Player.PlayMusic[] {
+  return [...getListMusicSync(listId)]
+}
+
 interface QueueSheetProps {
   visible: boolean
   onClose: () => void
@@ -78,36 +82,30 @@ export default memo(
     const playerMusicInfo = usePlayerMusicInfo()
     const { iconName: playModeIcon, label: playModeLabel, cyclePlayMode } = usePlayMode()
 
-    const [playlist, setPlaylist] = useState<LX.Player.PlayMusic[]>([])
+    const [playlist, setPlaylist] = useState(() => getInitialQueue(playerInfo.playerListId))
+    const queueListId = useRef(playerInfo.playerListId)
     const flatListRef = useRef<FlatList<LX.Player.PlayMusic>>(null)
     const scrollOffsetYRef = useRef(0)
     const removingRef = useRef(false)
     const dragCallbacksRef = useRef({ onClose, onDragDownStart, onDragDownMove, onDragDownEnd })
     dragCallbacksRef.current = { onClose, onDragDownStart, onDragDownMove, onDragDownEnd }
 
-    const refreshQueue = useCallback((targetListId?: string | null) => {
-      const listId = targetListId !== undefined ? targetListId : playerState.playInfo.playerListId
-      if (!listId) {
-        setPlaylist([])
-        return
-      }
-      const list = getListMusicSync(listId)
-      setPlaylist([...list])
+    const refreshQueue = useCallback((listId: string | null) => {
+      queueListId.current = listId
+      setPlaylist(getInitialQueue(listId))
     }, [])
 
     useEffect(() => {
-      if (!visible) return
-      refreshQueue(playerInfo.playerListId)
-    }, [visible, playerInfo.playerListId, refreshQueue])
-
-    useEffect(() => {
-      if (!visible) return
-      const onListChanged = () => refreshQueue()
+      const listId = playerInfo.playerListId
+      if (queueListId.current !== listId) refreshQueue(listId)
+      const onListChanged = (ids: string[]) => {
+        if (listId && ids.includes(listId)) refreshQueue(listId)
+      }
       global.app_event.on('myListMusicUpdate', onListChanged)
       return () => {
         global.app_event.off('myListMusicUpdate', onListChanged)
       }
-    }, [visible, refreshQueue])
+    }, [playerInfo.playerListId, refreshQueue])
 
     const activeIndex = useMemo(() => {
       if (!playlist.length || !playerMusicInfo.id) return -1
@@ -116,22 +114,24 @@ export default memo(
       )
     }, [playlist, playerMusicInfo.id])
 
+    const previousActiveIndex = useRef(activeIndex)
     useEffect(() => {
-      if (!visible || activeIndex < 0 || !playlist.length) {
-        scrollOffsetYRef.current = 0
-        flatListRef.current?.scrollToOffset({ offset: 0, animated: false })
-        return
-      }
-      const timer = setTimeout(() => {
-        try {
-          flatListRef.current?.scrollToIndex({
-            index: activeIndex,
-            viewPosition: 0.25,
-            animated: true,
-          })
-        } catch {}
-      }, 140)
-      return () => clearTimeout(timer)
+      const indexChanged = previousActiveIndex.current !== activeIndex
+      previousActiveIndex.current = activeIndex
+      // 隐藏时提前定位，展开时只响应切歌。
+      if (!playlist.length || (visible && !indexChanged)) return
+      try {
+        if (activeIndex < 0) {
+          scrollOffsetYRef.current = 0
+          flatListRef.current?.scrollToOffset({ offset: 0, animated: false })
+          return
+        }
+        flatListRef.current?.scrollToIndex({
+          index: activeIndex,
+          viewPosition: 0.25,
+          animated: visible,
+        })
+      } catch {}
     }, [visible, activeIndex, playlist.length])
 
     const finishPull = useCallback((dy: number, vy: number) => {

@@ -39,7 +39,7 @@ import {
   type DrawerCategoryId,
 } from '../tabs'
 
-const SALT_EASING = Easing.bezier(0.18, 0.9, 0.25, 1)
+const SALT_EASING = Easing.bezier(0.32, 0.72, 0, 1)
 
 const lastPlayerPage = () => settingState.setting['playDetail.lastPage'] === 1 ? PAGE_LYRIC : PAGE_COVER
 
@@ -83,7 +83,7 @@ export default memo(({ componentId }: { componentId: string }) => {
     const driver = motionDriver(drawerX)
     return createDrawerMotion(drawerWidth, {
       ...driver,
-      animate: (to, done) => driver.animate(to, 320, done),
+      animate: (to, done) => driver.animate(to, 380, done),
     }, redraw)
   })
   const [player] = useState(() => createPlayerOverlay(
