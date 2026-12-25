@@ -22,7 +22,7 @@ for (const required of ['nav_mine', 'nav_liked_songs', 'nav_download', 'nav_dail
   assert.equal(navIds.includes(required), true, `Missing NAV_MENUS id: ${required}`)
 }
 
-// 4-Tab routing model tests.
+// 5-Category push-aside drawer & routing model tests.
 const tabs = load(fs.readFileSync('src/screens/Home/tabs.ts', 'utf8'), {
   '@/config/constant': { NAV_MENUS },
 })
@@ -31,6 +31,14 @@ assert.deepEqual(
   tabs.PRIMARY_TABS.map(item => item.id),
   ['discover', 'netease', 'library', 'mine'],
 )
+assert.deepEqual(
+  tabs.DRAWER_CATEGORIES.map(item => item.id),
+  ['discover', 'netease', 'library', 'mine', 'setting'],
+)
+assert.equal(tabs.getDrawerCategoryForNavId('nav_setting'), 'setting')
+assert.equal(tabs.getDrawerCategoryForNavId('nav_local_music'), 'library')
+assert.equal(tabs.isHeaderBackNavId('nav_search'), true)
+assert.equal(tabs.isHeaderBackNavId('nav_setting'), false)
 assert.equal(tabs.getPrimaryTabForNavId('nav_daily_rec'), 'discover')
 assert.equal(tabs.getPrimaryTabForNavId('nav_songlist'), 'discover')
 assert.equal(tabs.getPrimaryTabForNavId('nav_top'), 'discover')
@@ -204,6 +212,31 @@ const requiredKeys = [
   'play_detail_source_tx',
   'play_detail_source_mg',
   'play_detail_source_local',
+  'tab_setting',
+  'drawer_open_menu',
+  'drawer_toggle_theme',
+  'drawer_account_entry',
+  'play_detail_queue_swipe_hint',
+  'play_detail_queue_back_cover',
+  'play_detail_local_fav_added',
+  'play_detail_local_fav_removed',
+  'play_detail_shortcut_mode',
+  'play_detail_shortcut_comment',
+  'play_detail_shortcut_queue',
+  'play_detail_shortcut_timer',
+  'play_detail_shortcut_info',
+  'play_detail_shortcut_lyric',
+  'play_detail_shortcut_download',
+  'play_detail_shortcut_add',
+  'play_detail_shortcut_desktop_lyric',
+  'setting_play_detail_shortcuts',
+  'setting_play_detail_shortcuts_desc',
+  'setting_play_detail_shortcuts_online',
+  'setting_play_detail_shortcuts_local',
+  'setting_play_detail_shortcuts_empty',
+  'setting_play_detail_shortcuts_reset',
+  'local_shuffle_play',
+  'local_locate_playing',
 ]
 for (const langFile of ['src/lang/zh-cn.json', 'src/lang/zh-tw.json', 'src/lang/en-us.json']) {
   const dict = JSON.parse(fs.readFileSync(langFile, 'utf8'))
@@ -235,8 +268,67 @@ assert.ok(defaultSettingSrc.includes("'theme.id': 'tianyi_light'"))
 assert.ok(defaultSettingSrc.includes("'theme.darkId': 'tianyi_dark'"))
 assert.ok(defaultSettingSrc.includes("'common.isAutoTheme': true"))
 
-// 2.1 + 2.2 PlayDetail 4-way gesture TSX syntax & queue safety checks.
+// Stage 1 customizable PlayDetail bottom shortcut bar unit tests (0-5 items, online vs local).
+const shortcuts = load(fs.readFileSync('src/screens/PlayDetail/shortcuts.ts', 'utf8'))
+assert.deepEqual(
+  shortcuts.parsePlayDetailShortcuts('["mode","comment","queue"]'),
+  ['mode', 'comment', 'queue'],
+)
+assert.deepEqual(
+  shortcuts.parsePlayDetailShortcuts('["mode","mode","invalid","timer","info","lyric","queue","add"]'),
+  ['mode', 'timer', 'info', 'lyric', 'queue'],
+)
+assert.deepEqual(
+  shortcuts.parsePlayDetailShortcuts('[]'),
+  [],
+)
+assert.deepEqual(
+  shortcuts.parsePlayDetailShortcuts('{bad json', shortcuts.DEFAULT_LOCAL_SHORTCUTS),
+  ['mode', 'timer', 'queue'],
+)
+assert.deepEqual(
+  shortcuts.togglePlayDetailShortcut(['mode', 'comment', 'queue'], 'comment'),
+  ['mode', 'queue'],
+)
+assert.deepEqual(
+  shortcuts.togglePlayDetailShortcut(['mode', 'comment', 'queue', 'timer', 'info'], 'lyric'),
+  ['mode', 'comment', 'queue', 'timer', 'info'],
+)
+assert.deepEqual(
+  shortcuts.movePlayDetailShortcut(['mode', 'comment', 'queue'], 2, -1),
+  ['mode', 'queue', 'comment'],
+)
+assert.deepEqual(
+  shortcuts.resolveVisiblePlayDetailShortcuts(
+    ['mode', 'comment', 'download', 'queue'],
+    { isLocal: true, isOneDrive: false, downloadEnable: true },
+  ),
+  ['mode', 'queue'],
+)
+assert.deepEqual(
+  shortcuts.resolveVisiblePlayDetailShortcuts(
+    ['mode', 'comment', 'download', 'queue'],
+    { isLocal: false, isOneDrive: false, downloadEnable: false },
+  ),
+  ['mode', 'comment', 'queue'],
+)
+
+// Stage 1 TSX/TS syntax & architecture checks.
 for (const file of [
+  'src/components/common/FrostedGlass.tsx',
+  'src/components/common/OpticalBlur.tsx',
+  'src/screens/Home/tabs.ts',
+  'src/screens/Home/Vertical/homeOverlayBridge.ts',
+  'src/screens/Home/Vertical/PushDrawer.tsx',
+  'src/screens/Home/Vertical/Header.tsx',
+  'src/screens/Home/Vertical/Content.tsx',
+  'src/screens/Home/Vertical/FloatingMiniPlayer.tsx',
+  'src/screens/Home/Vertical/index.tsx',
+  'src/screens/Home/Horizontal/Aside.tsx',
+  'src/screens/Home/Views/LocalMusic/index.tsx',
+  'src/screens/Home/Views/Setting/settings/Player/PlayDetailShortcuts.tsx',
+  'src/components/player/PlayerBar/index.tsx',
+  'src/screens/PlayDetail/shortcuts.ts',
   'src/screens/PlayDetail/Vertical/components/CoverBackdrop.tsx',
   'src/screens/PlayDetail/Vertical/components/usePlayMode.ts',
   'src/screens/PlayDetail/Vertical/SongInfoPage.tsx',
@@ -262,22 +354,33 @@ assert.equal(queueSheetSrc.includes('clearListMusics([listId])'), false)
 assert.equal(queueSheetSrc.includes('removeListMusics(listId'), false)
 assert.equal(queueSheetSrc.includes('playerState.playMusicInfo.listId ='), false)
 
-// Pre-push review & real-device regressions:
-// 1) Unified 4-way gesture stage without react-native-pager-view NestedScrollableHost cancellation;
-// 2) Marquee height guard, ProgressBar cancel/scrub lock, RNN statusBar;
-// 3) CoverBackdrop native AGSL flow background + CoverColorExtractor;
-// 4) Pic spin reset & 2.0 -> 2.1 default cover-spin migration.
+// Stage 1 home push-aside drawer, floating glass capsules & overlay PlayDetail checks.
+const homeVerticalSrc = fs.readFileSync('src/screens/Home/Vertical/index.tsx', 'utf8')
+assert.equal(homeVerticalSrc.includes('BottomTabBar'), false)
+assert.ok(homeVerticalSrc.includes('PushDrawer'))
+assert.ok(homeVerticalSrc.includes('FloatingMiniPlayer'))
+assert.ok(homeVerticalSrc.includes('overlayMode'))
+assert.ok(homeVerticalSrc.includes('registerHomeOverlayHandlers'))
+
+// Stage 1 PlayDetail 02a/02b, 4-way gestures, optical blur lyrics & same-canvas queue checks.
 const playDetailVerticalSrc = fs.readFileSync('src/screens/PlayDetail/Vertical/index.tsx', 'utf8')
 assert.ok(playDetailVerticalSrc.includes('styles.trackTitleWrap'))
 assert.ok(playDetailVerticalSrc.includes('onMoveShouldSetPanResponderCapture'))
 assert.ok(playDetailVerticalSrc.includes("gestureModeRef.current = 'queue'"))
 assert.ok(playDetailVerticalSrc.includes("gestureModeRef.current = 'dismiss'"))
-assert.ok(playDetailVerticalSrc.includes('queueSheetRef.current?.beginDragUp()'))
+assert.ok(playDetailVerticalSrc.includes('queueTrackY'))
 assert.ok(playDetailVerticalSrc.includes('Navigation.mergeOptions(componentId'))
 assert.ok(playDetailVerticalSrc.includes('registerComponentDidAppearListener'))
+assert.ok(playDetailVerticalSrc.includes('resolveVisiblePlayDetailShortcuts'))
+assert.ok(playDetailVerticalSrc.includes('styles.purePlayBtn'))
+assert.equal(playDetailVerticalSrc.includes('borderRadius: cardRadius'), false)
 assert.equal(playDetailVerticalSrc.includes("from 'react-native-pager-view'"), false)
 assert.equal(playDetailVerticalSrc.includes('componentIds.comment'), false)
 assert.equal(playDetailVerticalSrc.includes('<RNStatusBar'), false)
+
+const lyricSrc = fs.readFileSync('src/screens/PlayDetail/Vertical/Lyric.tsx', 'utf8')
+assert.ok(lyricSrc.includes('OpticalBlur'))
+assert.equal(lyricSrc.includes('textShadowRadius'), false)
 
 const picSrc = fs.readFileSync('src/screens/PlayDetail/Vertical/Pic.tsx', 'utf8')
 assert.ok(picSrc.includes('spinValue.setValue(0)'))
@@ -296,25 +399,53 @@ const coverBackdropSrc = fs.readFileSync('src/screens/PlayDetail/Vertical/compon
 assert.ok(coverBackdropSrc.includes('usePlayerMusicInfo'))
 assert.ok(coverBackdropSrc.includes('extractCoverColors'))
 assert.ok(coverBackdropSrc.includes('TYFlowBackgroundView'))
+assert.ok(coverBackdropSrc.includes('isLight={isLightCover}'))
 assert.ok(coverBackdropSrc.includes('backdropSvgSeq'))
 
 assert.ok(fs.existsSync('android/app/src/main/java/com/lxnetease/music/mobile/utils/CoverColorExtractor.java'))
 assert.ok(fs.existsSync('android/app/src/main/java/com/lxnetease/music/mobile/utils/FlowBackgroundView.java'))
 assert.ok(fs.existsSync('android/app/src/main/java/com/lxnetease/music/mobile/utils/FlowBackgroundViewManager.java'))
+assert.ok(fs.existsSync('android/app/src/main/java/com/lxnetease/music/mobile/utils/FrostedGlassView.java'))
+assert.ok(fs.existsSync('android/app/src/main/java/com/lxnetease/music/mobile/utils/FrostedGlassViewManager.java'))
+assert.ok(fs.existsSync('android/app/src/main/java/com/lxnetease/music/mobile/utils/OpticalBlurView.java'))
+assert.ok(fs.existsSync('android/app/src/main/java/com/lxnetease/music/mobile/utils/OpticalBlurViewManager.java'))
 
 const flowBgJava = fs.readFileSync('android/app/src/main/java/com/lxnetease/music/mobile/utils/FlowBackgroundView.java', 'utf8')
 assert.ok(flowBgJava.includes('@RequiresApi(Build.VERSION_CODES.TIRAMISU)'))
+assert.ok(flowBgJava.includes('u_isLight'))
 assert.ok(flowBgJava.includes('canvas.isHardwareAccelerated()'))
 assert.ok(flowBgJava.includes('onVisibilityChanged'))
 assert.ok(flowBgJava.includes('isShown()'))
 
-assert.ok(queueSheetSrc.includes('animGenRef'))
-assert.ok(queueSheetSrc.includes('!visibleRef.current'))
+const coverExtractorJava = fs.readFileSync('android/app/src/main/java/com/lxnetease/music/mobile/utils/CoverColorExtractor.java', 'utf8')
+assert.ok(coverExtractorJava.includes('map.putBoolean("isLight"'))
+assert.ok(coverExtractorJava.includes('map.putString("inkPrimary"'))
+
+const frostedJava = fs.readFileSync('android/app/src/main/java/com/lxnetease/music/mobile/utils/FrostedGlassView.java', 'utf8')
+assert.ok(frostedJava.includes('extends ReactViewGroup'))
+assert.ok(frostedJava.includes('@RequiresApi(Build.VERSION_CODES.S)'))
+assert.ok(frostedJava.includes('RenderEffect.createBlurEffect'))
+assert.ok(frostedJava.includes('if (sIsCapturingBackdrop) return;'))
+assert.ok(frostedJava.includes('SHARED_PRE_DRAW_LISTENER'))
+assert.ok(frostedJava.includes('public void setPaused('))
+
+const opticalBlurJava = fs.readFileSync('android/app/src/main/java/com/lxnetease/music/mobile/utils/OpticalBlurView.java', 'utf8')
+assert.ok(opticalBlurJava.includes('extends ReactViewGroup'))
+assert.ok(opticalBlurJava.includes('@RequiresApi(Build.VERSION_CODES.S)'))
+assert.ok(opticalBlurJava.includes('Shader.TileMode.DECAL'))
+
+assert.ok(playDetailVerticalSrc.includes('useRef(0)'))
+assert.ok(homeVerticalSrc.includes('FrostedGlassPauseContext'))
+
+const utilsPkgJava = fs.readFileSync('android/app/src/main/java/com/lxnetease/music/mobile/utils/UtilsPackage.java', 'utf8')
+assert.ok(utilsPkgJava.includes('new FrostedGlassViewManager()'))
+assert.ok(utilsPkgJava.includes('new OpticalBlurViewManager()'))
+
 assert.ok(picSrc.includes('spinTokenRef'))
-assert.ok(playDetailVerticalSrc.includes('paused={!isScreenFocused || !isAppActive || queueVisible}'))
+assert.ok(playDetailVerticalSrc.includes('shouldPauseFlow'))
 
 const coreThemeSrc = fs.readFileSync('src/core/theme.ts', 'utf8')
 assert.ok(coreThemeSrc.includes("'theme.darkId': id"))
 assert.ok(coreThemeSrc.includes("'common.isAutoTheme': false"))
 
-console.log('4-Tab navigation & grouping tests passed')
+console.log('Stage 1 navigation, frosted glass, shortcuts & PlayDetail tests passed')

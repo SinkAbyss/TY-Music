@@ -63,6 +63,8 @@ const defaultSetting: LX.AppSetting = {
   'playDetail.vertical.style.lrcFontSize': 200,
   'playDetail.horizontal.style.lrcFontSize': 220,
   'playDetail.isShowLyricProgressSetting': true,
+  'playDetail.shortcuts.online': '["mode","comment","queue"]',
+  'playDetail.shortcuts.local': '["mode","timer","queue"]',
 
   'desktopLyric.enable': false,
   'desktopLyric.isLock': false,

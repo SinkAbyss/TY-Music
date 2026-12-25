@@ -35,6 +35,7 @@ public class FlowBackgroundView extends View {
   private static final String AGSL_FLOW_SHADER =
     "uniform float2 u_resolution;\n" +
     "uniform float u_time;\n" +
+    "uniform float u_isLight;\n" +
     "uniform float3 u_c1;\n" +
     "uniform float3 u_c2;\n" +
     "uniform float3 u_c3;\n" +
@@ -58,9 +59,12 @@ public class FlowBackgroundView extends View {
     "  float wSum = w1 + w2 + w3 + w4;\n" +
     "  float3 col = (u_c1 * w1 + u_c2 * w2 + u_c3 * w3 + u_c4 * w4) / max(wSum, 0.0001);\n" +
     "  float luma = dot(col, float3(0.299, 0.587, 0.114));\n" +
-    "  col = mix(float3(luma), col, 1.22);\n" +
+    "  float satBoost = mix(1.22, 1.08, u_isLight);\n" +
+    "  col = mix(float3(luma), col, satBoost);\n" +
     "  float vignette = smoothstep(0.0, 1.0, uv.y);\n" +
-    "  col = mix(col, u_c4 * 0.72, vignette * 0.34);\n" +
+    "  float3 darkBottom = mix(col, u_c4 * 0.74, vignette * 0.30);\n" +
+    "  float3 lightBottom = mix(col, u_c4, vignette * 0.18);\n" +
+    "  col = mix(darkBottom, lightBottom, u_isLight);\n" +
     "  float dither = fract(sin(dot(fragCoord, float2(12.9898, 78.233))) * 43758.5453) - 0.5;\n" +
     "  col = clamp(col + dither / 255.0, 0.0, 1.0);\n" +
     "  return half4(col, 1.0);\n" +
@@ -76,9 +80,10 @@ public class FlowBackgroundView extends View {
       this.paint.setShader(this.shader);
     }
 
-    void draw(Canvas canvas, int w, int h, float elapsedSec, int[] colors) {
+    void draw(Canvas canvas, int w, int h, float elapsedSec, float isLightMix, int[] colors) {
       shader.setFloatUniform("u_resolution", (float) w, (float) h);
       shader.setFloatUniform("u_time", elapsedSec);
+      shader.setFloatUniform("u_isLight", isLightMix);
       setColorUniform("u_c1", colors[0]);
       setColorUniform("u_c2", colors[1]);
       setColorUniform("u_c3", colors[2]);
@@ -118,6 +123,9 @@ public class FlowBackgroundView extends View {
 
   private long morphStartMs = 0L;
   private boolean morphing = false;
+  private float startIsLight = 0f;
+  private float targetIsLight = 0f;
+  private float currentIsLight = 0f;
   private long lastTickMs = 0L;
   private float elapsedSec = 0f;
   private boolean paused = false;
@@ -172,6 +180,19 @@ public class FlowBackgroundView extends View {
     if (!changed) return;
     System.arraycopy(currentColors, 0, startColors, 0, 4);
     System.arraycopy(nextColors, 0, targetColors, 0, 4);
+    startIsLight = currentIsLight;
+    morphStartMs = SystemClock.uptimeMillis();
+    morphing = true;
+    invalidate();
+  }
+
+  public void setIsLight(boolean isLight) {
+    float next = isLight ? 1f : 0f;
+    if (Math.abs(targetIsLight - next) < 0.01f) return;
+    updateMorphedColors(SystemClock.uptimeMillis());
+    startIsLight = currentIsLight;
+    targetIsLight = next;
+    System.arraycopy(currentColors, 0, startColors, 0, 4);
     morphStartMs = SystemClock.uptimeMillis();
     morphing = true;
     invalidate();
@@ -225,6 +246,7 @@ public class FlowBackgroundView extends View {
   private void updateMorphedColors(long nowMs) {
     if (!morphing) {
       System.arraycopy(targetColors, 0, currentColors, 0, 4);
+      currentIsLight = targetIsLight;
       return;
     }
     float raw = Math.min(1f, Math.max(0f, (nowMs - morphStartMs) / (float) COLOR_MORPH_DURATION_MS));
@@ -232,6 +254,7 @@ public class FlowBackgroundView extends View {
     for (int i = 0; i < 4; i++) {
       currentColors[i] = lerpColor(startColors[i], targetColors[i], eased);
     }
+    currentIsLight = startIsLight + (targetIsLight - startIsLight) * eased;
     if (raw >= 1f) {
       morphing = false;
     }
@@ -260,7 +283,7 @@ public class FlowBackgroundView extends View {
       !shaderFailed
     ) {
       try {
-        ((AgslRenderer) agslRenderer).draw(canvas, w, h, elapsedSec, currentColors);
+        ((AgslRenderer) agslRenderer).draw(canvas, w, h, elapsedSec, currentIsLight, currentColors);
         return;
       } catch (Throwable ignored) {
         shaderFailed = true;

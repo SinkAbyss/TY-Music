@@ -243,6 +243,14 @@ declare global {
        * 播放详情页-是否允许通过歌词调整播放进度
        */
       'playDetail.isShowLyricProgressSetting': boolean
+      /**
+       * 播放详情页底部自定义快捷工具栏（在线歌曲，JSON 数组，0-5 项）
+       */
+      'playDetail.shortcuts.online': string
+      /**
+       * 播放详情页底部自定义快捷工具栏（本地歌曲，JSON 数组，0-5 项）
+       */
+      'playDetail.shortcuts.local': string
 
       /**
        * 是否启用桌面歌词

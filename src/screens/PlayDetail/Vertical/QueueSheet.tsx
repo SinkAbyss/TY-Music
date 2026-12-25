@@ -1,10 +1,7 @@
-import { forwardRef, memo, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
-  Animated,
-  BackHandler,
   FlatList,
   PanResponder,
-  StyleSheet,
   TouchableOpacity,
   View,
 } from 'react-native'
@@ -13,7 +10,6 @@ import Image from '@/components/common/Image'
 import { Icon } from '@/components/common/Icon'
 import { SvgIcon } from '@/components/common/SvgIcon'
 import { useI18n } from '@/lang'
-import { useWindowSize } from '@/utils/hooks'
 import { useStatusbarHeight } from '@/store/common/hook'
 import { usePlayInfo, usePlayerMusicInfo } from '@/store/player/hook'
 import { getListMusicSync } from '@/utils/listManage'
@@ -32,18 +28,14 @@ import { confirmDialog, createStyle, toast } from '@/utils/tools'
 import { usePlayDetailPalette } from './components/CoverBackdrop'
 import { usePlayMode } from './components/usePlayMode'
 
-const ROW_HEIGHT = 60
-
-export interface QueueSheetHandle {
-  beginDragUp: () => void
-  moveDragUp: (dy: number) => void
-  endDragUp: (dy: number, vy: number) => void
-}
+const ROW_HEIGHT = 56
 
 interface QueueSheetProps {
   visible: boolean
-  onOpen: () => void
   onClose: () => void
+  onDragDownStart?: () => void
+  onDragDownMove?: (dy: number) => void
+  onDragDownEnd?: (dy: number, vy: number) => void
 }
 
 const isEditableQueueList = (listId: string | null | undefined): listId is string => {
@@ -51,537 +43,441 @@ const isEditableQueueList = (listId: string | null | undefined): listId is strin
   return listId !== LIST_IDS.DOWNLOAD
 }
 
-export default memo(forwardRef<QueueSheetHandle, QueueSheetProps>(({ visible, onOpen, onClose }, ref) => {
-  const t = useI18n()
-  const palette = usePlayDetailPalette()
-  const { height: winHeight } = useWindowSize()
-  const statusBarHeight = useStatusbarHeight()
-  const playerInfo = usePlayInfo()
-  const playerMusicInfo = usePlayerMusicInfo()
-  const { iconName: playModeIcon, label: playModeLabel, cyclePlayMode } = usePlayMode()
+/**
+ * 同画布连续上推极简播放队列：
+ * 直接绘制在共享的 CoverBackdrop 自适应流光画布第二屏上（无黑底遮罩）。
+ * 移除/清空严格隔离至临时播放队列 LIST_IDS.TEMP，绝不篡改用户自建/收藏歌单。
+ */
+export default memo(
+  ({ visible, onClose, onDragDownStart, onDragDownMove, onDragDownEnd }: QueueSheetProps) => {
+    const t = useI18n()
+    const palette = usePlayDetailPalette()
+    const statusBarHeight = useStatusbarHeight()
+    const playerInfo = usePlayInfo()
+    const playerMusicInfo = usePlayerMusicInfo()
+    const { iconName: playModeIcon, label: playModeLabel, cyclePlayMode } = usePlayMode()
 
-  const [mounted, setMounted] = useState(visible)
-  const [playlist, setPlaylist] = useState<LX.Player.PlayMusic[]>([])
-  const translateY = useRef(new Animated.Value(winHeight)).current
-  const flatListRef = useRef<FlatList<LX.Player.PlayMusic>>(null)
-  const mountedRef = useRef(visible)
-  mountedRef.current = mounted
-  const visibleRef = useRef(visible)
-  visibleRef.current = visible
-  const winHeightRef = useRef(winHeight)
-  winHeightRef.current = winHeight
-  const openedByDragRef = useRef(false)
-  const isDraggingUpRef = useRef(false)
-  const animGenRef = useRef(0)
-  const dragStartYRef = useRef(Math.max(winHeight, 1))
+    const [playlist, setPlaylist] = useState<LX.Player.PlayMusic[]>([])
+    const flatListRef = useRef<FlatList<LX.Player.PlayMusic>>(null)
+    const dragCallbacksRef = useRef({ onClose, onDragDownStart, onDragDownMove, onDragDownEnd })
+    dragCallbacksRef.current = { onClose, onDragDownStart, onDragDownMove, onDragDownEnd }
 
-  const refreshQueue = useCallback((targetListId?: string | null) => {
-    const listId = targetListId !== undefined ? targetListId : playerState.playInfo.playerListId
-    if (!listId) {
-      setPlaylist([])
-      return
-    }
-    const list = getListMusicSync(listId)
-    setPlaylist([...list])
-  }, [])
-
-  useImperativeHandle(ref, () => ({
-    beginDragUp() {
-      animGenRef.current += 1
-      isDraggingUpRef.current = true
-      openedByDragRef.current = false
-      const maxH = Math.max(winHeightRef.current, 1)
-      if (!mountedRef.current) {
-        mountedRef.current = true
-        setMounted(true)
-        dragStartYRef.current = maxH
-        translateY.setValue(maxH)
-      } else {
-        translateY.stopAnimation((val) => {
-          dragStartYRef.current = Number.isFinite(val) ? Math.max(0, Math.min(maxH, val)) : maxH
-        })
-      }
-      refreshQueue()
-    },
-    moveDragUp(dy: number) {
-      if (!isDraggingUpRef.current) return
-      const maxH = Math.max(winHeightRef.current, 1)
-      const nextY = Math.max(0, Math.min(maxH, dragStartYRef.current + dy))
-      translateY.setValue(nextY)
-    },
-    endDragUp(dy: number, vy: number) {
-      if (!isDraggingUpRef.current) return
-      isDraggingUpRef.current = false
-      const gen = ++animGenRef.current
-      if (dy < -60 || vy < -0.42) {
-        openedByDragRef.current = true
-        onOpen()
-        Animated.spring(translateY, {
-          toValue: 0,
-          damping: 26,
-          stiffness: 250,
-          mass: 0.85,
-          useNativeDriver: true,
-        }).start()
-      } else {
-        Animated.timing(translateY, {
-          toValue: Math.max(winHeightRef.current, 1),
-          duration: 180,
-          useNativeDriver: true,
-        }).start(({ finished }) => {
-          if (finished && !isDraggingUpRef.current && !visibleRef.current && gen === animGenRef.current) {
-            mountedRef.current = false
-            setMounted(false)
-          }
-        })
-      }
-    },
-  }), [onOpen, refreshQueue, translateY])
-
-  useEffect(() => {
-    const gen = ++animGenRef.current
-    if (visible) {
-      if (openedByDragRef.current) {
-        openedByDragRef.current = false
+    const refreshQueue = useCallback((targetListId?: string | null) => {
+      const listId = targetListId !== undefined ? targetListId : playerState.playInfo.playerListId
+      if (!listId) {
+        setPlaylist([])
         return
       }
-      setMounted(true)
-      mountedRef.current = true
-      refreshQueue()
-      translateY.setValue(Math.max(winHeightRef.current, 1))
-      Animated.spring(translateY, {
-        toValue: 0,
-        damping: 26,
-        stiffness: 240,
-        mass: 0.9,
-        useNativeDriver: true,
-      }).start()
-    } else if (mountedRef.current && !isDraggingUpRef.current) {
-      Animated.timing(translateY, {
-        toValue: Math.max(winHeightRef.current, 1),
-        duration: 210,
-        useNativeDriver: true,
-      }).start(({ finished }) => {
-        if (finished && !isDraggingUpRef.current && !visibleRef.current && gen === animGenRef.current) {
-          mountedRef.current = false
-          setMounted(false)
-        }
-      })
-    }
-  }, [visible, translateY, refreshQueue])
+      const list = getListMusicSync(listId)
+      setPlaylist([...list])
+    }, [])
 
-  useEffect(() => {
-    if (!visible) return
-    refreshQueue(playerInfo.playerListId)
-  }, [visible, playerInfo.playerListId, refreshQueue])
+    useEffect(() => {
+      if (!visible) return
+      refreshQueue(playerInfo.playerListId)
+    }, [visible, playerInfo.playerListId, refreshQueue])
 
-  useEffect(() => {
-    if (!visible) return
-    const onListChanged = () => refreshQueue()
-    global.app_event.on('myListMusicUpdate', onListChanged)
-    return () => {
-      global.app_event.off('myListMusicUpdate', onListChanged)
-    }
-  }, [visible, refreshQueue])
+    useEffect(() => {
+      if (!visible) return
+      const onListChanged = () => refreshQueue()
+      global.app_event.on('myListMusicUpdate', onListChanged)
+      return () => {
+        global.app_event.off('myListMusicUpdate', onListChanged)
+      }
+    }, [visible, refreshQueue])
 
-  useEffect(() => {
-    if (!visible) return
-    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      onClose()
-      return true
-    })
-    return () => sub.remove()
-  }, [visible, onClose])
+    const activeIndex = useMemo(() => {
+      if (!playlist.length || !playerMusicInfo.id) return -1
+      return playlist.findIndex(
+        item => ('progress' in item ? item.metadata.musicInfo.id : item.id) === playerMusicInfo.id,
+      )
+    }, [playlist, playerMusicInfo.id])
 
-  const activeIndex = useMemo(() => {
-    if (!playlist.length || !playerMusicInfo.id) return -1
-    return playlist.findIndex(
-      item => ('progress' in item ? item.metadata.musicInfo.id : item.id) === playerMusicInfo.id,
+    useEffect(() => {
+      if (!visible || activeIndex < 0 || !playlist.length) return
+      const timer = setTimeout(() => {
+        try {
+          flatListRef.current?.scrollToIndex({
+            index: activeIndex,
+            viewPosition: 0.25,
+            animated: true,
+          })
+        } catch {}
+      }, 140)
+      return () => clearTimeout(timer)
+    }, [visible, activeIndex, playlist.length])
+
+    // 顶部轻提示与当前曲目小卡区域支持直接下拉，连贯推回封面主屏
+    const headerPanResponder = useMemo(
+      () =>
+        PanResponder.create({
+          onStartShouldSetPanResponder: () => false,
+          onMoveShouldSetPanResponderCapture: (_evt, gs) =>
+            gs.dy > 8 && Math.abs(gs.dy) > Math.abs(gs.dx) * 1.15,
+          onMoveShouldSetPanResponder: (_evt, gs) =>
+            gs.dy > 8 && Math.abs(gs.dy) > Math.abs(gs.dx) * 1.15,
+          onPanResponderTerminationRequest: () => false,
+          onPanResponderGrant: () => {
+            dragCallbacksRef.current.onDragDownStart?.()
+          },
+          onPanResponderMove: (_evt, gs) => {
+            if (gs.dy > 0) dragCallbacksRef.current.onDragDownMove?.(gs.dy)
+          },
+          onPanResponderRelease: (_evt, gs) => {
+            if (dragCallbacksRef.current.onDragDownEnd) {
+              dragCallbacksRef.current.onDragDownEnd(gs.dy, gs.vy)
+            } else if (gs.dy > 75 || gs.vy > 0.42) {
+              dragCallbacksRef.current.onClose()
+            }
+          },
+          onPanResponderTerminate: () => {
+            dragCallbacksRef.current.onDragDownEnd?.(0, 0)
+          },
+        }),
+      [],
     )
-  }, [playlist, playerMusicInfo.id])
 
-  useEffect(() => {
-    if (!visible || activeIndex < 0 || !playlist.length) return
-    const timer = setTimeout(() => {
-      try {
-        flatListRef.current?.scrollToIndex({
-          index: activeIndex,
-          viewPosition: 0.25,
-          animated: true,
-        })
-      } catch {}
-    }, 120)
-    return () => clearTimeout(timer)
-  }, [visible, activeIndex, playlist.length])
+    const handlePlayItem = useCallback(
+      (index: number) => {
+        if (!playerInfo.playerListId) return
+        void playList(playerInfo.playerListId, index)
+      },
+      [playerInfo.playerListId],
+    )
 
-  const headerPanResponder = useMemo(
-    () =>
-      PanResponder.create({
-        onStartShouldSetPanResponder: () => false,
-        onMoveShouldSetPanResponderCapture: (_evt, gs) => gs.dy > 8 && Math.abs(gs.dy) > Math.abs(gs.dx) * 1.15,
-        onMoveShouldSetPanResponder: (_evt, gs) => gs.dy > 8 && Math.abs(gs.dy) > Math.abs(gs.dx) * 1.15,
-        onPanResponderTerminationRequest: () => false,
-        onPanResponderMove: (_evt, gs) => {
-          if (gs.dy > 0) translateY.setValue(gs.dy)
-        },
-        onPanResponderRelease: (_evt, gs) => {
-          if (gs.dy > 85 || gs.vy > 0.45) {
-            onClose()
-          } else {
-            Animated.spring(translateY, {
-              toValue: 0,
-              damping: 24,
-              stiffness: 260,
-              useNativeDriver: true,
-            }).start()
-          }
-        },
-        onPanResponderTerminate: () => {
-          Animated.spring(translateY, {
-            toValue: 0,
-            damping: 24,
-            stiffness: 260,
-            useNativeDriver: true,
-          }).start()
-        },
-      }),
-    [translateY, onClose],
-  )
-
-  const handlePlayItem = useCallback(
-    (index: number) => {
-      if (!playerInfo.playerListId) return
-      void playList(playerInfo.playerListId, index)
-    },
-    [playerInfo.playerListId],
-  )
-
-  const resetQueueState = useCallback(async (listId: string) => {
-    clearTempPlayeList()
-    clearPlayedList()
-    await stop()
-    listAction.setTempListMeta({ id: '' })
-    setPlayMusicInfo(null, null)
-    if (listId === LIST_IDS.TEMP) {
-      await clearListMusics([LIST_IDS.TEMP])
-    } else {
-      await overwriteListMusics(LIST_IDS.TEMP, [])
-    }
-    refreshQueue(null)
-  }, [refreshQueue])
-
-  const handleRemoveItem = useCallback(
-    async (item: LX.Player.PlayMusic) => {
-      const listId = playerState.playInfo.playerListId
-      if (!isEditableQueueList(listId)) return
-      const id = 'progress' in item ? item.metadata.musicInfo.id : item.id
-      const currentList = getListMusicSync(listId)
-      const removedIndex = currentList.findIndex(entry => entry.id === id)
-      const remaining = currentList.filter(entry => entry.id !== id)
-      const isRemovingCurrent =
-        !playerState.playMusicInfo.isTempPlay &&
-        playerState.playMusicInfo.musicInfo?.id === id
-      const wasPlaying = playerState.isPlay
-
-      if (!remaining.length) {
-        await resetQueueState(listId)
-        toast(t('play_detail_queue_removed'))
-        return
-      }
-
-      if (listId === LIST_IDS.TEMP) {
-        if (isRemovingCurrent) {
-          const nextIdx = Math.min(Math.max(removedIndex, 0), remaining.length - 1)
-          if (!wasPlaying) await stop()
-          await removeListMusics(LIST_IDS.TEMP, [id])
-          if (wasPlaying) {
-            await playList(LIST_IDS.TEMP, nextIdx)
-          } else {
-            setPlayListId(LIST_IDS.TEMP)
-            setPlayMusicInfo(LIST_IDS.TEMP, remaining[nextIdx])
-          }
-        } else {
-          await removeListMusics(LIST_IDS.TEMP, [id])
-        }
-        refreshQueue(LIST_IDS.TEMP)
-      } else {
-        // 正在播放持久化自建/收藏歌单时，队列移除仅作用于临时播放队列，绝不修改用户原歌单。
+    const resetQueueState = useCallback(
+      async (listId: string) => {
+        clearTempPlayeList()
+        clearPlayedList()
+        await stop()
         listAction.setTempListMeta({ id: '' })
-        if (settingState.setting['player.togglePlayMethod'] === 'heartbeat') {
-          updateSetting({ 'player.togglePlayMethod': MUSIC_TOGGLE_MODE.listLoop })
-        }
-        if (isRemovingCurrent && !wasPlaying) await stop()
-        await overwriteListMusics(LIST_IDS.TEMP, remaining)
-        if (isRemovingCurrent) {
-          const nextIdx = Math.min(Math.max(removedIndex, 0), remaining.length - 1)
-          if (wasPlaying) {
-            await playList(LIST_IDS.TEMP, nextIdx)
-          } else {
-            setPlayListId(LIST_IDS.TEMP)
-            setPlayMusicInfo(LIST_IDS.TEMP, remaining[nextIdx])
-          }
+        setPlayMusicInfo(null, null)
+        if (listId === LIST_IDS.TEMP) {
+          await clearListMusics([LIST_IDS.TEMP])
         } else {
-          playerActions.setPlayMusicInfo(
-            LIST_IDS.TEMP,
-            playerState.playMusicInfo.musicInfo,
-            playerState.playMusicInfo.isTempPlay,
-          )
-          setPlayListId(LIST_IDS.TEMP)
-          updatePlayIndex()
+          await overwriteListMusics(LIST_IDS.TEMP, [])
         }
-        refreshQueue(LIST_IDS.TEMP)
-      }
-      toast(t('play_detail_queue_removed'))
-    },
-    [refreshQueue, resetQueueState, t],
-  )
+        refreshQueue(null)
+      },
+      [refreshQueue],
+    )
 
-  const handleClearQueue = useCallback(async () => {
-    const listId = playerState.playInfo.playerListId
-    if (!isEditableQueueList(listId) || !playlist.length) return
-    const ok = await confirmDialog({
-      message: t('play_detail_queue_clear_confirm'),
-      cancelButtonText: t('dialog_cancel'),
-      confirmButtonText: t('confirm_button_text'),
-    })
-    if (!ok) return
-    // 清空播放队列仅清空临时队列并停止播放器，绝不删除用户持久化歌单内容。
-    await resetQueueState(listId)
-  }, [playlist.length, resetQueueState, t])
+    const handleRemoveItem = useCallback(
+      async (item: LX.Player.PlayMusic) => {
+        const listId = playerState.playInfo.playerListId
+        if (!isEditableQueueList(listId)) return
+        const id = 'progress' in item ? item.metadata.musicInfo.id : item.id
+        const currentList = getListMusicSync(listId)
+        const removedIndex = currentList.findIndex(entry => entry.id === id)
+        const remaining = currentList.filter(entry => entry.id !== id)
+        const isRemovingCurrent =
+          !playerState.playMusicInfo.isTempPlay &&
+          playerState.playMusicInfo.musicInfo?.id === id
+        const wasPlaying = playerState.isPlay
 
-  const canEditQueue = isEditableQueueList(playerInfo.playerListId)
+        if (!remaining.length) {
+          await resetQueueState(listId)
+          toast(t('play_detail_queue_removed'))
+          return
+        }
 
-  const getItemLayout = useCallback(
-    (_data: unknown, index: number) => ({
-      length: ROW_HEIGHT,
-      offset: ROW_HEIGHT * index,
-      index,
-    }),
-    [],
-  )
+        if (listId === LIST_IDS.TEMP) {
+          if (isRemovingCurrent) {
+            const nextIdx = Math.min(Math.max(removedIndex, 0), remaining.length - 1)
+            if (!wasPlaying) await stop()
+            await removeListMusics(LIST_IDS.TEMP, [id])
+            if (wasPlaying) {
+              await playList(LIST_IDS.TEMP, nextIdx)
+            } else {
+              setPlayListId(LIST_IDS.TEMP)
+              setPlayMusicInfo(LIST_IDS.TEMP, remaining[nextIdx])
+            }
+          } else {
+            await removeListMusics(LIST_IDS.TEMP, [id])
+          }
+          refreshQueue(LIST_IDS.TEMP)
+        } else {
+          // 正在播放持久化自建/收藏歌单时，队列移除仅作用于临时播放队列，绝不修改用户原歌单。
+          listAction.setTempListMeta({ id: '' })
+          if (settingState.setting['player.togglePlayMethod'] === 'heartbeat') {
+            updateSetting({ 'player.togglePlayMethod': MUSIC_TOGGLE_MODE.listLoop })
+          }
+          if (isRemovingCurrent && !wasPlaying) await stop()
+          await overwriteListMusics(LIST_IDS.TEMP, remaining)
+          if (isRemovingCurrent) {
+            const nextIdx = Math.min(Math.max(removedIndex, 0), remaining.length - 1)
+            if (wasPlaying) {
+              await playList(LIST_IDS.TEMP, nextIdx)
+            } else {
+              setPlayListId(LIST_IDS.TEMP)
+              setPlayMusicInfo(LIST_IDS.TEMP, remaining[nextIdx])
+            }
+          } else {
+            playerActions.setPlayMusicInfo(
+              LIST_IDS.TEMP,
+              playerState.playMusicInfo.musicInfo,
+              playerState.playMusicInfo.isTempPlay,
+            )
+            setPlayListId(LIST_IDS.TEMP)
+            updatePlayIndex()
+          }
+          refreshQueue(LIST_IDS.TEMP)
+        }
+        toast(t('play_detail_queue_removed'))
+      },
+      [refreshQueue, resetQueueState, t],
+    )
 
-  const renderItem = useCallback(
-    ({ item, index }: { item: LX.Player.PlayMusic; index: number }) => {
-      const info = 'progress' in item ? item.metadata.musicInfo : item
-      const isPlaying = info.id === playerMusicInfo.id
-      return (
-        <View
-          style={[
-            styles.row,
-            isPlaying ? { backgroundColor: palette.surfaceGlassStrong } : null,
-          ]}
-        >
-          <TouchableOpacity
-            style={styles.rowMain}
-            activeOpacity={0.7}
-            onPress={() => handlePlayItem(index)}
+    const handleClearQueue = useCallback(async () => {
+      const listId = playerState.playInfo.playerListId
+      if (!isEditableQueueList(listId) || !playlist.length) return
+      const ok = await confirmDialog({
+        message: t('play_detail_queue_clear_confirm'),
+        cancelButtonText: t('dialog_cancel'),
+        confirmButtonText: t('confirm_button_text'),
+      })
+      if (!ok) return
+      // 清空播放队列仅清空临时队列并停止播放器，绝不删除用户持久化歌单内容。
+      await resetQueueState(listId)
+    }, [playlist.length, resetQueueState, t])
+
+    const canEditQueue = isEditableQueueList(playerInfo.playerListId)
+
+    const getItemLayout = useCallback(
+      (_data: unknown, index: number) => ({
+        length: ROW_HEIGHT,
+        offset: ROW_HEIGHT * index,
+        index,
+      }),
+      [],
+    )
+
+    // 无缩略图极简列表 + 同色系柔和当前曲目高亮 + 右侧 — 移除
+    const renderItem = useCallback(
+      ({ item, index }: { item: LX.Player.PlayMusic; index: number }) => {
+        const info = 'progress' in item ? item.metadata.musicInfo : item
+        const isPlaying = info.id === playerMusicInfo.id
+        return (
+          <View
+            style={[
+              styles.row,
+              isPlaying ? { backgroundColor: palette.surfaceGlassStrong } : null,
+            ]}
           >
-            <Image url={info.meta?.picUrl} style={styles.rowCover} />
-            <View style={styles.rowText}>
+            <TouchableOpacity
+              style={styles.rowMain}
+              activeOpacity={0.72}
+              onPress={() => handlePlayItem(index)}
+            >
               <Text
                 size={14}
-                color={isPlaying ? palette.accent : palette.textPrimary}
+                color={palette.textPrimary}
                 style={isPlaying ? styles.playingText : styles.songText}
                 numberOfLines={1}
               >
                 {info.name}
               </Text>
-              <Text
-                size={12}
-                color={isPlaying ? palette.accent : palette.textSecondary}
-                numberOfLines={1}
-              >
+              <Text size={11.5} color={palette.textSecondary} numberOfLines={1}>
                 {info.singer}
                 {info.meta?.albumName ? ` · ${info.meta.albumName}` : ''}
               </Text>
-            </View>
-          </TouchableOpacity>
-          {canEditQueue ? (
-            <TouchableOpacity
-              style={styles.removeBtn}
-              activeOpacity={0.65}
-              onPress={() => {
-                void handleRemoveItem(item)
-              }}
-            >
-              <SvgIcon name="close-x" size={16} color={palette.textMuted} />
             </TouchableOpacity>
-          ) : null}
-        </View>
-      )
-    },
-    [playerMusicInfo.id, palette, handlePlayItem, canEditQueue, handleRemoveItem],
-  )
-
-  if (!mounted) return null
-
-  return (
-    <Animated.View
-      style={[
-        StyleSheet.absoluteFill,
-        styles.overlay,
-        {
-          backgroundColor: palette.queueBg,
-          paddingTop: statusBarHeight + 6,
-          transform: [{ translateY }],
-        },
-      ]}
-    >
-      <View style={styles.dragArea} {...headerPanResponder.panHandlers}>
-        <View style={[styles.handleBar, { backgroundColor: palette.textMuted }]} />
-        <Text size={11} color={palette.textMuted} style={styles.swipeHint}>
-          {t('play_detail_queue_swipe_down')}
-        </Text>
-        <View style={[styles.headerRow, { borderBottomColor: palette.borderGlass }]}>
-          <View style={styles.titleWrap}>
-            <Text size={17} color={palette.textPrimary} style={styles.titleText}>
-              {t('play_detail_queue_title')}
-            </Text>
-            <Text size={12} color={palette.textSecondary}>
-              {activeIndex >= 0 ? `${activeIndex + 1} / ${playlist.length}` : `${playlist.length}`}
-            </Text>
+            {canEditQueue ? (
+              <TouchableOpacity
+                style={styles.removeBtn}
+                activeOpacity={0.65}
+                onPress={() => {
+                  void handleRemoveItem(item)
+                }}
+              >
+                <SvgIcon name="minus-line" size={18} color={palette.textMuted} />
+              </TouchableOpacity>
+            ) : null}
           </View>
-          <View style={styles.headerActions}>
-            <TouchableOpacity
-              activeOpacity={0.75}
-              onPress={() => {
-                void cyclePlayMode()
-              }}
+        )
+      },
+      [playerMusicInfo.id, palette, handlePlayItem, canEditQueue, handleRemoveItem],
+    )
+
+    const currentTrackSubtitle = [playerMusicInfo.singer, playerMusicInfo.album]
+      .filter(Boolean)
+      .join(' · ')
+
+    return (
+      <View style={[styles.container, { paddingTop: statusBarHeight + 8 }]}>
+        {/* 顶部拖拽返回区域：轻提示 + 当前曲目小卡 + 状态标题栏 */}
+        <View {...headerPanResponder.panHandlers}>
+          <TouchableOpacity activeOpacity={0.7} onPress={onClose} style={styles.swipeHintBtn}>
+            <Text size={11.5} color={palette.textMuted}>
+              {t('play_detail_queue_swipe_hint')}
+            </Text>
+          </TouchableOpacity>
+
+          <View style={styles.currentTrackCard}>
+            <View
               style={[
-                styles.modeChip,
-                { backgroundColor: palette.surfaceGlass, borderColor: palette.borderGlass },
+                styles.miniCoverWrap,
+                { backgroundColor: palette.surfaceGlass },
               ]}
             >
-              {playModeIcon.startsWith('svg:') ? (
-                <SvgIcon name={playModeIcon.slice(4)} size={14} color={palette.textPrimary} />
+              {playerMusicInfo.pic ? (
+                <Image url={playerMusicInfo.pic} style={styles.miniCover} />
               ) : (
-                <Icon name={playModeIcon} size={14} color={palette.textPrimary} />
+                <SvgIcon name="album-disc" size={20} color={palette.textSecondary} />
               )}
-              <Text size={12} color={palette.textPrimary} numberOfLines={1}>
-                {playModeLabel}
+            </View>
+            <View style={styles.currentTrackMeta}>
+              <Text size={14.5} color={palette.textPrimary} style={styles.playingText} numberOfLines={1}>
+                {playerMusicInfo.name || '天依音乐'}
               </Text>
-            </TouchableOpacity>
+              <Text size={11.5} color={palette.textSecondary} numberOfLines={1}>
+                {currentTrackSubtitle}
+              </Text>
+            </View>
+          </View>
+
+          <View style={styles.headerRow}>
+            <Text size={12} color={palette.textSecondary} style={styles.countText}>
+              {activeIndex >= 0 ? `${activeIndex + 1} / ${playlist.length}` : `0 / ${playlist.length}`}
+            </Text>
+            <Text size={13.5} color={palette.textPrimary} style={styles.headerTitle}>
+              {t('play_detail_queue_title')}
+            </Text>
             {canEditQueue && playlist.length > 0 ? (
               <TouchableOpacity
                 activeOpacity={0.7}
                 onPress={() => {
                   void handleClearQueue()
                 }}
-                style={styles.iconBtn}
+                style={styles.clearBtn}
               >
-                <SvgIcon name="trash" size={18} color={palette.textSecondary} />
+                <Text size={12} color={palette.textSecondary}>
+                  {t('play_detail_queue_clear')}
+                </Text>
               </TouchableOpacity>
-            ) : null}
-            <TouchableOpacity activeOpacity={0.7} onPress={onClose} style={styles.iconBtn}>
-              <SvgIcon name="chevron-down" size={20} color={palette.textPrimary} />
-            </TouchableOpacity>
+            ) : (
+              <View style={styles.clearBtn} />
+            )}
           </View>
         </View>
-      </View>
 
-      <FlatList
-        ref={flatListRef}
-        data={playlist}
-        renderItem={renderItem}
-        keyExtractor={(item, idx) => `${'progress' in item ? item.id : item.id}_${idx}`}
-        getItemLayout={getItemLayout}
-        initialNumToRender={16}
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.listContent}
-        ListEmptyComponent={
-          <View style={styles.emptyWrap}>
-            <Text size={14} color={palette.textSecondary}>
-              {t('play_detail_queue_empty')}
+        <FlatList
+          ref={flatListRef}
+          data={playlist}
+          renderItem={renderItem}
+          keyExtractor={(item, idx) => `${'progress' in item ? item.id : item.id}_${idx}`}
+          getItemLayout={getItemLayout}
+          initialNumToRender={16}
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={styles.listContent}
+          ListEmptyComponent={
+            <View style={styles.emptyWrap}>
+              <Text size={14} color={palette.textSecondary}>
+                {t('play_detail_queue_empty')}
+              </Text>
+            </View>
+          }
+        />
+
+        {/* 底部左下播放模式胶囊 + 右下返回封面 */}
+        <View style={styles.footerRow}>
+          <TouchableOpacity
+            activeOpacity={0.75}
+            onPress={() => {
+              void cyclePlayMode()
+            }}
+            style={[styles.modeChip, { backgroundColor: palette.surfaceGlass }]}
+          >
+            {playModeIcon.startsWith('svg:') ? (
+              <SvgIcon name={playModeIcon.slice(4)} size={15} color={palette.textPrimary} />
+            ) : (
+              <Icon name={playModeIcon} size={15} color={palette.textPrimary} />
+            )}
+            <Text size={12} color={palette.textPrimary} style={styles.modeLabel} numberOfLines={1}>
+              {playModeLabel}
             </Text>
-          </View>
-        }
-      />
-    </Animated.View>
-  )
-}))
+          </TouchableOpacity>
+
+          <TouchableOpacity activeOpacity={0.72} onPress={onClose} style={styles.backBtn}>
+            <Text size={12.5} color={palette.textSecondary}>
+              {t('play_detail_queue_back_cover')}
+            </Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+    )
+  },
+)
 
 const styles = createStyle({
-  overlay: {
-    zIndex: 40,
+  container: {
+    flex: 1,
+    paddingHorizontal: 20,
+    paddingBottom: 22,
   },
-  dragArea: {
+  swipeHintBtn: {
     alignItems: 'center',
+    paddingVertical: 8,
   },
-  handleBar: {
-    width: 38,
-    height: 4,
-    borderRadius: 2,
-    marginBottom: 6,
-  },
-  swipeHint: {
-    marginBottom: 8,
-  },
-  headerRow: {
-    width: '100%',
+  currentTrackCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 18,
-    paddingBottom: 12,
-    borderBottomWidth: 1,
+    gap: 12,
+    paddingVertical: 10,
   },
-  titleWrap: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    gap: 8,
-  },
-  titleText: {
-    fontWeight: '700',
-  },
-  headerActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  modeChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 14,
-    borderWidth: 1,
-  },
-  iconBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
+  miniCoverWrap: {
+    width: 44,
+    height: 44,
+    borderRadius: 11,
+    overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  listContent: {
-    paddingHorizontal: 12,
+  miniCover: {
+    width: '100%',
+    height: '100%',
+    borderRadius: 11,
+  },
+  currentTrackMeta: {
+    flex: 1,
+    gap: 2,
+  },
+  headerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
     paddingVertical: 10,
-    paddingBottom: 32,
+  },
+  countText: {
+    minWidth: 56,
+    fontVariant: ['tabular-nums'],
+  },
+  headerTitle: {
+    fontWeight: '600',
+  },
+  clearBtn: {
+    minWidth: 56,
+    alignItems: 'flex-end',
+    paddingVertical: 2,
+  },
+  listContent: {
+    paddingTop: 4,
+    paddingBottom: 16,
   },
   row: {
     height: ROW_HEIGHT,
     flexDirection: 'row',
     alignItems: 'center',
-    borderRadius: 12,
-    paddingLeft: 8,
-    paddingRight: 4,
+    borderRadius: 16,
+    paddingLeft: 14,
+    paddingRight: 6,
+    marginBottom: 4,
   },
   rowMain: {
     flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    height: '100%',
-  },
-  rowCover: {
-    width: 42,
-    height: 42,
-    borderRadius: 8,
-  },
-  rowText: {
-    flex: 1,
+    justifyContent: 'center',
     gap: 2,
+    height: '100%',
   },
   songText: {
     fontWeight: '500',
@@ -598,5 +494,26 @@ const styles = createStyle({
   emptyWrap: {
     paddingTop: 80,
     alignItems: 'center',
+  },
+  footerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingTop: 12,
+  },
+  modeChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 20,
+  },
+  modeLabel: {
+    fontWeight: '500',
+  },
+  backBtn: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
   },
 })

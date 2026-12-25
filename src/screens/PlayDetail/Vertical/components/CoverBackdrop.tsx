@@ -1,5 +1,15 @@
 import { createContext, memo, useContext, useEffect, useMemo, useRef, useState } from 'react'
-import { Animated, Easing, Image, Platform, requireNativeComponent, StyleSheet, UIManager, View, type ViewProps } from 'react-native'
+import {
+  Animated,
+  Easing,
+  Image,
+  Platform,
+  requireNativeComponent,
+  StyleSheet,
+  UIManager,
+  View,
+  type ViewProps,
+} from 'react-native'
 import Svg, { Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg'
 import { useTheme } from '@/store/theme/hook'
 import { useSettingValue } from '@/store/setting/hook'
@@ -11,6 +21,7 @@ import { extractCoverColors, type ExtractedCoverColors } from '@/utils/nativeMod
 interface FlowBackgroundNativeProps extends ViewProps {
   colors: string[]
   paused?: boolean
+  isLight?: boolean
 }
 
 const NativeFlowBackgroundView =
@@ -23,6 +34,7 @@ const extractedColorCache = new Map<string, ExtractedCoverColors>()
 const CoverColorsContext = createContext<ExtractedCoverColors | null>(null)
 
 export interface PlayDetailPalette {
+  isLightCover: boolean
   immersiveDark: boolean
   baseBg: string
   textPrimary: string
@@ -35,12 +47,10 @@ export interface PlayDetailPalette {
   trackBg: string
   trackBuffered: string
   trackFill: string
-  playBtnBg: string
-  playBtnIcon: string
-  queueBg: string
+  heartColor: string
+  starColor: string
 }
 
-// 兜底高质感宝石色流光（当无封面或原生提色未完成时使用，避免发灰平淡）
 const VIVID_FALLBACK_PALETTES: readonly ExtractedCoverColors[] = [
   {
     primary: '#1E6F9F',
@@ -48,6 +58,8 @@ const VIVID_FALLBACK_PALETTES: readonly ExtractedCoverColors[] = [
     accent: '#46C7FF',
     deep: '#0C1F33',
     highlight: '#7CD8FF',
+    inkPrimary: '#EEF6FF',
+    isLight: false,
   },
   {
     primary: '#9E3E67',
@@ -55,6 +67,8 @@ const VIVID_FALLBACK_PALETTES: readonly ExtractedCoverColors[] = [
     accent: '#FF75A0',
     deep: '#241022',
     highlight: '#FF9EC0',
+    inkPrimary: '#FFF0F6',
+    isLight: false,
   },
   {
     primary: '#B55A2F',
@@ -62,6 +76,8 @@ const VIVID_FALLBACK_PALETTES: readonly ExtractedCoverColors[] = [
     accent: '#FFA25B',
     deep: '#27130D',
     highlight: '#FFC28A',
+    inkPrimary: '#FFF5EE',
+    isLight: false,
   },
   {
     primary: '#1B7B6F',
@@ -69,6 +85,8 @@ const VIVID_FALLBACK_PALETTES: readonly ExtractedCoverColors[] = [
     accent: '#4CE0C6',
     deep: '#0B2224',
     highlight: '#7CEEE0',
+    inkPrimary: '#ECFFF9',
+    isLight: false,
   },
   {
     primary: '#5C43A8',
@@ -76,6 +94,8 @@ const VIVID_FALLBACK_PALETTES: readonly ExtractedCoverColors[] = [
     accent: '#9E82FF',
     deep: '#17112B',
     highlight: '#C2B0FF',
+    inkPrimary: '#F3F0FF',
+    isLight: false,
   },
 ] as const
 
@@ -88,14 +108,14 @@ const pickFallbackPalette = (seed: string): ExtractedCoverColors => {
   return VIVID_FALLBACK_PALETTES[hash % VIVID_FALLBACK_PALETTES.length]
 }
 
-const hexToRgba = (hex: string, alpha: number): string => {
+const hexToRgba = (hex: string, alpha: number, fallback = 'rgba(20, 26, 38, 1)'): string => {
   const clean = hex.replace('#', '')
-  if (clean.length !== 6) return `rgba(14, 20, 32, ${alpha})`
+  if (clean.length !== 6) return fallback
   const r = parseInt(clean.slice(0, 2), 16)
   const g = parseInt(clean.slice(2, 4), 16)
   const b = parseInt(clean.slice(4, 6), 16)
   if (Number.isNaN(r) || Number.isNaN(g) || Number.isNaN(b)) {
-    return `rgba(14, 20, 32, ${alpha})`
+    return fallback
   }
   return `rgba(${r}, ${g}, ${b}, ${alpha})`
 }
@@ -107,65 +127,90 @@ export const usePlayDetailPalette = (): PlayDetailPalette => {
   const coverColors = useContext(CoverColorsContext)
 
   return useMemo<PlayDetailPalette>(() => {
-    const useImmersiveDark = dynamicBg && !customBgPicPath
-    if (useImmersiveDark) {
-      const deep = coverColors?.deep || '#0d1b2c'
-      const highlight = coverColors?.highlight || '#7cd8ff'
+    const useAdaptiveFlow = dynamicBg && !customBgPicPath
+    if (useAdaptiveFlow) {
+      const isLightCover = Boolean(coverColors?.isLight)
+      if (isLightCover) {
+        const ink = coverColors?.inkPrimary || '#261C3D'
+        const fill = coverColors?.highlight || '#5A4A8A'
+        const base = coverColors?.deep || '#EAE3F4'
+        return {
+          isLightCover: true,
+          immersiveDark: false,
+          baseBg: base,
+          textPrimary: ink,
+          textSecondary: hexToRgba(ink, 0.62, 'rgba(38, 28, 61, 0.62)'),
+          textMuted: hexToRgba(ink, 0.42, 'rgba(38, 28, 61, 0.42)'),
+          accent: fill,
+          surfaceGlass: hexToRgba(ink, 0.065, 'rgba(38, 28, 61, 0.065)'),
+          surfaceGlassStrong: hexToRgba(ink, 0.13, 'rgba(38, 28, 61, 0.13)'),
+          borderGlass: hexToRgba(ink, 0.10, 'rgba(38, 28, 61, 0.10)'),
+          trackBg: hexToRgba(ink, 0.15, 'rgba(38, 28, 61, 0.15)'),
+          trackBuffered: hexToRgba(ink, 0.25, 'rgba(38, 28, 61, 0.25)'),
+          trackFill: fill,
+          heartColor: '#D6336C',
+          starColor: '#D97706',
+        }
+      }
+
+      const deep = coverColors?.deep || '#0D1B2C'
+      const ink = coverColors?.inkPrimary || '#EEF6FF'
+      const highlight = coverColors?.highlight || '#7CD8FF'
       return {
+        isLightCover: false,
         immersiveDark: true,
         baseBg: deep,
-        textPrimary: 'rgba(255, 255, 255, 0.97)',
-        textSecondary: 'rgba(255, 255, 255, 0.76)',
-        textMuted: 'rgba(255, 255, 255, 0.50)',
+        textPrimary: ink,
+        textSecondary: hexToRgba(ink, 0.72, 'rgba(238, 246, 255, 0.72)'),
+        textMuted: hexToRgba(ink, 0.44, 'rgba(238, 246, 255, 0.44)'),
         accent: highlight,
-        surfaceGlass: 'rgba(255, 255, 255, 0.12)',
-        surfaceGlassStrong: 'rgba(255, 255, 255, 0.21)',
-        borderGlass: 'rgba(255, 255, 255, 0.18)',
-        trackBg: 'rgba(255, 255, 255, 0.24)',
-        trackBuffered: 'rgba(255, 255, 255, 0.38)',
-        trackFill: 'rgba(255, 255, 255, 0.96)',
-        playBtnBg: 'rgba(255, 255, 255, 0.96)',
-        playBtnIcon: deep,
-        queueBg: hexToRgba(deep, 0.94),
+        surfaceGlass: 'rgba(255, 255, 255, 0.095)',
+        surfaceGlassStrong: 'rgba(255, 255, 255, 0.17)',
+        borderGlass: 'rgba(255, 255, 255, 0.14)',
+        trackBg: 'rgba(255, 255, 255, 0.18)',
+        trackBuffered: 'rgba(255, 255, 255, 0.30)',
+        trackFill: highlight,
+        heartColor: '#FF5C8D',
+        starColor: '#F5B942',
       }
     }
 
     if (theme.isDark) {
       return {
+        isLightCover: false,
         immersiveDark: true,
         baseBg: theme['c-content-background'],
         textPrimary: theme['c-font'],
         textSecondary: theme['c-font-label'],
         textMuted: 'rgba(255, 255, 255, 0.42)',
         accent: theme['c-primary'],
-        surfaceGlass: 'rgba(255, 255, 255, 0.09)',
+        surfaceGlass: 'rgba(255, 255, 255, 0.08)',
         surfaceGlassStrong: 'rgba(255, 255, 255, 0.15)',
         borderGlass: theme['c-border-background'],
         trackBg: 'rgba(255, 255, 255, 0.18)',
         trackBuffered: 'rgba(255, 255, 255, 0.30)',
         trackFill: theme['c-primary'],
-        playBtnBg: theme['c-primary'],
-        playBtnIcon: '#0c111a',
-        queueBg: 'rgba(15, 19, 27, 0.96)',
+        heartColor: '#FF5C8D',
+        starColor: '#F5B942',
       }
     }
 
     return {
+      isLightCover: true,
       immersiveDark: false,
       baseBg: theme['c-main-background'],
       textPrimary: theme['c-font'],
       textSecondary: theme['c-font-label'],
       textMuted: theme['c-450'],
       accent: theme['c-primary'],
-      surfaceGlass: 'rgba(255, 255, 255, 0.74)',
-      surfaceGlassStrong: 'rgba(255, 255, 255, 0.92)',
+      surfaceGlass: 'rgba(24, 35, 39, 0.06)',
+      surfaceGlassStrong: 'rgba(24, 35, 39, 0.12)',
       borderGlass: theme['c-border-background'],
       trackBg: theme['c-primary-light-300-alpha-800'],
       trackBuffered: theme['c-primary-light-400-alpha-700'],
       trackFill: theme['c-primary'],
-      playBtnBg: theme['c-primary'],
-      playBtnIcon: '#ffffff',
-      queueBg: 'rgba(249, 251, 253, 0.97)',
+      heartColor: '#D6336C',
+      starColor: '#D97706',
     }
   }, [dynamicBg, customBgPicPath, theme, coverColors])
 }
@@ -223,7 +268,7 @@ export default memo(({ children, paused = false }: { children: React.ReactNode; 
       return
     }
     let cancelled = false
-    void extractCoverColors(coverUrl).then((res) => {
+    void extractCoverColors(coverUrl).then(res => {
       if (cancelled) return
       if (!res) {
         setExtractedColors(null)
@@ -242,8 +287,9 @@ export default memo(({ children, paused = false }: { children: React.ReactNode; 
   }, [useAmbientCover, coverUrl])
 
   const activeColors = extractedColors ?? fallbackPalette
+  const isLightCover = Boolean(activeColors.isLight)
 
-  // 缓慢呼吸流光动效（仅在 JS SVG 兜底分支运行；原生 AGSL Shader 由 GPU 自主驱动）
+  // JS SVG 兜底动效（仅在原生 AGSL Shader 不可用时运行）
   const driftAnim = useRef(new Animated.Value(0)).current
   useEffect(() => {
     if (!useAmbientCover || NativeFlowBackgroundView || paused) return
@@ -309,16 +355,21 @@ export default memo(({ children, paused = false }: { children: React.ReactNode; 
           <View pointerEvents="none" style={StyleSheet.absoluteFill}>
             {NativeFlowBackgroundView ? (
               <>
-                {/* 1. 原生 Android GPU 液态流光 Shader（AGSL 域扭曲四色融合，切歌自动平滑过渡） */}
-                <NativeFlowBackgroundView colors={flowColors} paused={paused} style={StyleSheet.absoluteFill} />
-                {/* 2. 轻度封面散景纹理融合层，保留专辑封面真实光影质感而不发灰 */}
+                {/* 1. 原生 Android 13+ AGSL 自适应明暗液态流光 Shader */}
+                <NativeFlowBackgroundView
+                  colors={flowColors}
+                  isLight={isLightCover}
+                  paused={paused}
+                  style={StyleSheet.absoluteFill}
+                />
+                {/* 2. 极轻柔封面散景融合层：浅色封面柔和通透，深色封面丰富光影 */}
                 {imageSource ? (
                   <Image
                     source={imageSource}
-                    blurRadius={24}
+                    blurRadius={26}
                     resizeMode="cover"
                     style={[
-                      styles.ambientCoverVeil,
+                      isLightCover ? styles.ambientCoverVeilLight : styles.ambientCoverVeilDark,
                       {
                         width: width * 1.4,
                         height: height * 1.15,
@@ -328,64 +379,32 @@ export default memo(({ children, paused = false }: { children: React.ReactNode; 
                     ]}
                   />
                 ) : null}
-                {/* 3. 底部轻度同色系压暗，确保歌词与底部播控清晰可读 */}
-                <Svg width={width} height={height} style={StyleSheet.absoluteFill}>
-                  <Defs>
-                    <LinearGradient id={svgIds.current.scrim} x1="0" y1="0" x2="0" y2="1">
-                      <Stop offset="0" stopColor={activeColors.deep} stopOpacity="0.06" />
-                      <Stop offset="0.52" stopColor={activeColors.deep} stopOpacity="0.14" />
-                      <Stop offset="0.86" stopColor={activeColors.deep} stopOpacity="0.34" />
-                      <Stop offset="1" stopColor={activeColors.deep} stopOpacity="0.48" />
-                    </LinearGradient>
-                  </Defs>
-                  <Rect x="0" y="0" width={width} height={height} fill={`url(#${svgIds.current.scrim})`} />
-                </Svg>
+                {/* 3. 仅深色封面底部轻度同色系柔和过渡，浅色封面彻底不压暗 */}
+                {!isLightCover ? (
+                  <Svg width={width} height={height} style={StyleSheet.absoluteFill}>
+                    <Defs>
+                      <LinearGradient id={svgIds.current.scrim} x1="0" y1="0" x2="0" y2="1">
+                        <Stop offset="0" stopColor={activeColors.deep} stopOpacity="0.04" />
+                        <Stop offset="0.58" stopColor={activeColors.deep} stopOpacity="0.12" />
+                        <Stop offset="1" stopColor={activeColors.deep} stopOpacity="0.34" />
+                      </LinearGradient>
+                    </Defs>
+                    <Rect x="0" y="0" width={width} height={height} fill={`url(#${svgIds.current.scrim})`} />
+                  </Svg>
+                ) : null}
               </>
             ) : (
               <>
-                {/* JS SVG 兜底：封面主题色基底层 + 双层封面柔光 + 三层流光光斑 */}
                 <Svg width={width} height={height} style={StyleSheet.absoluteFill}>
                   <Defs>
                     <LinearGradient id={svgIds.current.base} x1="0" y1="0" x2="0.85" y2="1">
-                      <Stop offset="0" stopColor={activeColors.primary} stopOpacity="0.92" />
-                      <Stop offset="0.48" stopColor={activeColors.secondary} stopOpacity="0.82" />
+                      <Stop offset="0" stopColor={activeColors.primary} stopOpacity="0.96" />
+                      <Stop offset="0.52" stopColor={activeColors.secondary} stopOpacity="0.90" />
                       <Stop offset="1" stopColor={activeColors.deep} stopOpacity="1" />
                     </LinearGradient>
                   </Defs>
                   <Rect x="0" y="0" width={width} height={height} fill={`url(#${svgIds.current.base})`} />
                 </Svg>
-                {imageSource ? (
-                  <>
-                    <Image
-                      source={imageSource}
-                      blurRadius={20}
-                      resizeMode="cover"
-                      style={[
-                        styles.ambientCoverMain,
-                        {
-                          width: width * 1.45,
-                          height: height * 1.18,
-                          left: -width * 0.22,
-                          top: -height * 0.10,
-                        },
-                      ]}
-                    />
-                    <Image
-                      source={imageSource}
-                      blurRadius={28}
-                      resizeMode="cover"
-                      style={[
-                        styles.ambientCoverMirror,
-                        {
-                          width: width * 1.5,
-                          height: height * 1.1,
-                          left: -width * 0.25,
-                          top: height * 0.08,
-                        },
-                      ]}
-                    />
-                  </>
-                ) : null}
                 <Animated.View
                   style={[
                     StyleSheet.absoluteFill,
@@ -421,17 +440,6 @@ export default memo(({ children, paused = false }: { children: React.ReactNode; 
                     <Rect x="0" y="0" width={width} height={height} fill={`url(#${svgIds.current.orb3})`} />
                   </Svg>
                 </Animated.View>
-                <Svg width={width} height={height} style={StyleSheet.absoluteFill}>
-                  <Defs>
-                    <LinearGradient id={svgIds.current.scrim} x1="0" y1="0" x2="0" y2="1">
-                      <Stop offset="0" stopColor={activeColors.deep} stopOpacity="0.12" />
-                      <Stop offset="0.48" stopColor={activeColors.deep} stopOpacity="0.22" />
-                      <Stop offset="0.84" stopColor={activeColors.deep} stopOpacity="0.44" />
-                      <Stop offset="1" stopColor={activeColors.deep} stopOpacity="0.56" />
-                    </LinearGradient>
-                  </Defs>
-                  <Rect x="0" y="0" width={width} height={height} fill={`url(#${svgIds.current.scrim})`} />
-                </Svg>
               </>
             )}
           </View>
@@ -462,17 +470,12 @@ const styles = StyleSheet.create({
     flex: 1,
     overflow: 'hidden',
   },
-  ambientCoverVeil: {
+  ambientCoverVeilDark: {
     position: 'absolute',
-    opacity: 0.24,
+    opacity: 0.22,
   },
-  ambientCoverMain: {
+  ambientCoverVeilLight: {
     position: 'absolute',
-    opacity: 0.72,
-  },
-  ambientCoverMirror: {
-    position: 'absolute',
-    opacity: 0.36,
-    transform: [{ scaleX: -1 }, { scaleY: -1 }],
+    opacity: 0.11,
   },
 })

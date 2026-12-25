@@ -8,8 +8,14 @@ import { SvgIcon } from '@/components/common/SvgIcon'
 import Text from '@/components/common/Text'
 import { createStyle } from '@/utils/tools'
 import { BorderWidths } from '@/theme'
-import { PRIMARY_TABS, getPrimaryTabForNavId } from '../tabs'
-import { switchPrimaryTab } from '../Vertical/BottomTabBar'
+import {
+  DRAWER_CATEGORIES,
+  getDefaultNavIdForCategory,
+  getDrawerCategoryForNavId,
+  type DrawerCategoryId,
+} from '../tabs'
+import { setNavActiveId } from '@/core/common'
+import { setPendingSettingScreen } from '@/screens/Home/Views/Setting'
 
 const NAV_WIDTH = 72
 
@@ -18,7 +24,16 @@ export default memo(() => {
   const t = useI18n()
   const navActiveId = useNavActiveId()
   const statusBarHeight = useStatusbarHeight()
-  const activeTab = getPrimaryTabForNavId(navActiveId)
+  const activeCat = getDrawerCategoryForNavId(navActiveId)
+
+  const handleSelect = (catId: DrawerCategoryId) => {
+    if (catId === 'setting') {
+      setPendingSettingScreen(null)
+      setNavActiveId('nav_setting')
+      return
+    }
+    setNavActiveId(getDefaultNavIdForCategory(catId))
+  }
 
   return (
     <View
@@ -34,12 +49,12 @@ export default memo(() => {
       </View>
 
       <View style={styles.list}>
-        {PRIMARY_TABS.map(tab => {
-          const selected = activeTab === tab.id
+        {DRAWER_CATEGORIES.map(cat => {
+          const selected = activeCat === cat.id
           const color = selected ? theme['c-primary-font'] : theme['c-font-label']
           return (
             <TouchableOpacity
-              key={tab.id}
+              key={cat.id}
               activeOpacity={0.75}
               accessibilityRole="tab"
               accessibilityState={{ selected }}
@@ -47,11 +62,11 @@ export default memo(() => {
                 styles.item,
                 selected ? { backgroundColor: theme['c-primary-background-hover'] } : null,
               ]}
-              onPress={() => switchPrimaryTab(tab.id, navActiveId)}
+              onPress={() => handleSelect(cat.id)}
             >
-              <SvgIcon name={tab.icon.slice(4)} size={20} color={color} />
+              <SvgIcon name={cat.icon} size={20} color={color} />
               <Text size={11} color={color} style={selected ? styles.activeLabel : undefined}>
-                {t(tab.labelKey)}
+                {t(cat.labelKey)}
               </Text>
             </TouchableOpacity>
           )

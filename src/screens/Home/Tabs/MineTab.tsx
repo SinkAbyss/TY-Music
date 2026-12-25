@@ -201,7 +201,7 @@ const styles = createStyle({
   content: {
     paddingHorizontal: 14,
     paddingTop: 8,
-    paddingBottom: 24,
+    paddingBottom: 96,
     gap: 14,
   },
   profileCard: {

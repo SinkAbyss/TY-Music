@@ -22,6 +22,7 @@ import VideoPlayerManager from "@/components/VideoPlayerManager.tsx";
 import GlobalSearchSuggestions from '@/components/GlobalSearchSuggestions';
 import StartupGreeting from '@/components/StartupGreeting';
 import { getBackTargetNavId } from './tabs'
+import { handleHomeOverlayBackPress, openHomePlayerOverlay } from './Vertical/homeOverlayBridge'
 interface Props {
   componentId: string
 }
@@ -34,7 +35,9 @@ export default ({ componentId }: Props) => {
     setComponentId(COMPONENT_IDS.home, componentId)
 
     if (settingState.setting['player.startupPushPlayDetailScreen']) {
-      navigations.pushPlayDetailScreen(componentId, true)
+      if (!openHomePlayerOverlay(false)) {
+        navigations.pushPlayDetailScreen(componentId, true)
+      }
     }
 
     const handleGlobalSearch = (text: string) => {
@@ -54,6 +57,10 @@ export default ({ componentId }: Props) => {
     useCallback(() => {
       if (commonState.componentIds.length > 1) {
         return false;
+      }
+
+      if (handleHomeOverlayBackPress()) {
+        return true
       }
 
       // 如果当前在设置页面，让设置页面的返回逻辑优先处理

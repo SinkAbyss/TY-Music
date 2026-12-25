@@ -29,8 +29,36 @@ final class CoverColorExtractor {
   private static final int HUE_BINS = 24;
   private static final int MAX_HTTP_BYTES = 4 * 1024 * 1024;
   private static final ExecutorService EXECUTOR = Executors.newFixedThreadPool(2);
-  private static final LruCache<String, String[]> CACHE = new LruCache<>(64);
+  private static final LruCache<String, PaletteResult> CACHE = new LruCache<>(64);
   private static final AtomicInteger LATEST_REQ_ID = new AtomicInteger(0);
+
+  private static final class PaletteResult {
+    final String primary;
+    final String secondary;
+    final String accent;
+    final String deep;
+    final String highlight;
+    final String inkPrimary;
+    final boolean isLight;
+
+    PaletteResult(
+      String primary,
+      String secondary,
+      String accent,
+      String deep,
+      String highlight,
+      String inkPrimary,
+      boolean isLight
+    ) {
+      this.primary = primary;
+      this.secondary = secondary;
+      this.accent = accent;
+      this.deep = deep;
+      this.highlight = highlight;
+      this.inkPrimary = inkPrimary;
+      this.isLight = isLight;
+    }
+  }
 
   private CoverColorExtractor() {}
 
@@ -40,7 +68,7 @@ final class CoverColorExtractor {
       return;
     }
     final String uri = rawUri.trim();
-    final String[] cached = CACHE.get(uri);
+    final PaletteResult cached = CACHE.get(uri);
     if (cached != null) {
       promise.resolve(toMap(cached));
       return;
@@ -52,7 +80,7 @@ final class CoverColorExtractor {
         promise.resolve(null);
         return;
       }
-      String[] recheck = CACHE.get(uri);
+      PaletteResult recheck = CACHE.get(uri);
       if (recheck != null) {
         promise.resolve(toMap(recheck));
         return;
@@ -64,7 +92,7 @@ final class CoverColorExtractor {
           promise.resolve(null);
           return;
         }
-        String[] palette = computeFluidPalette(bitmap);
+        PaletteResult palette = computeFluidPalette(bitmap);
         if (palette != null) {
           CACHE.put(uri, palette);
           promise.resolve(toMap(palette));
@@ -81,13 +109,15 @@ final class CoverColorExtractor {
     });
   }
 
-  private static WritableMap toMap(String[] palette) {
+  private static WritableMap toMap(PaletteResult palette) {
     WritableMap map = Arguments.createMap();
-    map.putString("primary", palette[0]);
-    map.putString("secondary", palette[1]);
-    map.putString("accent", palette[2]);
-    map.putString("deep", palette[3]);
-    map.putString("highlight", palette[4]);
+    map.putString("primary", palette.primary);
+    map.putString("secondary", palette.secondary);
+    map.putString("accent", palette.accent);
+    map.putString("deep", palette.deep);
+    map.putString("highlight", palette.highlight);
+    map.putString("inkPrimary", palette.inkPrimary);
+    map.putBoolean("isLight", palette.isLight);
     return map;
   }
 
@@ -245,7 +275,7 @@ final class CoverColorExtractor {
     }
   }
 
-  private static String[] computeFluidPalette(Bitmap bitmap) {
+  private static PaletteResult computeFluidPalette(Bitmap bitmap) {
     int width = bitmap.getWidth();
     int height = bitmap.getHeight();
     int[] pixels = new int[width * height];
@@ -260,26 +290,31 @@ final class CoverColorExtractor {
 
     float[] hsv = new float[3];
     double totalChromaticWeight = 0;
-    double grayValSum = 0;
+    double lumaSum = 0;
+    int brightPixels = 0;
     int validPixels = 0;
 
     for (int color : pixels) {
       if (Color.alpha(color) < 128) continue;
       validPixels++;
+      double luma =
+        (0.299 * Color.red(color) + 0.587 * Color.green(color) + 0.114 * Color.blue(color)) / 255.0;
+      lumaSum += luma;
+      if (luma > 0.66) brightPixels++;
+
       Color.colorToHSV(color, hsv);
       float h = hsv[0];
       float s = hsv[1];
       float v = hsv[2];
-      grayValSum += v;
 
       // 跳过极暗噪点与近纯白无色像素，保留有色彩倾向的区域
-      if (v < 0.08f || s < 0.10f || (s < 0.16f && v > 0.92f)) continue;
+      if (v < 0.08f || s < 0.09f || (s < 0.12f && v > 0.94f)) continue;
 
       int bin = ((int) Math.floor(h / (360.0 / HUE_BINS))) % HUE_BINS;
       if (bin < 0) bin += HUE_BINS;
 
-      double valFactor = 1.0 - Math.min(0.75, Math.abs(v - 0.58) * 1.15);
-      double weight = Math.pow(s, 1.35) * (0.35 + 0.65 * valFactor);
+      double valFactor = 1.0 - Math.min(0.70, Math.abs(v - 0.62) * 1.10);
+      double weight = Math.pow(s, 1.30) * (0.38 + 0.62 * valFactor);
       double rad = Math.toRadians(h);
 
       binScore[bin] += weight;
@@ -291,17 +326,33 @@ final class CoverColorExtractor {
       totalChromaticWeight += weight;
     }
 
-    // 近似黑白/低饱和封面：输出高级冷银蓝调流光，避免发灰发脏
+    double avgLuma = validPixels > 0 ? lumaSum / validPixels : 0.35;
+    double brightRatio = validPixels > 0 ? brightPixels / (double) validPixels : 0.0;
+    boolean isLight = avgLuma >= 0.54 || (avgLuma >= 0.46 && brightRatio >= 0.46);
+
+    // 近似黑白/低饱和封面：按明暗自适应生成通透浅银或深邃冷蓝调
     if (validPixels == 0 || totalChromaticWeight < validPixels * 0.015) {
-      double avgV = validPixels > 0 ? grayValSum / validPixels : 0.4;
-      float baseHue = avgV > 0.55 ? 212f : 222f;
-      return new String[] {
+      float baseHue = isLight ? 212f : 222f;
+      if (isLight) {
+        return new PaletteResult(
+          hsvToHex(baseHue, 0.12f, 0.93f),
+          hsvToHex((baseHue + 24f) % 360f, 0.14f, 0.91f),
+          hsvToHex((baseHue + 340f) % 360f, 0.16f, 0.95f),
+          hsvToHex(baseHue, 0.10f, 0.89f),
+          hsvToHex(baseHue, 0.46f, 0.48f),
+          hsvToHex(baseHue, 0.36f, 0.22f),
+          true
+        );
+      }
+      return new PaletteResult(
         hsvToHex(baseHue, 0.36f, 0.46f),
         hsvToHex((baseHue + 28f) % 360f, 0.32f, 0.38f),
         hsvToHex((baseHue + 340f) % 360f, 0.42f, 0.56f),
         hsvToHex(baseHue, 0.34f, 0.14f),
-        hsvToHex(baseHue, 0.45f, 0.88f)
-      };
+        hsvToHex(baseHue, 0.45f, 0.88f),
+        hsvToHex(baseHue, 0.08f, 0.97f),
+        false
+      );
     }
 
     int primaryBin = findBestBin(binScore, -1, -1);
@@ -318,7 +369,7 @@ final class CoverColorExtractor {
       secondarySat = (float) (binSat[secondaryBin] / Math.max(binWeight[secondaryBin], 1e-6));
       secondaryVal = (float) (binVal[secondaryBin] / Math.max(binWeight[secondaryBin], 1e-6));
     } else {
-      secondaryHue = (primaryHue + 36f) % 360f;
+      secondaryHue = (primaryHue + 34f) % 360f;
       secondarySat = primarySat;
       secondaryVal = primaryVal;
     }
@@ -330,18 +381,30 @@ final class CoverColorExtractor {
       accentHue = binHue(accentBin, binHueSin, binHueCos);
       accentSat = (float) (binSat[accentBin] / Math.max(binWeight[accentBin], 1e-6));
     } else {
-      accentHue = (primaryHue + 328f) % 360f;
-      accentSat = Math.min(0.90f, primarySat * 1.15f);
+      accentHue = (primaryHue + 332f) % 360f;
+      accentSat = Math.min(0.85f, primarySat * 1.10f);
     }
 
-    // 提纯色彩层次：对齐椒盐流光风格，主色鲜活、辅色错落呼应、高光饱满、底色深邃带色相
-    String primaryHex = hsvToHex(primaryHue, clamp(primarySat * 1.28f, 0.58f, 0.92f), clamp(primaryVal * 1.08f, 0.52f, 0.76f));
-    String secondaryHex = hsvToHex(secondaryHue, clamp(secondarySat * 1.25f, 0.54f, 0.90f), clamp(secondaryVal * 1.02f, 0.45f, 0.70f));
-    String accentHex = hsvToHex(accentHue, clamp(accentSat * 1.30f, 0.62f, 0.95f), 0.78f);
-    String deepHex = hsvToHex(primaryHue, clamp(primarySat * 1.05f, 0.48f, 0.78f), 0.19f);
-    String highlightHex = hsvToHex(primaryHue, clamp(primarySat * 0.68f, 0.38f, 0.70f), 0.97f);
+    if (isLight) {
+      // 浅色/亮调封面：通透柔和的浅彩漫射流光 + 同色系深油墨（不压黑、不发脏）
+      String primaryHex = hsvToHex(primaryHue, clamp(primarySat * 0.48f, 0.16f, 0.30f), 0.94f);
+      String secondaryHex = hsvToHex(secondaryHue, clamp(secondarySat * 0.46f, 0.15f, 0.28f), 0.93f);
+      String accentHex = hsvToHex(accentHue, clamp(accentSat * 0.52f, 0.18f, 0.34f), 0.95f);
+      String deepHex = hsvToHex(primaryHue, clamp(primarySat * 0.34f, 0.10f, 0.22f), 0.90f);
+      String highlightHex = hsvToHex(primaryHue, clamp(primarySat * 0.92f, 0.42f, 0.68f), 0.52f);
+      String inkHex = hsvToHex(primaryHue, clamp(primarySat * 0.85f, 0.38f, 0.62f), 0.25f);
+      return new PaletteResult(primaryHex, secondaryHex, accentHex, deepHex, highlightHex, inkHex, true);
+    }
 
-    return new String[] { primaryHex, secondaryHex, accentHex, deepHex, highlightHex };
+    // 深色/暗调封面：深邃饱满流光 + 同色系柔和亮油墨
+    String primaryHex = hsvToHex(primaryHue, clamp(primarySat * 1.24f, 0.56f, 0.90f), clamp(primaryVal * 1.06f, 0.48f, 0.72f));
+    String secondaryHex = hsvToHex(secondaryHue, clamp(secondarySat * 1.20f, 0.52f, 0.88f), clamp(secondaryVal * 1.00f, 0.42f, 0.66f));
+    String accentHex = hsvToHex(accentHue, clamp(accentSat * 1.26f, 0.58f, 0.92f), 0.74f);
+    String deepHex = hsvToHex(primaryHue, clamp(primarySat * 1.05f, 0.46f, 0.76f), 0.17f);
+    String highlightHex = hsvToHex(primaryHue, clamp(primarySat * 0.66f, 0.36f, 0.68f), 0.96f);
+    String inkHex = hsvToHex(primaryHue, clamp(primarySat * 0.14f, 0.05f, 0.12f), 0.98f);
+
+    return new PaletteResult(primaryHex, secondaryHex, accentHex, deepHex, highlightHex, inkHex, false);
   }
 
   private static int findBestBin(double[] scores, int excludeA, int excludeB) {

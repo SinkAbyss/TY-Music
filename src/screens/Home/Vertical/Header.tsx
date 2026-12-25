@@ -4,35 +4,38 @@ import { useTheme } from '@/store/theme/hook'
 import { useNavActiveId, useStatusbarHeight } from '@/store/common/hook'
 import { useI18n } from '@/lang'
 import { createStyle } from '@/utils/tools'
+import FrostedGlass from '@/components/common/FrostedGlass'
 import { SvgIcon } from '@/components/common/SvgIcon'
 import Text from '@/components/common/Text'
 import StatusBar from '@/components/common/StatusBar'
-import { scaleSizeH } from '@/utils/pixelRatio'
-import { HEADER_HEIGHT } from '@/config/constant'
 import commonState from '@/store/common/state'
 import { setNavActiveId } from '@/core/common'
 import SearchTypeSelector from '@/screens/Home/Views/Search/SearchTypeSelector'
 import {
-  PRIMARY_TABS,
+  DRAWER_CATEGORIES,
   getBackTargetNavId,
-  getPrimaryTabForNavId,
-  isOverlayNavId,
+  getDrawerCategoryForNavId,
+  isHeaderBackNavId,
 } from '../tabs'
 
-const TAB_LABEL_KEY = new Map(PRIMARY_TABS.map(tab => [tab.id, tab.labelKey] as const))
+export const FLOATING_HEADER_BAR_HEIGHT = 54
 
-export default memo(() => {
+const CATEGORY_LABEL_KEY = new Map(
+  DRAWER_CATEGORIES.map(cat => [cat.id, cat.labelKey] as const),
+)
+
+export default memo(({ onToggleDrawer }: { onToggleDrawer?: () => void }) => {
   const theme = useTheme()
   const navId = useNavActiveId()
   const t = useI18n()
   const statusBarHeight = useStatusbarHeight()
 
-  const isOverlay = isOverlayNavId(navId)
+  const showBack = isHeaderBackNavId(navId)
   const isSearchPage = navId === 'nav_search'
-  const activeTab = getPrimaryTabForNavId(navId)
+  const activeCat = getDrawerCategoryForNavId(navId)
 
-  const title = activeTab
-    ? t(TAB_LABEL_KEY.get(activeTab)!)
+  const title = activeCat
+    ? t(CATEGORY_LABEL_KEY.get(activeCat)!)
     : t(navId as Parameters<typeof t>[0])
 
   const handleOpenSearch = useCallback(() => {
@@ -48,26 +51,42 @@ export default memo(() => {
     <>
       <StatusBar />
       <View
-        style={{
-          ...styles.container,
-          height: scaleSizeH(HEADER_HEIGHT + 6) + statusBarHeight,
-          paddingTop: statusBarHeight,
-        }}
+        pointerEvents="box-none"
+        style={[
+          styles.container,
+          {
+            paddingTop: statusBarHeight + 6,
+            height: statusBarHeight + FLOATING_HEADER_BAR_HEIGHT,
+          },
+        ]}
       >
-        <View style={styles.left}>
-          {isOverlay ? (
+        <View style={styles.left} pointerEvents="box-none">
+          {showBack ? (
             <TouchableOpacity
-              style={styles.backBtn}
+              activeOpacity={0.78}
               onPress={handleBack}
               accessibilityRole="button"
               accessibilityLabel={t('back')}
             >
-              <SvgIcon name="back-arrow" size={22} color={theme['c-font']} />
+              <FrostedGlass cornerRadius={20} style={styles.circleBtn}>
+                <SvgIcon name="back-arrow" size={20} color={theme['c-font']} />
+              </FrostedGlass>
             </TouchableOpacity>
-          ) : null}
+          ) : (
+            <TouchableOpacity
+              activeOpacity={0.78}
+              onPress={onToggleDrawer}
+              accessibilityRole="button"
+              accessibilityLabel={t('drawer_open_menu')}
+            >
+              <FrostedGlass cornerRadius={20} style={styles.circleBtn}>
+                <SvgIcon name="menu-hamburger" size={19} color={theme['c-font']} />
+              </FrostedGlass>
+            </TouchableOpacity>
+          )}
           <Text
-            style={isOverlay ? styles.overlayTitle : styles.tabTitle}
-            size={isOverlay ? 18 : 20}
+            style={showBack ? styles.overlayTitle : styles.tabTitle}
+            size={showBack ? 17 : 18}
             numberOfLines={1}
           >
             {title}
@@ -76,14 +95,16 @@ export default memo(() => {
 
         {isSearchPage ? (
           <SearchTypeSelector />
-        ) : !isOverlay ? (
+        ) : !showBack ? (
           <TouchableOpacity
-            style={styles.searchBtn}
+            activeOpacity={0.78}
             onPress={handleOpenSearch}
             accessibilityRole="button"
             accessibilityLabel={t('nav_search')}
           >
-            <SvgIcon name="search-glass" size={21} color={theme['c-font']} />
+            <FrostedGlass cornerRadius={20} style={styles.circleBtn}>
+              <SvgIcon name="search-glass" size={19} color={theme['c-font']} />
+            </FrostedGlass>
           </TouchableOpacity>
         ) : null}
       </View>
@@ -93,38 +114,33 @@ export default memo(() => {
 
 const styles = createStyle({
   container: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 12,
-    zIndex: 10,
+    paddingHorizontal: 14,
+    zIndex: 18,
   },
   left: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    height: '100%',
+    gap: 12,
   },
-  backBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
+  circleBtn: {
+    width: 40,
+    height: 40,
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: 4,
+    elevation: 3,
   },
   tabTitle: {
-    paddingLeft: 6,
     fontWeight: '700',
   },
   overlayTitle: {
     fontWeight: '600',
-  },
-  searchBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
 })

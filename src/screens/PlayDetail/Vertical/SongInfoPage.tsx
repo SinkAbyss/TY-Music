@@ -160,11 +160,11 @@ export default memo(({ onOpenSetting }: { onOpenSetting: () => void }) => {
     return t('song_info_duration_hour', { count: (seconds / 3600).toFixed(1) })
   }
 
+  // 无硬描边的同色系柔和半透明卡片
   const cardStyle = [
     styles.glassCard,
     {
       backgroundColor: palette.surfaceGlass,
-      borderColor: palette.borderGlass,
     },
   ]
 
@@ -227,7 +227,6 @@ export default memo(({ onOpenSetting }: { onOpenSetting: () => void }) => {
                 styles.quickTile,
                 {
                   backgroundColor: isCoverSpin ? palette.surfaceGlassStrong : 'transparent',
-                  borderColor: isCoverSpin ? palette.accent : palette.borderGlass,
                 },
               ]}
             >
@@ -244,7 +243,6 @@ export default memo(({ onOpenSetting }: { onOpenSetting: () => void }) => {
                 styles.quickTile,
                 {
                   backgroundColor: desktopLyricEnabled ? palette.surfaceGlassStrong : 'transparent',
-                  borderColor: desktopLyricEnabled ? palette.accent : palette.borderGlass,
                 },
               ]}
             >
@@ -261,7 +259,6 @@ export default memo(({ onOpenSetting }: { onOpenSetting: () => void }) => {
                 styles.quickTile,
                 {
                   backgroundColor: timeInfo.active ? palette.surfaceGlassStrong : 'transparent',
-                  borderColor: timeInfo.active ? palette.accent : palette.borderGlass,
                 },
               ]}
             >
@@ -274,12 +271,7 @@ export default memo(({ onOpenSetting }: { onOpenSetting: () => void }) => {
             <TouchableOpacity
               activeOpacity={0.75}
               onPress={onOpenSetting}
-              style={[
-                styles.quickTile,
-                {
-                  borderColor: palette.borderGlass,
-                },
-              ]}
+              style={styles.quickTile}
             >
               <SvgIcon name="sliders" size={18} color={palette.textPrimary} />
               <Text size={12} color={palette.textPrimary} numberOfLines={1}>
@@ -413,8 +405,7 @@ const styles = createStyle({
     gap: 14,
   },
   glassCard: {
-    borderRadius: 18,
-    borderWidth: 1,
+    borderRadius: 20,
     padding: 16,
     gap: 10,
   },
@@ -450,8 +441,7 @@ const styles = createStyle({
     gap: 8,
     paddingHorizontal: 12,
     paddingVertical: 11,
-    borderRadius: 12,
-    borderWidth: 1,
+    borderRadius: 14,
   },
   infoRow: {
     flexDirection: 'row',

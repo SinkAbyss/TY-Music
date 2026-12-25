@@ -3,6 +3,7 @@ import { AppState, BackHandler, FlatList, Linking, PermissionsAndroid, Platform,
 import RNFetchBlob from 'rn-fetch-blob'
 import Text from '@/components/common/Text'
 import Image from '@/components/common/Image'
+import FrostedGlass from '@/components/common/FrostedGlass'
 import { SvgIcon } from '@/components/common/SvgIcon'
 import FileSelect, { type FileSelectType } from '@/components/common/FileSelect'
 import Button from '../Setting/components/Button'
@@ -19,7 +20,7 @@ import { overwriteListMusics, setActiveList } from '@/core/list'
 import listAction from '@/store/list/action'
 import { playList } from '@/core/player/player'
 import { clearPlayedList } from '@/core/player/playedList'
-import { LIST_IDS } from '@/config/constant'
+import { LIST_IDS, MUSIC_TOGGLE_MODE } from '@/config/constant'
 import { createStyle, getRowInfo, toast } from '@/utils/tools'
 import MusicListItem from '../Mylist/MusicList/ListItem'
 import { usePlayMusicInfo } from '@/store/player/hook'
@@ -66,9 +67,10 @@ export default memo(() => {
     setPermissionState(next)
   }, [])
   const [managePaths, setManagePaths] = useState(false)
-  const [playing, setPlaying] = useState(false)
+  const playingRef = useRef(false)
   const [viewMode, setViewMode] = useState<LocalViewMode>('songs')
   const [selectedGroupKey, setSelectedGroupKey] = useState<string | null>(null)
+  const songListRef = useRef<FlatList<LocalMusicEntry>>(null)
 
   useEffect(() => {
     askedPermission.current = false
@@ -235,9 +237,9 @@ export default memo(() => {
   )
 
   // 使用临时播放列表保留本地音源类型，支持按扫描顺序或当前分组连续播放。
-  const playEntries = async (targetEntries: LocalMusicEntry[], index: number, listKey = 'local_music') => {
-    if (playing || !targetEntries.length) return
-    setPlaying(true)
+  const playEntries = useCallback(async (targetEntries: LocalMusicEntry[], index: number, listKey = 'local_music') => {
+    if (playingRef.current || !targetEntries.length) return
+    playingRef.current = true
     try {
       await overwriteListMusics(LIST_IDS.TEMP, targetEntries.map(entry => entry.musicInfo))
       listAction.setTempListMeta({ id: listKey })
@@ -247,20 +249,43 @@ export default memo(() => {
     } catch (error) {
       toast(error instanceof Error ? error.message : '本地音乐播放失败')
     } finally {
-      setPlaying(false)
+      playingRef.current = false
     }
-  }
+  }, [])
 
   const displayedEntries = selectedGroup ? selectedGroup.entries : entries
 
+  const currentPlayingIndex = useMemo(() => {
+    const playingId = playMusicInfo.musicInfo?.id
+    if (!playingId || !displayedEntries.length) return -1
+    return displayedEntries.findIndex(entry => entry.musicInfo.id === playingId)
+  }, [displayedEntries, playMusicInfo.musicInfo?.id])
+
+  const handleShufflePlay = useCallback(() => {
+    if (!displayedEntries.length) return
+    const randomIdx = Math.floor(Math.random() * displayedEntries.length)
+    updateSetting({ 'player.togglePlayMethod': MUSIC_TOGGLE_MODE.random })
+    void playEntries(
+      displayedEntries,
+      randomIdx,
+      selectedGroup ? `local_music_${selectedGroup.key}` : 'local_music',
+    )
+  }, [displayedEntries, selectedGroup, playEntries])
+
+  const handleLocatePlaying = useCallback(() => {
+    if (currentPlayingIndex < 0) return
+    try {
+      songListRef.current?.scrollToIndex({
+        index: currentPlayingIndex,
+        viewPosition: 0.3,
+        animated: true,
+      })
+    } catch {}
+  }, [currentPlayingIndex])
+
+  const showFloatingSongCapsules = viewMode === 'songs' || Boolean(selectedGroup)
+
   return <View style={styles.container}>
-    <View style={styles.toolbar}>
-      <Text size={13} color={theme['c-font-label']}>本地音乐 · {entries.length} 首</Text>
-      <View style={styles.toolbarActions}>
-        <Button disabled={loading} onPress={() => { void scan(true) }}>{loading ? (entries.length ? '检查更新中…' : '扫描中…') : '重新扫描'}</Button>
-        <Button onPress={() => setManagePaths(!managePaths)}>{managePaths ? '收起目录' : `管理目录 (${paths.length})`}</Button>
-      </View>
-    </View>
     <View style={[styles.modeBar, { borderBottomColor: theme['c-border-background'] }]}>
       {viewModes.map(mode => {
         const selected = viewMode === mode.id
@@ -312,75 +337,194 @@ export default memo(() => {
         </View>
       ) : null}
     </View>}
-    {viewMode !== 'songs' && !selectedGroup ? (
-      <FlatList
-        data={groups}
-        keyExtractor={item => item.key}
-        refreshing={loading}
-        onRefresh={() => { void scan(true) }}
-        ListEmptyComponent={<Text style={styles.empty}>{loading ? '正在扫描本地音乐…' : '暂无本地音乐，可在管理目录中添加音乐文件夹'}</Text>}
-        renderItem={({ item }) => (
-          <TouchableOpacity
-            activeOpacity={0.75}
-            style={[styles.groupRow, { borderBottomColor: theme['c-border-background'] }]}
-            onPress={() => setSelectedGroupKey(item.key)}
-          >
-            {item.pic ? (
-              <Image url={item.pic} style={styles.groupCover} />
-            ) : (
-              <View style={[styles.groupIconWrap, { backgroundColor: theme['c-button-background'] }]}>
-                <SvgIcon
-                  name={viewMode === 'folders' ? 'folder' : viewMode === 'artists' ? 'artist' : 'album-disc'}
-                  size={20}
-                  color={theme['c-primary-font']}
-                />
+    <View style={styles.listStage}>
+      {viewMode !== 'songs' && !selectedGroup ? (
+        <FlatList
+          data={groups}
+          keyExtractor={item => item.key}
+          refreshing={loading}
+          onRefresh={() => { void scan(true) }}
+          contentContainerStyle={styles.listContentWithTopCapsules}
+          ListEmptyComponent={<Text style={styles.empty}>{loading ? '正在扫描本地音乐…' : '暂无本地音乐，可在管理目录中添加音乐文件夹'}</Text>}
+          renderItem={({ item }) => (
+            <TouchableOpacity
+              activeOpacity={0.75}
+              style={[styles.groupRow, { borderBottomColor: theme['c-border-background'] }]}
+              onPress={() => setSelectedGroupKey(item.key)}
+            >
+              {item.pic ? (
+                <Image url={item.pic} style={styles.groupCover} />
+              ) : (
+                <View style={[styles.groupIconWrap, { backgroundColor: theme['c-button-background'] }]}>
+                  <SvgIcon
+                    name={viewMode === 'folders' ? 'folder' : viewMode === 'artists' ? 'artist' : 'album-disc'}
+                    size={20}
+                    color={theme['c-primary-font']}
+                  />
+                </View>
+              )}
+              <View style={styles.groupInfo}>
+                <Text size={15} numberOfLines={1}>{item.title}</Text>
+                <Text size={12} color={theme['c-font-label']} numberOfLines={1}>
+                  {item.subtitle ? `${item.count} 首 · ${item.subtitle}` : `${item.count} 首`}
+                </Text>
               </View>
-            )}
-            <View style={styles.groupInfo}>
-              <Text size={15} numberOfLines={1}>{item.title}</Text>
-              <Text size={12} color={theme['c-font-label']} numberOfLines={1}>
-                {item.subtitle ? `${item.count} 首 · ${item.subtitle}` : `${item.count} 首`}
+              <SvgIcon name="chevron-right" size={16} color={theme['c-font-label']} />
+            </TouchableOpacity>
+          )}
+        />
+      ) : (
+        <>
+          {selectedGroup ? (
+            <TouchableOpacity
+              activeOpacity={0.75}
+              style={[styles.groupHeader, { borderBottomColor: theme['c-border-background'] }]}
+              onPress={() => setSelectedGroupKey(null)}
+            >
+              <SvgIcon name="back-arrow" size={18} color={theme['c-primary-font']} />
+              <Text size={14} color={theme['c-primary-font']} style={styles.groupHeaderTitle} numberOfLines={1}>
+                {selectedGroup.title} ({selectedGroup.count})
               </Text>
-            </View>
-            <SvgIcon name="chevron-right" size={16} color={theme['c-font-label']} />
-          </TouchableOpacity>
-        )}
-      />
-    ) : (
-      <>
-        {selectedGroup ? (
+            </TouchableOpacity>
+          ) : null}
+          <FlatList
+            ref={songListRef}
+            data={displayedEntries}
+            keyExtractor={entry => entry.musicInfo.id}
+            refreshing={loading}
+            onRefresh={() => { void scan(true) }}
+            contentContainerStyle={styles.listContentWithTopCapsules}
+            onScrollToIndexFailed={() => {}}
+            ListEmptyComponent={<Text style={styles.empty}>{loading ? '正在扫描本地音乐…' : '暂无本地音乐，可在管理目录中添加音乐文件夹'}</Text>}
+            renderItem={({ item, index }) => <MusicListItem
+              item={item.musicInfo} index={index}
+              activeIndex={playMusicInfo.musicInfo?.id === item.musicInfo.id ? index : -1}
+              onPress={(_musicInfo, itemIndex) => { void playEntries(displayedEntries, itemIndex, selectedGroup ? `local_music_${selectedGroup.key}` : 'local_music') }}
+              selectedList={[]} rowInfo={getRowInfo('single')}
+              isShowAlbumName={isShowAlbumName} isShowInterval={isShowInterval}
+              showCover hideMenu showSource={false} qualityTag={getQualityTag(item, t)}
+            />}
+          />
+        </>
+      )}
+
+      {/* 列表顶部悬浮实时毛玻璃操作胶囊：滚动列表从胶囊下方虚化穿过 */}
+      <View pointerEvents="box-none" style={styles.floatingCapsuleBar}>
+        <TouchableOpacity
+          activeOpacity={0.78}
+          disabled={!displayedEntries.length}
+          onPress={handleShufflePlay}
+          accessibilityRole="button"
+          accessibilityLabel={t('local_shuffle_play')}
+        >
+          <FrostedGlass cornerRadius={18} style={styles.capsulePill}>
+            <SvgIcon name="shuffle" size={15} color={theme['c-font']} />
+            <Text size={12.5} style={styles.capsuleText}>
+              {displayedEntries.length}
+            </Text>
+          </FrostedGlass>
+        </TouchableOpacity>
+
+        <FrostedGlass cornerRadius={18} style={styles.capsuleGroup}>
           <TouchableOpacity
             activeOpacity={0.75}
-            style={[styles.groupHeader, { borderBottomColor: theme['c-border-background'] }]}
-            onPress={() => setSelectedGroupKey(null)}
+            disabled={loading}
+            onPress={() => { void scan(true) }}
+            style={styles.capsuleSubBtn}
           >
-            <SvgIcon name="back-arrow" size={18} color={theme['c-primary-font']} />
-            <Text size={14} color={theme['c-primary-font']} style={styles.groupHeaderTitle} numberOfLines={1}>
-              {selectedGroup.title} ({selectedGroup.count})
+            <SvgIcon name="refresh-cw" size={14} color={theme['c-font']} />
+            <Text size={12} color={theme['c-font']}>
+              {loading ? '扫描中' : '刷新'}
             </Text>
           </TouchableOpacity>
-        ) : null}
-        <FlatList data={displayedEntries} keyExtractor={entry => entry.musicInfo.id}
-          refreshing={loading} onRefresh={() => { void scan(true) }}
-          ListEmptyComponent={<Text style={styles.empty}>{loading ? '正在扫描本地音乐…' : '暂无本地音乐，可在管理目录中添加音乐文件夹'}</Text>}
-          renderItem={({ item, index }) => <MusicListItem
-            item={item.musicInfo} index={index}
-            activeIndex={playMusicInfo.musicInfo?.id === item.musicInfo.id ? index : -1}
-            onPress={(_musicInfo, itemIndex) => { void playEntries(displayedEntries, itemIndex, selectedGroup ? `local_music_${selectedGroup.key}` : 'local_music') }}
-            selectedList={[]} rowInfo={getRowInfo('single')}
-            isShowAlbumName={isShowAlbumName} isShowInterval={isShowInterval}
-            showCover hideMenu showSource={false} qualityTag={getQualityTag(item, t)}
-          />} />
-      </>
-    )}
+          <View style={[styles.capsuleDivider, { backgroundColor: theme['c-border-background'] }]} />
+          <TouchableOpacity
+            activeOpacity={0.75}
+            onPress={() => setManagePaths(!managePaths)}
+            style={styles.capsuleSubBtn}
+          >
+            <SvgIcon name="folder" size={14} color={theme['c-font']} />
+            <Text size={12} color={theme['c-font']}>
+              {managePaths ? '收起' : `目录(${paths.length})`}
+            </Text>
+          </TouchableOpacity>
+        </FrostedGlass>
+      </View>
+
+      {/* 右下定位当前播放悬浮毛玻璃圆钮 */}
+      {showFloatingSongCapsules && currentPlayingIndex >= 0 ? (
+        <TouchableOpacity
+          activeOpacity={0.8}
+          onPress={handleLocatePlaying}
+          accessibilityRole="button"
+          accessibilityLabel={t('local_locate_playing')}
+          style={styles.locateBtnWrap}
+        >
+          <FrostedGlass cornerRadius={20} style={styles.locateBtn}>
+            <SvgIcon name="locate-target" size={18} color={theme['c-font']} />
+          </FrostedGlass>
+        </TouchableOpacity>
+      ) : null}
+    </View>
     <FileSelect ref={fileSelect} />
   </View>
 })
 
 const styles = createStyle({
   container: { flex: 1 },
-  toolbar: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8, paddingHorizontal: 14, paddingVertical: 8 },
-  toolbarActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  listStage: { flex: 1, position: 'relative' },
+  listContentWithTopCapsules: { paddingTop: 52, paddingBottom: 96 },
+  floatingCapsuleBar: {
+    position: 'absolute',
+    top: 8,
+    left: 14,
+    right: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    zIndex: 10,
+  },
+  capsulePill: {
+    height: 36,
+    paddingHorizontal: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+    elevation: 3,
+  },
+  capsuleGroup: {
+    height: 36,
+    paddingHorizontal: 6,
+    flexDirection: 'row',
+    alignItems: 'center',
+    elevation: 3,
+  },
+  capsuleSubBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 8,
+    height: '100%',
+  },
+  capsuleDivider: {
+    width: 1,
+    height: 14,
+    opacity: 0.6,
+  },
+  capsuleText: { fontWeight: '600' },
+  locateBtnWrap: {
+    position: 'absolute',
+    right: 16,
+    bottom: 88,
+    zIndex: 12,
+  },
+  locateBtn: {
+    width: 40,
+    height: 40,
+    alignItems: 'center',
+    justifyContent: 'center',
+    elevation: 4,
+  },
   modeBar: { flexDirection: 'row', paddingHorizontal: 14, borderBottomWidth: 1, gap: 18 },
   modeBtn: { paddingVertical: 8, paddingHorizontal: 2 },
   modeActiveText: { fontWeight: '600' },

@@ -54,7 +54,7 @@ export default function NavList({ selected, onSelect, compact }: Props) {
 }
 
 const styles = createStyle({
-  menu: { paddingHorizontal: 14, paddingTop: 12, paddingBottom: 18 },
+  menu: { paddingHorizontal: 14, paddingTop: 12, paddingBottom: 96 },
   rail: { paddingVertical: 12 },
   group: { marginBottom: 16 },
   heading: { marginLeft: 12, marginBottom: 7 },

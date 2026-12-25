@@ -127,6 +127,8 @@ export interface ExtractedCoverColors {
   accent: string
   deep: string
   highlight: string
+  inkPrimary?: string
+  isLight?: boolean
 }
 
 export const extractCoverColors = async (uri: string): Promise<ExtractedCoverColors | null> => {

@@ -25,7 +25,7 @@ export default function Vertical({ selected, onSelect, onBack }: LayoutProps) {
             <Icon name="chevron-left" size={18} color={theme['c-primary-font']} />
             <Text size={15} color={theme['c-primary-font']} style={{ marginLeft: 4 }}>{t('nav_setting')}</Text>
           </TouchableOpacity>
-          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 15, paddingBottom: 24 }}>
+          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 15, paddingBottom: 96 }}>
             <Main id={selected} />
           </ScrollView>
         </View>

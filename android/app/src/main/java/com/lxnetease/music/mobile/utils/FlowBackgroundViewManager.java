@@ -44,4 +44,9 @@ public class FlowBackgroundViewManager extends SimpleViewManager<FlowBackgroundV
   public void setPaused(FlowBackgroundView view, boolean paused) {
     view.setPaused(paused);
   }
+
+  @ReactProp(name = "isLight", defaultBoolean = false)
+  public void setIsLight(FlowBackgroundView view, boolean isLight) {
+    view.setIsLight(isLight);
+  }
 }

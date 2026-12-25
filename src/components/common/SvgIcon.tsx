@@ -337,6 +337,111 @@ const TrashIcon = ({ size, color }: { size: number; color: string }) => (
   </Svg>
 )
 
+const MenuHamburgerIcon = ({ size, color }: { size: number; color: string }) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+    <Path d="M4.5 7h15M4.5 12h15M4.5 17h15" stroke={color} strokeWidth="1.9" strokeLinecap="round" />
+  </Svg>
+)
+
+const SunIcon = ({ size, color }: { size: number; color: string }) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+    <Circle cx="12" cy="12" r="4.2" stroke={color} strokeWidth="1.85" />
+    <Path
+      d="M12 2.5v2.2M12 19.3v2.2M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6"
+      stroke={color}
+      strokeWidth="1.85"
+      strokeLinecap="round"
+    />
+  </Svg>
+)
+
+const MoonIcon = ({ size, color }: { size: number; color: string }) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+    <Path
+      d="M20.2 13.6A8.4 8.4 0 1 1 10.4 3.8a6.8 6.8 0 0 0 9.8 9.8z"
+      stroke={color}
+      strokeWidth="1.85"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </Svg>
+)
+
+const ShuffleIcon = ({ size, color }: { size: number; color: string }) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+    <Path d="M16 4h4v4M4 19l16-15M20 16v4h-4M15 15l5 5M4 5l5 5" stroke={color} strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />
+  </Svg>
+)
+
+const LocateTargetIcon = ({ size, color }: { size: number; color: string }) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+    <Circle cx="12" cy="12" r="5" stroke={color} strokeWidth="1.85" />
+    <Circle cx="12" cy="12" r="1.4" fill={color} />
+    <Path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3" stroke={color} strokeWidth="1.85" strokeLinecap="round" />
+  </Svg>
+)
+
+const StarOutlineIcon = ({ size, color }: { size: number; color: string }) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+    <Path
+      d="M12 3.2l2.7 5.5 6.1.9-4.4 4.3 1 6.1L12 17.1 6.6 20l1-6.1-4.4-4.3 6.1-.9L12 3.2z"
+      stroke={color}
+      strokeWidth="1.8"
+      strokeLinejoin="round"
+    />
+  </Svg>
+)
+
+const StarFilledIcon = ({ size, color }: { size: number; color: string }) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+    <Path
+      d="M12 3.2l2.7 5.5 6.1.9-4.4 4.3 1 6.1L12 17.1 6.6 20l1-6.1-4.4-4.3 6.1-.9L12 3.2z"
+      fill={color}
+    />
+  </Svg>
+)
+
+const MinusLineIcon = ({ size, color }: { size: number; color: string }) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+    <Path d="M6 12h12" stroke={color} strokeWidth="2" strokeLinecap="round" />
+  </Svg>
+)
+
+const LyricLinesIcon = ({ size, color }: { size: number; color: string }) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+    <Path d="M4.5 6.5h15M4.5 12h11.5M4.5 17.5h8" stroke={color} strokeWidth="1.85" strokeLinecap="round" />
+  </Svg>
+)
+
+const InfoCircleIcon = ({ size, color }: { size: number; color: string }) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+    <Circle cx="12" cy="12" r="8.8" stroke={color} strokeWidth="1.75" />
+    <Path d="M12 15.8v-4.2" stroke={color} strokeWidth="1.85" strokeLinecap="round" />
+    <Circle cx="12" cy="8.2" r="1.05" fill={color} />
+  </Svg>
+)
+
+const PlusCircleIcon = ({ size, color }: { size: number; color: string }) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+    <Circle cx="12" cy="12" r="8.8" stroke={color} strokeWidth="1.75" />
+    <Path d="M12 8.2v7.6M8.2 12h7.6" stroke={color} strokeWidth="1.85" strokeLinecap="round" />
+  </Svg>
+)
+
+const RefreshCwIcon = ({ size, color }: { size: number; color: string }) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+    <Path d="M20 11a8 8 0 1 0 2 5.3" stroke={color} strokeWidth="1.85" strokeLinecap="round" />
+    <Path d="M20 5v6h-6" stroke={color} strokeWidth="1.85" strokeLinecap="round" strokeLinejoin="round" />
+  </Svg>
+)
+
+const PlayModeLoopIcon = ({ size, color }: { size: number; color: string }) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+    <Path d="M17 3l3.5 3.5L17 10M4 11V9a3.5 3.5 0 0 1 3.5-3.5h13" stroke={color} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+    <Path d="M7 21l-3.5-3.5L7 14M20 13v2a3.5 3.5 0 0 1-3.5 3.5h-13" stroke={color} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+  </Svg>
+)
+
 export const SvgIcon = memo(({ name, size = 15, rawSize, color = '#000' }: SvgIconProps) => {
   const finalSize = rawSize ?? scaleSizeW(size)
 
@@ -401,6 +506,32 @@ export const SvgIcon = memo(({ name, size = 15, rawSize, color = '#000' }: SvgIc
       return <CloseXIcon size={finalSize} color={color} />
     case 'trash':
       return <TrashIcon size={finalSize} color={color} />
+    case 'menu-hamburger':
+      return <MenuHamburgerIcon size={finalSize} color={color} />
+    case 'sun':
+      return <SunIcon size={finalSize} color={color} />
+    case 'moon':
+      return <MoonIcon size={finalSize} color={color} />
+    case 'shuffle':
+      return <ShuffleIcon size={finalSize} color={color} />
+    case 'locate-target':
+      return <LocateTargetIcon size={finalSize} color={color} />
+    case 'star-outline':
+      return <StarOutlineIcon size={finalSize} color={color} />
+    case 'star-filled':
+      return <StarFilledIcon size={finalSize} color={color} />
+    case 'minus-line':
+      return <MinusLineIcon size={finalSize} color={color} />
+    case 'lyric-lines':
+      return <LyricLinesIcon size={finalSize} color={color} />
+    case 'info-circle':
+      return <InfoCircleIcon size={finalSize} color={color} />
+    case 'plus-circle':
+      return <PlusCircleIcon size={finalSize} color={color} />
+    case 'refresh-cw':
+      return <RefreshCwIcon size={finalSize} color={color} />
+    case 'play-mode':
+      return <PlayModeLoopIcon size={finalSize} color={color} />
     default:
       return null
   }

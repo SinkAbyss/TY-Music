@@ -1,12 +1,23 @@
 import { type NAV_ID_Type } from '@/config/constant'
 
 export type PrimaryTabId = 'discover' | 'netease' | 'library' | 'mine'
+export type DrawerCategoryId = PrimaryTabId | 'setting'
 export type StartupTabSetting = 'last' | PrimaryTabId
 
 export interface PrimaryTabConfig {
   id: PrimaryTabId
   labelKey: 'tab_discover' | 'tab_netease' | 'tab_library' | 'tab_mine'
   icon: 'svg:tab-discover' | 'svg:tab-netease' | 'svg:tab-library' | 'svg:tab-mine'
+  defaultNavId: NAV_ID_Type
+  navIds: readonly NAV_ID_Type[]
+}
+
+export interface DrawerCategoryConfig {
+  id: DrawerCategoryId
+  group: 'main' | 'secondary'
+  labelKey: 'tab_discover' | 'tab_netease' | 'tab_library' | 'tab_mine' | 'tab_setting'
+  icon: 'tab-discover' | 'tab-netease' | 'tab-library' | 'tab-mine' | 'settings-gear'
+  accentColor: string
   defaultNavId: NAV_ID_Type
   navIds: readonly NAV_ID_Type[]
 }
@@ -42,9 +53,63 @@ export const PRIMARY_TABS: readonly PrimaryTabConfig[] = [
   },
 ] as const
 
+export const DRAWER_CATEGORIES: readonly DrawerCategoryConfig[] = [
+  {
+    id: 'discover',
+    group: 'main',
+    labelKey: 'tab_discover',
+    icon: 'tab-discover',
+    accentColor: '#2EB872',
+    defaultNavId: 'nav_daily_rec',
+    navIds: ['nav_daily_rec', 'nav_songlist', 'nav_top'],
+  },
+  {
+    id: 'netease',
+    group: 'main',
+    labelKey: 'tab_netease',
+    icon: 'tab-netease',
+    accentColor: '#E54D42',
+    defaultNavId: 'nav_my_playlist',
+    navIds: ['nav_my_playlist', 'nav_liked_songs', 'nav_followed_artists', 'nav_subscribed_albums'],
+  },
+  {
+    id: 'library',
+    group: 'main',
+    labelKey: 'tab_library',
+    icon: 'tab-library',
+    accentColor: '#3B82F6',
+    defaultNavId: 'nav_local_music',
+    navIds: ['nav_local_music', 'nav_love', 'nav_download'],
+  },
+  {
+    id: 'mine',
+    group: 'secondary',
+    labelKey: 'tab_mine',
+    icon: 'tab-mine',
+    accentColor: '#F59E0B',
+    defaultNavId: 'nav_mine',
+    navIds: ['nav_mine'],
+  },
+  {
+    id: 'setting',
+    group: 'secondary',
+    labelKey: 'tab_setting',
+    icon: 'settings-gear',
+    accentColor: '#10B981',
+    defaultNavId: 'nav_setting',
+    navIds: ['nav_setting'],
+  },
+] as const
+
 export const OVERLAY_NAV_IDS = new Set<NAV_ID_Type>([
   'nav_search',
   'nav_setting',
+  'nav_listening_rank',
+  'nav_play_history',
+])
+
+export const HEADER_BACK_NAV_IDS = new Set<NAV_ID_Type>([
+  'nav_search',
   'nav_listening_rank',
   'nav_play_history',
 ])
@@ -56,6 +121,8 @@ const MINE_OVERLAY_IDS = new Set<NAV_ID_Type>([
 
 const NAV_TO_TAB = new Map<NAV_ID_Type, PrimaryTabId>()
 const TAB_MAP = new Map<PrimaryTabId, PrimaryTabConfig>()
+const NAV_TO_DRAWER = new Map<NAV_ID_Type, DrawerCategoryId>()
+const DRAWER_MAP = new Map<DrawerCategoryId, DrawerCategoryConfig>()
 
 for (const tab of PRIMARY_TABS) {
   TAB_MAP.set(tab.id, tab)
@@ -64,16 +131,35 @@ for (const tab of PRIMARY_TABS) {
   }
 }
 
+for (const cat of DRAWER_CATEGORIES) {
+  DRAWER_MAP.set(cat.id, cat)
+  for (const navId of cat.navIds) {
+    NAV_TO_DRAWER.set(navId, cat.id)
+  }
+}
+
 export function isOverlayNavId(id: NAV_ID_Type): boolean {
   return OVERLAY_NAV_IDS.has(id)
+}
+
+export function isHeaderBackNavId(id: NAV_ID_Type): boolean {
+  return HEADER_BACK_NAV_IDS.has(id)
 }
 
 export function getPrimaryTabForNavId(id: NAV_ID_Type): PrimaryTabId | null {
   return NAV_TO_TAB.get(id) ?? null
 }
 
+export function getDrawerCategoryForNavId(id: NAV_ID_Type): DrawerCategoryId | null {
+  return NAV_TO_DRAWER.get(id) ?? null
+}
+
 export function getDefaultNavIdForTab(tab: PrimaryTabId): NAV_ID_Type {
   return (TAB_MAP.get(tab) ?? PRIMARY_TABS[0]).defaultNavId
+}
+
+export function getDefaultNavIdForCategory(category: DrawerCategoryId): NAV_ID_Type {
+  return (DRAWER_MAP.get(category) ?? DRAWER_CATEGORIES[0]).defaultNavId
 }
 
 export function normalizePrimaryNavId(id: string | null | undefined): NAV_ID_Type {

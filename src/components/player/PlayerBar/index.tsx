@@ -7,7 +7,8 @@ import PlayInfo from './components/PlayInfo'
 import ControlBtn from './components/ControlBtn'
 import { createStyle } from '@/utils/tools'
 import { useTheme } from '@/store/theme/hook'
-import { Icon } from '@/components/common/Icon'
+import FrostedGlass from '@/components/common/FrostedGlass'
+import { SvgIcon } from '@/components/common/SvgIcon'
 import { navigations } from '@/navigation'
 import commonState from '@/store/common/state'
 import { usePlayerMusicInfo } from '@/store/player/hook'
@@ -69,29 +70,24 @@ export default memo(({ componentId, isHome = false }: { componentId?: string; is
 
   const playerComponent = useMemo(
     () => (
-      <View
-        style={{
-          ...styles.container,
-          backgroundColor: theme['c-content-background'],
-          borderTopColor: theme['c-border-background'],
-        }}
-        {...panResponder.panHandlers}
-      >
-        <MiniProgressBar />
+      <View style={styles.outerWrap} {...panResponder.panHandlers}>
+        <FrostedGlass cornerRadius={28} blurRadius={18} style={styles.container}>
+          <MiniProgressBar />
 
-        <TouchableOpacity style={styles.left} onPress={handleNavigate} onLongPress={handleLongPress} activeOpacity={0.8}>
-          <Pic isHome={isHome} />
-          <View style={styles.center}>
-            <Title isHome={isHome} />
-            <PlayInfo isHome={isHome} />
-          </View>
-        </TouchableOpacity>
-        <View style={styles.right}>
-          <ControlBtn />
-          <TouchableOpacity style={styles.menuBtn} onPress={handleShowPlaylist}>
-            <Icon name="menu" color={theme['c-button-font']} size={22} />
+          <TouchableOpacity style={styles.left} onPress={handleNavigate} onLongPress={handleLongPress} activeOpacity={0.8}>
+            <Pic isHome={isHome} />
+            <View style={styles.center}>
+              <Title isHome={isHome} />
+              <PlayInfo isHome={isHome} />
+            </View>
           </TouchableOpacity>
-        </View>
+          <View style={styles.right}>
+            <ControlBtn />
+            <TouchableOpacity style={styles.menuBtn} onPress={handleShowPlaylist}>
+              <SvgIcon name="queue-list" color={theme['c-button-font']} size={20} />
+            </TouchableOpacity>
+          </View>
+        </FrostedGlass>
       </View>
     ),
     [theme, isHome, handleShowPlaylist, panResponder.panHandlers],
@@ -106,17 +102,20 @@ export default memo(({ componentId, isHome = false }: { componentId?: string; is
 })
 
 const styles = createStyle({
+  outerWrap: {
+    paddingHorizontal: 12,
+    paddingBottom: 10,
+    paddingTop: 4,
+  },
   container: {
     width: '100%',
-    paddingVertical: 7,
+    height: 58,
+    paddingVertical: 5,
     paddingLeft: 10,
     paddingRight: 4,
-    borderTopWidth: 1,
-    borderTopLeftRadius: 14,
-    borderTopRightRadius: 14,
     flexDirection: 'row',
     alignItems: 'center',
-    elevation: 4,
+    elevation: 5,
   },
   left: {
     flexGrow: 1,
