@@ -21,11 +21,12 @@ import ListMusicMultiAdd, {
   type MusicMultiAddModalType as ListAddMultiType,
 } from '@/components/MusicMultiAddModal'
 import {createStyle, toast} from '@/utils/tools'
-import { type LayoutChangeEvent, View } from 'react-native'
+import { SongFilterContext } from '@/components/songFilter'
+import { useActiveListId } from '@/store/list/hook'
+import { useInlineSearch } from '../../../InlineSearch'
+import { View } from 'react-native'
 import ActiveList, { type ActiveListType } from './ActiveList'
 import MultipleModeBar, { type SelectMode, type MultipleModeBarType } from './MultipleModeBar'
-import ListSearchBar, { type ListSearchBarType } from './ListSearchBar'
-import ListMusicSearch, { type ListMusicSearchType } from './ListMusicSearch'
 import MusicPositionModal, { type MusicPositionModalType } from './MusicPositionModal'
 import MetadataEditModal, {
   type MetadataEditType,
@@ -42,10 +43,10 @@ import SimilarSongsModal, { type SimilarSongsModalType } from '@/components/Simi
 
 export default () => {
   const activeListRef = useRef<ActiveListType>(null)
-  const listMusicSearchRef = useRef<ListMusicSearchType>(null)
+  const activeListId = useActiveListId()
+  const { bar, open, query, close } = useInlineSearch(true, undefined, activeListId)
   const listRef = useRef<ListType>(null)
   const multipleModeBarRef = useRef<MultipleModeBarType>(null)
-  const listSearchBarRef = useRef<ListSearchBarType>(null)
   const listMusicAddRef = useRef<ListMusicAddType>(null)
   const listMusicMultiAddRef = useRef<ListAddMultiType>(null)
   const musicPositionModalRef = useRef<MusicPositionModalType>(null)
@@ -57,9 +58,6 @@ export default () => {
   const listMenuRef = useRef<ListMenuType>(null)
   const musicToggleModalRef = useRef<MusicToggleModalType>(null)
   const similarSongsModalRef = useRef<SimilarSongsModalType>(null)
-  const layoutHeightRef = useRef<number>(0)
-  const isShowMultipleModeBar = useRef(false)
-  const isShowSearchBarModeBar = useRef(false)
   const selectedInfoRef = useRef<SelectInfo>()
 
   const showCover = useSettingValue('list.isShowCover');
@@ -68,20 +66,14 @@ export default () => {
   }, [showCover]);
 
   const hancelMultiSelect = useCallback(() => {
-    if (isShowSearchBarModeBar.current) {
-      multipleModeBarRef.current?.setVisibleBar(false)
-    } else activeListRef.current?.setVisibleBar(false)
-    isShowMultipleModeBar.current = true
+    activeListRef.current?.setVisibleBar(false)
     multipleModeBarRef.current?.show()
     listRef.current?.setIsMultiSelectMode(true)
   }, [])
   const hancelExitSelect = useCallback(() => {
-    if (isShowSearchBarModeBar.current) {
-      multipleModeBarRef.current?.setVisibleBar(true)
-    } else activeListRef.current?.setVisibleBar(true)
+    activeListRef.current?.setVisibleBar(true)
     multipleModeBarRef.current?.exitSelectMode()
     listRef.current?.setIsMultiSelectMode(false)
-    isShowMultipleModeBar.current = false
   }, [])
   const hancelSwitchSelectMode = useCallback((mode: SelectMode) => {
     multipleModeBarRef.current?.setSwitchMode(mode)
@@ -127,33 +119,6 @@ export default () => {
     },
     []
   )
-  const handleShowSearch = useCallback(() => {
-    isShowSearchBarModeBar.current = true
-    if (isShowMultipleModeBar.current) {
-      multipleModeBarRef.current?.setVisibleBar(false)
-    } else activeListRef.current?.setVisibleBar(false)
-    listSearchBarRef.current?.show()
-  }, [])
-  const handleExitSearch = useCallback(() => {
-    isShowSearchBarModeBar.current = false
-    listMusicSearchRef.current?.hide()
-    listSearchBarRef.current?.hide()
-    // console.log('handleExitSearch', isShowMultipleModeBar.current)
-    if (isShowMultipleModeBar.current) {
-      multipleModeBarRef.current?.setVisibleBar(true)
-    } else activeListRef.current?.setVisibleBar(true)
-  }, [])
-  const handleScrollToInfo = useCallback(
-    (info: LX.Music.MusicInfo) => {
-      listRef.current?.scrollToInfo(info)
-      handleExitSearch()
-    },
-    [handleExitSearch]
-  )
-  const onLayout = useCallback((e: LayoutChangeEvent) => {
-    layoutHeightRef.current = e.nativeEvent.layout.height
-  }, [])
-
   const handleAddMusic = useCallback((info: SelectInfo) => {
     if (info.selectedList.length) {
       listMusicMultiAddRef.current?.show({
@@ -196,10 +161,11 @@ export default () => {
 
   return (
     <View style={styles.container}>
+      {bar}
       <View style={{ zIndex: 2 }}>
         <ActiveList
           ref={activeListRef}
-          onShowSearchBar={handleShowSearch}
+          onShowSearchBar={open}
           onScrollToTop={hancelScrollToTop}
           showCover={showCover}
           onToggleView={handleToggleView}
@@ -210,23 +176,17 @@ export default () => {
           onSelectAll={(isAll) => listRef.current?.selectAll(isAll)}
           onExitSelectMode={hancelExitSelect}
         />
-        <ListSearchBar
-          ref={listSearchBarRef}
-          onSearch={(keyword) =>
-            listMusicSearchRef.current?.search(keyword, layoutHeightRef.current)
-          }
-          onExitSearch={handleExitSearch}
-        />
       </View>
-      <View style={{ flex: 1 }} onLayout={onLayout}>
-        <List
-          ref={listRef}
-          onShowMenu={showMenu}
-          onMuiltSelectMode={hancelMultiSelect}
-          onSelectAll={(isAll) => multipleModeBarRef.current?.setIsSelectAll(isAll)}
-          showCover={showCover}
-        />
-        <ListMusicSearch ref={listMusicSearchRef} onScrollToInfo={handleScrollToInfo} />
+      <View style={{ flex: 1 }}>
+        <SongFilterContext.Provider value={{ query, close }}>
+          <List
+            ref={listRef}
+            onShowMenu={showMenu}
+            onMuiltSelectMode={hancelMultiSelect}
+            onSelectAll={(isAll) => multipleModeBarRef.current?.setIsSelectAll(isAll)}
+            showCover={showCover}
+          />
+        </SongFilterContext.Provider>
       </View>
       <ListMusicAdd ref={listMusicAddRef} onAdded={hancelExitSelect} />
       <ListMusicMultiAdd ref={listMusicMultiAddRef} onAdded={hancelExitSelect} />

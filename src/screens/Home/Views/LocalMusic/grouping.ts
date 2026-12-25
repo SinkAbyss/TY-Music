@@ -11,8 +11,7 @@ export interface LocalGroup {
   entries: LocalMusicEntry[]
 }
 
-export function extractFolderPath(filePath: string): string {
-  if (!filePath) return '未知目录'
+function decodeLocalPath(filePath: string) {
   let normalized = filePath
   if (normalized.startsWith('content://')) {
     try {
@@ -21,6 +20,17 @@ export function extractFolderPath(filePath: string): string {
       // keep raw URI when malformed
     }
   }
+  return normalized
+}
+
+export function localFileName(filePath: string) {
+  const path = decodeLocalPath(filePath)
+  return path.slice(path.lastIndexOf('/') + 1)
+}
+
+export function extractFolderPath(filePath: string): string {
+  if (!filePath) return '未知目录'
+  const normalized = decodeLocalPath(filePath)
   const slashIdx = normalized.lastIndexOf('/')
   if (slashIdx <= 0) return normalized
   return normalized.slice(0, slashIdx)

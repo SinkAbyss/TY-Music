@@ -21,7 +21,7 @@ import YouTubeLoginManager from "@/components/YouTubeLoginManager.tsx";
 import VideoPlayerManager from "@/components/VideoPlayerManager.tsx";
 import GlobalSearchSuggestions from '@/components/GlobalSearchSuggestions';
 import StartupGreeting from '@/components/StartupGreeting';
-import { HomeInteractionContext } from './HomeInteractionContext'
+import { HomeHeaderContext, HomeInteractionContext, type HomeHeader } from './HomeInteractionContext'
 import { createHomeBack } from './homeBack'
 import { getHomeLayers, openHomePlayerOverlay, subscribeOverlay } from './Vertical/homeOverlayBridge'
 import { derivePlayerView } from './Vertical/playerOverlay'
@@ -35,7 +35,13 @@ interface Props {
 export default ({ componentId }: Props) => {
   const isHorizontalMode = useHorizontalMode()
   const t = useI18n()
+  const [header, setHeader] = useState<HomeHeader | null>(null)
   const [router] = useState(createHomeBack)
+  useLayoutEffect(() => {
+    router.visit(commonState.navActiveId)
+    global.state_event.on('navActiveIdUpdated', router.visit)
+    return () => { global.state_event.off('navActiveIdUpdated', router.visit) }
+  }, [router])
   const aboveHome = useSyncExternalStore(subscribeOverlay, overlayActive)
   useLayoutEffect(() => registerHomeRoot(componentId), [componentId])
 
@@ -71,6 +77,7 @@ export default ({ componentId }: Props) => {
     prompt: () => toast(t('exit_app_tip_double_press')),
   }), [componentId, router, t])
   const interaction = useMemo(() => ({
+    setHeader,
     register: router.register,
     registerQueue: router.registerQueue,
     back,
@@ -86,7 +93,9 @@ export default ({ componentId }: Props) => {
       <HomeInteractionContext.Provider value={interaction}>
         <View style={{ flex: 1, zIndex: aboveHome ? 101 : 0 }}>
           <PageContent>
-            {isHorizontalMode ? <Horizontal componentId={componentId} /> : <Vertical componentId={componentId} />}
+            <HomeHeaderContext.Provider value={header}>
+              {isHorizontalMode ? <Horizontal componentId={componentId} /> : <Vertical componentId={componentId} />}
+            </HomeHeaderContext.Provider>
           </PageContent>
         </View>
       </HomeInteractionContext.Provider>

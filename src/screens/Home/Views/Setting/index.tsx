@@ -1,4 +1,5 @@
-import { useHomeBack } from '@/screens/Home/HomeInteractionContext'
+import { useI18n } from '@/lang'
+import { useHomeBack, useHomeHeader } from '@/screens/Home/HomeInteractionContext'
 import { useCallback, useLayoutEffect, useState } from 'react'
 import { useHorizontalMode } from '@/utils/hooks'
 import commonState from '@/store/common/state'
@@ -49,6 +50,8 @@ export default function Settings() {
     }
   }, [wide, selected])
 
+  const t = useI18n()
+  useHomeHeader({ showBack: selected !== null, title: selected ? t(`setting_${selected}`) : undefined })
   useHomeBack(true, back)
 
   const Layout = wide ? Horizontal : Vertical

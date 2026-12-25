@@ -23,7 +23,8 @@ import Search from '../Views/Search'
 import Setting from '../Views/Setting'
 import ListeningRank from '../Views/ListeningRank'
 import PlayHistory from '../Views/PlayHistory'
-import { getPrimaryTabForNavId, isOverlayNavId, type PrimaryTabId } from '../tabs'
+import commonState from '@/store/common/state'
+import { getPrimaryTabForNavId, getSearchScope, isOverlayNavId, type PrimaryTabId } from '../tabs'
 
 const LazyPane = memo(({ active, navId, children }: {
   active: boolean
@@ -187,11 +188,13 @@ export default memo(() => {
         <MineTab />
       </LazyPane>
 
-      <LazyPane navId="nav_search" active={navActiveId === 'nav_search'}>
+      {navActiveId === 'nav_search' ? (
         <View style={[styles.overlay, { backgroundColor: overlayBg }]}>
-          <Search />
+          <HomeLeafContext.Provider value={{ navId: navActiveId, active: true }}>
+            <Search neteaseOnly={getSearchScope(commonState.lastNavActiveId) === 'netease'} />
+          </HomeLeafContext.Provider>
         </View>
-      </LazyPane>
+      ) : null}
 
       {navActiveId === 'nav_setting' ? (
         <View style={[styles.overlay, { backgroundColor: overlayBg }]}>

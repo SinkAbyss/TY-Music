@@ -16,9 +16,9 @@
 | 任务 | 优先阅读 | 修改时一起核对 |
 | --- | --- | --- |
 | 首页与导航 | `config/constant.ts`、`screens/Home/tabs.ts`、`screens/Home/Vertical/PushDrawer.tsx`、`screens/Home/Tabs/` | 竖屏五分类右推抽屉、顶部搜索、启动默认页、返回目标与横竖屏切换 |
-| 外观与主题 | `screens/Home/Views/Setting/settings/Theme/`、`core/init/theme.ts`、`core/theme.ts`、`theme/themes/index.ts`、`store/theme/` | 抽屉明暗切换、全局背景、播放页 `screens/PlayDetail/Vertical/components/CoverBackdrop.tsx`、旧设置迁移和备份恢复 |
+| 外观与主题 | `screens/Home/Views/Setting/settings/Theme/`、`core/init/theme.ts`、`core/theme.ts`、`theme/themes/index.ts`、`store/theme/` | 抽屉明暗切换、全局背景（默认/自定义图片）、播放页 `screens/PlayDetail/Vertical/components/CoverBackdrop.tsx`（浅色/深色/跟随界面流光与壁纸）、旧设置迁移和备份恢复 |
 | 竖屏迷你播放条 | `screens/Home/Vertical/MorphingPlayerSheet.tsx`、`screens/Home/Vertical/playerOverlay.ts`、`screens/PlayDetail/coverGeometry.ts` | 首页展开与收起手势、封面位置、系统手势区和 `screens/Home/Tabs/TabContainer.tsx` 的列表底部留白 |
-| 设置 | `screens/Home/Views/Setting/Main.tsx`、同目录的 `index.tsx` | 分类注册（同步入口已隐藏）、返回行为、`config/defaultSetting.ts` 和 `config/migrateSetting.ts` |
+| 设置 | `screens/Home/Views/Setting/Main.tsx`、同目录的 `index.tsx` | 分类注册（同步入口已隐藏）、逐级返回行为、`config/defaultSetting.ts` 和 `config/migrateSetting.ts` |
 | 网易云 | `core/wyAccount.ts`、`core/wySession.ts`、`utils/musicSdk/wy/` | 切换账号时的旧请求、登录失效、`screens/Comment/` 中的发送状态 |
 | 播放与听歌档案 | `core/player/`（含 `listeningLog.ts`）、`core/mergeSource/`、`core/userApi.ts` | 切歌、暂停、拖动、倍速、后台播放、单曲循环、长期听歌日志分片及合并失败后的原音源 |
 | 备份与同步 | `screens/Home/Views/Setting/settings/Backup/actions.ts`、`core/sync/syncHelpers.ts` | 旧格式、长期听歌档案前置校验与原子恢复（不耦合 WebDAV）、凭据过滤及自定义音源脚本 |
@@ -56,8 +56,11 @@ node node_modules/react-native/cli.js bundle --platform android --dev false --en
 
 ## 推送前审查与 CI 协作
 
-- 默认由 Codex（GPT）负责开发。代码改动通过离线测试和 Metro 打包后，交付前使用 `agent-cast` 的 `review` 场景请 Gemini（`antigravity`）只读审查本次改动。Codex 逐条核实，修复确认的高、中级别问题并重新验证。提交和推送仍需用户授权。
-- 按授权推送后，用提交 SHA 通过 `gh` 定位 `TY Music ARM64` 运行并持续监测；失败时拉取 `--log-failed` 日志定位修复；成功后核对产物类型与签名属性，汇报提交、构建链接、下载方式及待验证项。
+- **主控与开发分工**：默认由 **Gemini（`antigravity`）担任主控与规划**，负责需求澄清、方案拆解、撰写结构化任务单、二审把关与交付汇报；由 **GPT（Codex，通过 `agent-cast` 调用）负责代码开发**。涉及目录隔离的派活场景下，子助手在项目目录内执行代码开发与四组离线测试，仓库外目录的 Metro release 打包由主控在验收阶段统一执行。
+- **固定两轮审查上限（杜绝无休止审核与修补）**：
+  1. **一审（独立 GPT）**：开发完成并通过离线测试与 Metro 打包后，启动一个**全新独立的 GPT 会话**做一次只读审查，汇总确切问题交由开发侧一次性返工修复并重新验证。
+  2. **二审（主控 Gemini）**：主控亲自复核 `git diff` 与验证结果，若有明确问题执行最后一轮收尾修复并重验；通过后直接进入提交与推包，不再开启第三轮及以后的循环审查。
+- 按用户授权提交并推送后，用提交 SHA 通过 `gh` 定位 `TY Music ARM64` 运行并持续监测；失败时拉取 `--log-failed` 日志定位修复；成功后核对产物类型与签名属性，汇报提交、构建链接、下载方式及待验证项。
 - 本地下载的产物统一分目录保存至已忽略的 `/artifacts/`（日常测试包）与 `/release/`（长期签名发布包），避免混装或误提交；仅在明确授权真机安装时执行 `adb`。
 
 ## 构建与发布边界

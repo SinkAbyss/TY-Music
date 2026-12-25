@@ -1,9 +1,14 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   FlatList,
+  type NativeSyntheticEvent,
   PanResponder,
+  Platform,
+  requireNativeComponent,
   TouchableOpacity,
+  UIManager,
   View,
+  type ViewProps,
 } from 'react-native'
 import Text from '@/components/common/Text'
 import Image from '@/components/common/Image'
@@ -27,6 +32,19 @@ import { LIST_IDS, MUSIC_TOGGLE_MODE } from '@/config/constant'
 import { confirmDialog, createStyle, toast } from '@/utils/tools'
 import { usePlayDetailPalette } from './components/CoverBackdrop'
 import { usePlayMode } from './components/usePlayMode'
+
+interface PullDownProps extends ViewProps {
+  enabled?: boolean
+  onPullStart?: () => void
+  onPullMove?: (event: NativeSyntheticEvent<{ dy: number }>) => void
+  onPullEnd?: (event: NativeSyntheticEvent<{ dy: number, vy: number }>) => void
+  onPullCancel?: () => void
+}
+
+const NativePullDown = Platform.OS === 'android' && UIManager.getViewManagerConfig('TYPullDownDismissView')
+  ? requireNativeComponent<PullDownProps>('TYPullDownDismissView')
+  : null
+const ListContainer = NativePullDown ?? View
 
 function getItemLayout(_data: unknown, index: number) {
   const length = styles.row.height + styles.row.marginBottom
@@ -62,6 +80,7 @@ export default memo(
 
     const [playlist, setPlaylist] = useState<LX.Player.PlayMusic[]>([])
     const flatListRef = useRef<FlatList<LX.Player.PlayMusic>>(null)
+    const scrollOffsetYRef = useRef(0)
     const removingRef = useRef(false)
     const dragCallbacksRef = useRef({ onClose, onDragDownStart, onDragDownMove, onDragDownEnd })
     dragCallbacksRef.current = { onClose, onDragDownStart, onDragDownMove, onDragDownEnd }
@@ -98,7 +117,11 @@ export default memo(
     }, [playlist, playerMusicInfo.id])
 
     useEffect(() => {
-      if (!visible || activeIndex < 0 || !playlist.length) return
+      if (!visible || activeIndex < 0 || !playlist.length) {
+        scrollOffsetYRef.current = 0
+        flatListRef.current?.scrollToOffset({ offset: 0, animated: false })
+        return
+      }
       const timer = setTimeout(() => {
         try {
           flatListRef.current?.scrollToIndex({
@@ -111,35 +134,51 @@ export default memo(
       return () => clearTimeout(timer)
     }, [visible, activeIndex, playlist.length])
 
-    // 顶部轻提示与当前曲目小卡区域支持直接下拉，连贯推回封面主屏
-    const headerPanResponder = useMemo(
-      () =>
-        PanResponder.create({
-          onStartShouldSetPanResponder: () => false,
-          onMoveShouldSetPanResponderCapture: (_evt, gs) =>
-            gs.dy > 8 && Math.abs(gs.dy) > Math.abs(gs.dx) * 1.15,
-          onMoveShouldSetPanResponder: (_evt, gs) =>
-            gs.dy > 8 && Math.abs(gs.dy) > Math.abs(gs.dx) * 1.15,
+    const finishPull = useCallback((dy: number, vy: number) => {
+      const callbacks = dragCallbacksRef.current
+      if (callbacks.onDragDownEnd) callbacks.onDragDownEnd(dy, vy)
+      else if (dy > 75 || vy > 0.42) callbacks.onClose()
+    }, [])
+
+    // 头部始终可下拉。Android 列表由原生容器在 ScrollView 之前判断手势。
+    const [headerPanResponder, listPanResponder] = useMemo(() => {
+      const createDrag = (fromList: boolean) => {
+        let initialDy = 0
+        return PanResponder.create({
+          onMoveShouldSetPanResponderCapture: (_evt, gs) => {
+            if (fromList && scrollOffsetYRef.current > 1) return false
+            if (gs.dy > 8 && Math.abs(gs.dy) > Math.abs(gs.dx) * 1.15) {
+              initialDy = gs.dy
+              return true
+            }
+            return false
+          },
           onPanResponderTerminationRequest: () => false,
           onPanResponderGrant: () => {
             dragCallbacksRef.current.onDragDownStart?.()
+            dragCallbacksRef.current.onDragDownMove?.(initialDy)
           },
           onPanResponderMove: (_evt, gs) => {
-            dragCallbacksRef.current.onDragDownMove?.(gs.dy)
+            dragCallbacksRef.current.onDragDownMove?.(initialDy + gs.dy)
           },
           onPanResponderRelease: (_evt, gs) => {
-            if (dragCallbacksRef.current.onDragDownEnd) {
-              dragCallbacksRef.current.onDragDownEnd(gs.dy, gs.vy)
-            } else if (gs.dy > 75 || gs.vy > 0.42) {
-              dragCallbacksRef.current.onClose()
-            }
+            finishPull(initialDy + gs.dy, gs.vy)
           },
           onPanResponderTerminate: () => {
-            dragCallbacksRef.current.onDragDownEnd?.(0, 0)
+            finishPull(0, 0)
           },
-        }),
-      [],
-    )
+        })
+      }
+      return [createDrag(false), NativePullDown ? null : createDrag(true)] as const
+    }, [finishPull])
+
+    const listDragProps: PullDownProps = listPanResponder ? listPanResponder.panHandlers : {
+      enabled: visible,
+      onPullStart: onDragDownStart,
+      onPullMove: ({ nativeEvent }) => onDragDownMove?.(nativeEvent.dy),
+      onPullEnd: ({ nativeEvent }) => finishPull(nativeEvent.dy, nativeEvent.vy),
+      onPullCancel: () => finishPull(0, 0),
+    }
 
     const handlePlayItem = useCallback(
       (index: number) => {
@@ -364,23 +403,29 @@ export default memo(
           </View>
         </View>
 
-        <FlatList
-          ref={flatListRef}
-          data={playlist}
-          renderItem={renderItem}
-          keyExtractor={(item, idx) => `${'progress' in item ? item.id : item.id}_${idx}`}
-          getItemLayout={getItemLayout}
-          initialNumToRender={16}
-          showsVerticalScrollIndicator={false}
-          contentContainerStyle={styles.listContent}
-          ListEmptyComponent={
-            <View style={styles.emptyWrap}>
-              <Text size={14} color={palette.textSecondary}>
-                {t('play_detail_queue_empty')}
-              </Text>
-            </View>
-          }
-        />
+        <ListContainer style={{ flex: 1 }} {...listDragProps}>
+          <FlatList
+            ref={flatListRef}
+            data={playlist}
+            onScroll={NativePullDown ? undefined : ({ nativeEvent }) => { scrollOffsetYRef.current = nativeEvent.contentOffset.y }}
+            scrollEventThrottle={16}
+            overScrollMode="never"
+            bounces={false}
+            renderItem={renderItem}
+            keyExtractor={(item, idx) => `${'progress' in item ? item.id : item.id}_${idx}`}
+            getItemLayout={getItemLayout}
+            initialNumToRender={16}
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={styles.listContent}
+            ListEmptyComponent={
+              <View style={styles.emptyWrap}>
+                <Text size={14} color={palette.textSecondary}>
+                  {t('play_detail_queue_empty')}
+                </Text>
+              </View>
+            }
+          />
+        </ListContainer>
 
         {/* 底部左下播放模式胶囊 + 右下返回播放页 */}
         <View style={styles.footerRow}>

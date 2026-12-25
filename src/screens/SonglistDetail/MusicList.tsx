@@ -26,6 +26,9 @@ export default forwardRef<MusicListType, MusicListProps>(({componentId, isCreato
   const listRef = useRef<OnlineListType>(null)
   const isUnmountedRef = useRef(false)
   const info = useListInfo()
+  // 多个标签页可同时保留歌单详情，分页位置属于当前列表。
+  const pageRef = useRef(0)
+  const requestGenRef = useRef(0)
 
   useEffect(() => {
     const handleJumpPosition = () => {
@@ -35,7 +38,7 @@ export default forwardRef<MusicListType, MusicListProps>(({componentId, isCreato
 
       const musicInfo = playerState.playMusicInfo.musicInfo
       if (musicInfo) {
-        const currentList = songlistState.listDetailInfo.list
+        const currentList = listRef.current?.getList() ?? []
         const index = currentList.findIndex(m => m.id === musicInfo.id)
         if (index > -1) {
           listRef.current?.scrollToInfo(musicInfo as LX.Music.MusicInfoOnline)
@@ -49,8 +52,8 @@ export default forwardRef<MusicListType, MusicListProps>(({componentId, isCreato
                 const castedList = fullList as LX.Music.MusicInfoOnline[]
                 // 简单校验一下是否是同一个列表的数据（检查第一首歌 ID 是否一致，或者直接信任 listId）
                 if (castedList.length && currentList.length && castedList[0].id === currentList[0].id) {
-                  songlistState.listDetailInfo.list = castedList
                   listRef.current?.setList(castedList)
+                  listRef.current?.setStatus('end')
                   setTimeout(() => {
                     listRef.current?.scrollToInfo(musicInfo as LX.Music.MusicInfoOnline)
                   }, 200)
@@ -72,6 +75,7 @@ export default forwardRef<MusicListType, MusicListProps>(({componentId, isCreato
     ref,
     () => ({
       async loadList(source, id, isRefresh = false) {
+        requestGenRef.current++
         clearListDetail()
         const listDetailInfo = songlistState.listDetailInfo
         const createDetailInfo = (detail: typeof listDetailInfo.info): DetailInfo => ({
@@ -99,12 +103,13 @@ export default forwardRef<MusicListType, MusicListProps>(({componentId, isCreato
         setListDetailInfo(info.source, info.id)
         return getListDetail(id, source, page, isRefresh)
           .then((listDetail) => {
-            const result = setListDetail(listDetail, id, page)
+            const result = { ...setListDetail(listDetail, id, page) }
+            pageRef.current = page
             if (isUnmountedRef.current) return createDetailInfo(result.info)
             requestAnimationFrame(() => {
               listRef.current?.setList(result.list)
               listRef.current?.setStatus(
-                songlistState.listDetailInfo.maxPage <= page ? 'end' : 'idle',
+                result.maxPage <= page ? 'end' : 'idle',
               )
             })
             return createDetailInfo(result.info)
@@ -116,14 +121,14 @@ export default forwardRef<MusicListType, MusicListProps>(({componentId, isCreato
           })
       },
       scrollToInfo(targetInfo) {
-        const currentList = songlistState.listDetailInfo.list
+        const currentList = listRef.current?.getList() ?? []
         if (currentList.some(s => s.id === targetInfo.id)) {
           listRef.current?.scrollToInfo(targetInfo)
           return
         }
 
         // 检查播放器中是否有完整列表
-        const currentListId = `${songlistState.listDetailInfo.source}__${songlistState.listDetailInfo.id}`
+        const currentListId = `${info.source}__${info.id}`
         let playingListId = playerState.playMusicInfo.listId
         if (playingListId === LIST_IDS.TEMP) playingListId = listState.tempListMeta.id
 
@@ -131,8 +136,8 @@ export default forwardRef<MusicListType, MusicListProps>(({componentId, isCreato
           void getListMusics(LIST_IDS.TEMP).then(fullList => {
             const castedList = fullList as LX.Music.MusicInfoOnline[]
             if (castedList.some(s => s.id === targetInfo.id)) {
-              songlistState.listDetailInfo.list = castedList
               listRef.current?.setList(castedList)
+              listRef.current?.setStatus('end')
               setTimeout(() => {
                 listRef.current?.scrollToInfo(targetInfo)
               }, 200)
@@ -152,48 +157,51 @@ export default forwardRef<MusicListType, MusicListProps>(({componentId, isCreato
   }, [])
 
   const handlePlayList: OnlineListProps['onPlayList'] = (index) => {
-    const listDetailInfo = songlistState.listDetailInfo
-    void handlePlay(listDetailInfo.id, listDetailInfo.source, listDetailInfo.list, index)
+    void handlePlay(info.id, info.source, listRef.current?.getList(), index)
   }
 
   const handleRefresh: OnlineListProps['onRefresh'] = () => {
+    const generation = ++requestGenRef.current
     const page = 1
     listRef.current?.setStatus('refreshing')
-    getListDetail(songlistState.listDetailInfo.id, songlistState.listDetailInfo.source, page, true)
+    getListDetail(info.id, info.source, page, true)
       .then((listDetail) => {
-        const result = setListDetail(listDetail, songlistState.listDetailInfo.id, page)
-        if (isUnmountedRef.current) return
+        if (isUnmountedRef.current || generation !== requestGenRef.current) return
+        const result = setListDetail(listDetail, info.id, page)
+        pageRef.current = page
         listRef.current?.setList(result.list)
         listRef.current?.setStatus(songlistState.listDetailInfo.maxPage <= page ? 'end' : 'idle')
       })
       .catch(() => {
+        if (isUnmountedRef.current || generation !== requestGenRef.current) return
         if (songlistState.listDetailInfo.list.length && page == 1) clearListDetail()
         listRef.current?.setStatus('error')
       })
   }
 
   const handleLoadMore: OnlineListProps['onLoadMore'] = () => {
+    const generation = requestGenRef.current
     listRef.current?.setStatus('loading')
-    const page = songlistState.listDetailInfo.list.length
-      ? songlistState.listDetailInfo.page + 1
-      : 1
-    getListDetail(songlistState.listDetailInfo.id, songlistState.listDetailInfo.source, page)
-      .then((listDetail) => {
-        const result = setListDetail(listDetail, songlistState.listDetailInfo.id, page)
-        if (isUnmountedRef.current) return
-        listRef.current?.setList(result.list, true)
-        listRef.current?.setStatus(songlistState.listDetailInfo.maxPage <= page ? 'end' : 'idle')
+    const page = pageRef.current + 1
+    getListDetail(info.id, info.source, page)
+      .then(detail => {
+        if (isUnmountedRef.current || generation !== requestGenRef.current || !listRef.current) return
+        pageRef.current = page
+        const songs = [...listRef.current.getList(), ...detail.list]
+        listRef.current.setList(songs, true)
+        listRef.current.setStatus(!detail.list.length || page * detail.limit >= detail.total ? 'end' : 'idle')
       })
       .catch(() => {
-        if (songlistState.listDetailInfo.list.length && page == 1) clearListDetail()
+        if (isUnmountedRef.current || generation !== requestGenRef.current) return
         listRef.current?.setStatus('error')
       })
   }
 
   const handleListUpdate = useCallback((newList: LX.Music.MusicInfoOnline[]) => {
     if (isUnmountedRef.current) return
-    songlistState.listDetailInfo.list = newList
-  }, [])
+    const detail = songlistState.listDetailInfo
+    if (detail.id === info.id && detail.source === info.source) detail.list = newList
+  }, [info.id, info.source])
 
   return (
     <OnlineList componentId={componentId}

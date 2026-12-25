@@ -1,4 +1,5 @@
 import { useHomeBack } from '@/screens/Home/HomeInteractionContext'
+import { useNavActiveId } from '@/store/common/hook'
 import liveSetting from '@/store/setting/state'
 import { memo, useEffect, useState, useCallback, useRef } from 'react'
 import {View, FlatList, RefreshControl, StyleSheet, Keyboard} from 'react-native'
@@ -134,6 +135,12 @@ export default memo(() => {
     setSelectedPlaylist(null)
     setScrollToMusicInfo(null)
   }, [])
+  const navId = useNavActiveId()
+  useEffect(() => {
+    if (navId === 'nav_liked_songs' || navId === 'nav_followed_artists' || navId === 'nav_subscribed_albums') {
+      handleBack()
+    }
+  }, [navId, handleBack])
   useHomeBack(Boolean(cookie && selectedPlaylist), handleBack)
 
   if (!cookie) {

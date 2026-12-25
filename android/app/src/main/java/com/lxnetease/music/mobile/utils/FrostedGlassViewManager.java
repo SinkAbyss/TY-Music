@@ -1,7 +1,5 @@
 package com.lxnetease.music.mobile.utils;
 
-import android.graphics.Color;
-
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
@@ -26,7 +24,7 @@ public class FrostedGlassViewManager extends ViewGroupManager<FrostedGlassView> 
     return new FrostedGlassView(reactContext);
   }
 
-  @ReactProp(name = "blurRadius", defaultFloat = 18f)
+  @ReactProp(name = "blurRadius", defaultFloat = 4.5f)
   public void setBlurRadius(FrostedGlassView view, float radius) {
     view.setBlurRadius(radius);
   }
@@ -48,20 +46,22 @@ public class FrostedGlassViewManager extends ViewGroupManager<FrostedGlassView> 
 
   @ReactProp(name = "tintColor", customType = "Color")
   public void setTintColor(FrostedGlassView view, @Nullable Integer color) {
-    if (color != null) {
-      view.setTintColor(color);
-    } else {
-      view.setTintColor(Color.argb(176, 255, 255, 255));
-    }
+    view.setTintColor(color);
   }
 
   @ReactProp(name = "borderColor", customType = "Color")
   public void setBorderColor(FrostedGlassView view, @Nullable Integer color) {
-    if (color != null) {
-      view.setBorderColor(color);
-    } else {
-      view.setBorderColor(Color.TRANSPARENT);
-    }
+    view.setBorderColor(color);
+  }
+
+  @ReactProp(name = "highlightIntensity", defaultFloat = Float.NaN)
+  public void setHighlightIntensity(FrostedGlassView view, float intensity) {
+    view.setHighlightIntensity(intensity);
+  }
+
+  @ReactProp(name = "isDark", defaultBoolean = false)
+  public void setIsDark(FrostedGlassView view, boolean isDark) {
+    view.setIsDark(isDark);
   }
 
   @ReactProp(name = "paused", defaultBoolean = false)

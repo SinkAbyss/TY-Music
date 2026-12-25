@@ -7,6 +7,8 @@ import {
   type FlatListProps, Keyboard,
 } from 'react-native'
 
+import { useI18n } from '@/lang'
+import Text from '@/components/common/Text'
 import OnlineListItem from '@/components/OnlineList/ListItem';
 import listState from '@/store/list/state'
 import playerState from '@/store/player/state'
@@ -19,6 +21,7 @@ import { usePlayInfo, usePlayMusicInfo } from '@/store/player/hook'
 import type { Position } from './ListMenu'
 import type { SelectMode } from './MultipleModeBar'
 import { useActiveListId } from '@/store/list/hook'
+import { useFilteredSongs } from '@/components/songFilter'
 import { useSettingValue } from '@/store/setting/hook'
 
 type FlatListType = FlatListProps<LX.Music.MusicInfo>
@@ -52,7 +55,7 @@ const usePlayIndex = () => {
 
 const List = forwardRef<ListType, ListProps>(
   ({ onShowMenu, onMuiltSelectMode, onSelectAll, showCover }, ref) => {
-    // const t = useI18n()
+    const t = useI18n()
     const flatListRef = useRef<FlatList>(null)
     const [currentList, setList] = useState<LX.List.ListMusics>([])
     const listFirstScrollRef = useRef(false)
@@ -64,10 +67,22 @@ const List = forwardRef<ListType, ListProps>(
     const currentListIdRef = useRef('')
     const waitJumpListPositionRef = useRef(false)
     const rowInfo = useRef(getRowInfo())
+    const { visible, query, indices, visibleRef, visibleIndex, scrollToInfo } =
+      useFilteredSongs(currentList, flatListRef, rowInfo.current.rowNum)
+    const scrollToInfoRef = useRef(scrollToInfo)
+    scrollToInfoRef.current = scrollToInfo
     const isShowAlbumName = useSettingValue('list.isShowAlbumName')
     const isShowInterval = useSettingValue('list.isShowInterval')
     const isShowSource = useSettingValue('list.isShowSource')
     // console.log('render music list')
+
+    useEffect(() => {
+      if (!selectedListRef.current.length) return
+      prevSelectIndexRef.current = -1
+      selectedListRef.current = []
+      setSelectedList([])
+      onSelectAll(false)
+    }, [query])
 
     useImperativeHandle(ref, () => ({
       setIsMultiSelectMode(isMultiSelectMode) {
@@ -83,7 +98,7 @@ const List = forwardRef<ListType, ListProps>(
       selectAll(isAll) {
         let list: LX.List.ListMusics
         if (isAll) {
-          list = [...currentList]
+          list = [...visible]
         } else {
           list = []
         }
@@ -93,17 +108,7 @@ const List = forwardRef<ListType, ListProps>(
       getSelectedList() {
         return selectedListRef.current
       },
-      scrollToInfo(info) {
-        void getListMusics(listState.activeListId).then((list) => {
-          const index = list.findIndex((m) => m.id == info.id)
-          if (index < 0) return
-          flatListRef.current?.scrollToIndex({
-            index: Math.floor(index / (rowInfo.current.rowNum ?? 1)),
-            viewPosition: 0.3,
-            animated: true,
-          })
-        })
-      },
+      scrollToInfo,
       scrollToTop() {
         flatListRef.current?.scrollToOffset({
           offset: 0,
@@ -130,18 +135,8 @@ const List = forwardRef<ListType, ListProps>(
               listFirstScrollRef.current = true
               if (waitJumpListPositionRef.current) {
                 waitJumpListPositionRef.current = false
-                if (playerState.playMusicInfo.listId == id && playerState.playInfo.playIndex > -1) {
-                  try {
-                    flatListRef.current?.scrollToIndex({
-                      index: Math.floor(
-                        playerState.playInfo.playIndex / (rowInfo.current.rowNum ?? 1)
-                      ),
-                      viewPosition: 0.3,
-                      animated: false,
-                    })
-                    return
-                  } catch {}
-                }
+                const { listId, musicInfo } = playerState.playMusicInfo
+                if (listId === id && musicInfo && scrollToInfoRef.current(musicInfo, false)) return
               }
               flatListRef.current?.scrollToOffset({ offset: position, animated: false })
             })
@@ -161,22 +156,15 @@ const List = forwardRef<ListType, ListProps>(
 
       const handleJumpPosition = () => {
         requestAnimationFrame(() => {
-          const listId = playerState.playMusicInfo.listId
-          if (!listId) return
+          const { listId, musicInfo } = playerState.playMusicInfo
+          if (!listId || !musicInfo) return
           if (listId != listState.activeListId) {
-            setActiveList(listId)
             if (currentListIdRef.current != listId) waitJumpListPositionRef.current = true
-          } else if (playerState.playInfo.playIndex > -1) {
-            if (isUpdateingList) waitJumpListPositionRef.current = true
-            else {
-              try {
-                flatListRef.current?.scrollToIndex({
-                  index: Math.floor(playerState.playInfo.playIndex / (rowInfo.current.rowNum ?? 1)),
-                  viewPosition: 0.3,
-                  animated: true,
-                })
-              } catch {}
-            }
+            setActiveList(listId)
+          } else if (isUpdateingList) {
+            waitJumpListPositionRef.current = true
+          } else {
+            scrollToInfoRef.current(musicInfo)
           }
         })
       }
@@ -205,8 +193,9 @@ const List = forwardRef<ListType, ListProps>(
     }
 
     const handleUpdateSelectedList = (newList: LX.List.ListMusics) => {
-      if (selectedListRef.current.length && newList.length == currentList.length) onSelectAll(true)
-      else if (selectedListRef.current.length == currentList.length) onSelectAll(false)
+      const count = visibleRef.current.length
+      if (newList.length && newList.length === count) onSelectAll(true)
+      else if (selectedListRef.current.length === count) onSelectAll(false)
       selectedListRef.current = newList
       setSelectedList(newList)
     }
@@ -228,9 +217,9 @@ const List = forwardRef<ListType, ListProps>(
           if (prevIndex == currentIndex) {
             newList = []
           } else if (currentIndex > prevIndex) {
-            newList = currentList.slice(prevIndex, currentIndex + 1)
+            newList = visibleRef.current.slice(prevIndex, currentIndex + 1)
           } else {
-            newList = currentList.slice(currentIndex, prevIndex + 1)
+            newList = visibleRef.current.slice(currentIndex, prevIndex + 1)
             newList.reverse()
           }
         } else {
@@ -248,7 +237,7 @@ const List = forwardRef<ListType, ListProps>(
         // console.log(global.lx.homePagerIdle)
         if (!global.lx.homePagerIdle) return
         if (isMultiSelectModeRef.current) {
-          handleSelect(item, index)
+          handleSelect(item, visibleIndex(item, index))
         } else {
           handlePlay(index)
         }
@@ -257,7 +246,7 @@ const List = forwardRef<ListType, ListProps>(
 
     const handleLongPress = (item: LX.Music.MusicInfo, index: number) => {
       if (isMultiSelectModeRef.current) return
-      prevSelectIndexRef.current = index
+      prevSelectIndexRef.current = visibleIndex(item, index)
       handleUpdateSelectedList([item])
       onMuiltSelectMode()
     }
@@ -267,17 +256,18 @@ const List = forwardRef<ListType, ListProps>(
         listFirstScrollRef.current = false
         return
       }
+      if (query) return
       void saveListPosition(listState.activeListId, nativeEvent.contentOffset.y)
     }
 
     const renderItem: FlatListType['renderItem'] = ({ item, index }) => {
-      // 判断歌曲来源
+      const originalIndex = indices?.[index] ?? index
       if (item.source === 'wy') {
         // 如果是在线音乐wy，使用 OnlineList 的 ListItem
         return (
           <OnlineListItem
             item={item as LX.Music.MusicInfoOnline} // 类型断言为在线音乐
-            index={index}
+            index={originalIndex}
             onPress={handlePress}
             onLongPress={handleLongPress}
             onShowMenu={onShowMenu}
@@ -295,7 +285,7 @@ const List = forwardRef<ListType, ListProps>(
         return (
           <ListItem
             item={item}
-            index={index}
+            index={originalIndex}
             activeIndex={activeIndex}
             onScrollBeginDrag={Keyboard.dismiss}
             onPress={handlePress}
@@ -320,7 +310,9 @@ const List = forwardRef<ListType, ListProps>(
         ref={flatListRef}
         onScroll={handleScroll}
         style={styles.list}
-        data={currentList}
+        data={visible}
+        keyboardShouldPersistTaps="handled"
+        ListEmptyComponent={query ? <Text style={{ padding: 20 }}>{t('search_no_matches')}</Text> : null}
         maxToRenderPerBatch={4}
         numColumns={rowInfo.current.rowNum}
         horizontal={false}

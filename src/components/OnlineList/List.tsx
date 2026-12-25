@@ -10,6 +10,7 @@ import { MULTI_SELECT_BAR_HEIGHT } from './MultipleModeBar'
 import { useI18n } from '@/lang'
 import Text from '@/components/common/Text'
 import { handlePlay } from './listAction'
+import { useFilteredSongs } from '@/components/songFilter'
 import { useSettingValue } from '@/store/setting/hook'
 
 const wait = async (time = 50) => new Promise((resolve) => setTimeout(resolve, time))
@@ -69,6 +70,7 @@ const List = forwardRef<ListType, ListProps>(
     ref,
   ) => {
     const theme = useTheme()
+    const t = useI18n()
     const flatListRef = useRef<FlatList>(null)
     const [currentList, setList] = useState<LX.Music.MusicInfoOnline[]>([])
     const [showSource, setShowSource] = useState(false)
@@ -80,8 +82,18 @@ const List = forwardRef<ListType, ListProps>(
     const [visibleMultiSelect, setVisibleMultiSelect] = useState(false)
     const [status, setStatus] = useState<Status>('idle')
     const rowInfo = useRef(getRowInfo(rowType))
+    const { visible, query, indices, visibleRef, visibleIndex, scrollToInfo } =
+      useFilteredSongs(currentList, flatListRef, rowInfo.current.rowNum)
     const isShowAlbumName = useSettingValue('list.isShowAlbumName')
     const isShowInterval = useSettingValue('list.isShowInterval')
+
+    useEffect(() => {
+      if (!selectedListRef.current.length) return
+      prevSelectIndexRef.current = -1
+      selectedListRef.current = []
+      setSelectedList([])
+      onSelectAll(false)
+    }, [query])
 
     useImperativeHandle(ref, () => ({
       setList(list, isAppend, showSource) {
@@ -105,7 +117,7 @@ const List = forwardRef<ListType, ListProps>(
       selectAll(isAll) {
         let list: LX.Music.MusicInfoOnline[]
         if (isAll) {
-          list = [...currentList]
+          list = [...visible]
         } else {
           list = []
         }
@@ -121,16 +133,7 @@ const List = forwardRef<ListType, ListProps>(
       setStatus(val) {
         setStatus(val)
       },
-      scrollToInfo(info) {
-        const index = currentList.findIndex(item => item.id === info.id)
-        if (index > -1) {
-          flatListRef.current?.scrollToIndex({
-            index: Math.floor(index / (rowInfo.current.rowNum ?? 1)),
-            viewPosition: 0.3,
-            animated: true,
-          })
-        }
-      },
+      scrollToInfo,
     }))
 
     useEffect(() => {
@@ -154,8 +157,9 @@ const List = forwardRef<ListType, ListProps>(
     }, [])
 
     const handleUpdateSelectedList = (newList: LX.Music.MusicInfoOnline[]) => {
-      if (selectedListRef.current.length && newList.length == currentList.length) onSelectAll(true)
-      else if (selectedListRef.current.length == currentList.length) onSelectAll(false)
+      const count = visibleRef.current.length
+      if (newList.length && newList.length === count) onSelectAll(true)
+      else if (selectedListRef.current.length === count) onSelectAll(false)
       selectedListRef.current = newList
       setSelectedList(newList)
     }
@@ -178,9 +182,9 @@ const List = forwardRef<ListType, ListProps>(
           if (prevIndex == currentIndex) {
             newList = []
           } else if (currentIndex > prevIndex) {
-            newList = currentList.slice(prevIndex, currentIndex + 1)
+            newList = visibleRef.current.slice(prevIndex, currentIndex + 1)
           } else {
-            newList = currentList.slice(currentIndex, prevIndex + 1)
+            newList = visibleRef.current.slice(currentIndex, prevIndex + 1)
             newList.reverse()
           }
         } else {
@@ -195,7 +199,7 @@ const List = forwardRef<ListType, ListProps>(
       requestAnimationFrame(() => {
         if (checkHomePagerIdle && !global.lx.homePagerIdle) return
         if (isMultiSelectModeRef.current) {
-          handleSelect(item, index)
+          handleSelect(item, visibleIndex(item, index))
         } else {
           if ((forcePlayList || settingState.setting['list.isClickPlayList']) && onPlayList != null) {
             onPlayList(index)
@@ -208,10 +212,15 @@ const List = forwardRef<ListType, ListProps>(
 
     const handleLongPress = (item: LX.Music.MusicInfoOnline, index: number) => {
       if (isMultiSelectModeRef.current) return
-      prevSelectIndexRef.current = index
+      prevSelectIndexRef.current = visibleIndex(item, index)
       handleUpdateSelectedList([item])
       onMuiltSelectMode()
     }
+
+    // 筛选后首屏的结果可能不足以触发触底事件，沿用歌单的分页加载。
+    useEffect(() => {
+      if (query && status === 'idle') onLoadMore()
+    }, [query, status, onLoadMore])
 
     const handleLoadMore = () => {
       if (status != 'idle') return
@@ -221,7 +230,7 @@ const List = forwardRef<ListType, ListProps>(
     const renderItem: FlatListType['renderItem'] = ({ item, index }) => (
       <ListItem
         item={item}
-        index={index}
+        index={indices?.[index] ?? index}
         listId={listId}
         showSource={showSource}
         onPress={handlePress}
@@ -260,7 +269,7 @@ const List = forwardRef<ListType, ListProps>(
           label = 'list_loading'
           break
         case 'end':
-          label = 'list_end'
+          label = query && !visible.length ? null : 'list_end'
           break
         case 'error':
           label = 'list_error'
@@ -276,7 +285,7 @@ const List = forwardRef<ListType, ListProps>(
           <Footer label={label} onLoadMore={onLoadMore} />
         </View>
       )
-    }, [onLoadMore, status, visibleMultiSelect, ListFooterComponent])
+    }, [onLoadMore, status, visibleMultiSelect, ListFooterComponent, query, visible.length])
 
     const handleScrollBeginDrag = () => {
       if (listId !== 'search') Keyboard.dismiss()
@@ -286,7 +295,8 @@ const List = forwardRef<ListType, ListProps>(
       <FlatList
         ref={flatListRef}
         style={styles.list}
-        data={currentList}
+        data={visible}
+        keyboardShouldPersistTaps="handled"
         numColumns={rowInfo.current.rowNum}
         horizontal={false}
         maxToRenderPerBatch={6}
@@ -301,7 +311,8 @@ const List = forwardRef<ListType, ListProps>(
         // onRefresh={onRefresh}
         // refreshing={refreshing}
         onEndReachedThreshold={0.5}
-        onEndReached={handleLoadMore}
+        onEndReached={query ? undefined : handleLoadMore}
+        ListEmptyComponent={query && status === 'end' ? <Text style={{ padding: 20 }}>{t('search_no_matches')}</Text> : null}
         progressViewOffset={progressViewOffset}
         ListHeaderComponent={ListHeaderComponent}
         refreshControl={refreshControl}

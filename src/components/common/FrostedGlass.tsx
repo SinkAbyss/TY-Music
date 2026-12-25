@@ -21,6 +21,8 @@ interface NativeFrostedGlassProps extends ViewProps {
   downsampleFactor?: number
   tintColor?: string
   borderColor?: string
+  highlightIntensity?: number
+  isDark?: boolean
   paused?: boolean
 }
 
@@ -36,25 +38,27 @@ export interface FrostedGlassProps extends ViewProps {
   downsampleFactor?: number
   tintColor?: string
   borderColor?: string
+  highlightIntensity?: number
   paused?: boolean
   style?: StyleProp<ViewStyle>
   children?: React.ReactNode
 }
 
 /**
- * 实时通透液态毛玻璃胶囊容器：
- * - Android 12+ 走原生 1/4 共享双缓冲快照 + Hardware Bitmap 缩略图回退 + RenderEffect.createBlurEffect；
+ * 实时柔光玻璃胶囊容器：
+ * - Android 12+ 走原生共享双缓冲快照 + Hardware Bitmap 缩略图回退 + RenderEffect.createBlurEffect；
  * - 默认采用通透玻璃底色（自定义背景启用时进一步提高通透度），让背后封面与滚动文字清晰柔化透过；
  * - 继承 ReactViewGroup 完整保留 Yoga 布局，并支持 FrostedGlassPauseContext 变形/遮挡期自动暂停省电。
  */
 export default memo(
   ({
-    blurRadius = 13,
+    blurRadius = 4.5,
     cornerRadius = 20,
     borderWidth = 1,
     downsampleFactor = 4,
     tintColor,
     borderColor,
+    highlightIntensity,
     paused,
     style,
     children,
@@ -67,22 +71,14 @@ export default memo(
 
     const defaultTint = hasCustomBg
       ? theme.isDark
-        ? 'rgba(20, 30, 40, 0.28)'
-        : 'rgba(255, 255, 255, 0.24)'
+        ? 'rgba(18, 24, 32, 0.20)'
+        : 'rgba(255, 255, 255, 0.12)'
       : theme.isDark
-        ? 'rgba(24, 34, 42, 0.36)'
-        : 'rgba(255, 255, 255, 0.36)'
-
-    const defaultBorder = hasCustomBg
-      ? theme.isDark
-        ? 'rgba(255, 255, 255, 0.26)'
-        : 'rgba(255, 255, 255, 0.44)'
-      : theme.isDark
-        ? 'rgba(255, 255, 255, 0.22)'
-        : 'rgba(255, 255, 255, 0.80)'
+        ? 'rgba(22, 28, 36, 0.24)'
+        : 'rgba(255, 255, 255, 0.16)'
 
     const resolvedTint = tintColor ?? defaultTint
-    const resolvedBorder = borderColor ?? defaultBorder
+    const defaultHighlight = theme.isDark ? 0.26 : hasCustomBg ? 0.58 : 0.72
 
     if (NativeFrostedGlassView) {
       return (
@@ -92,7 +88,9 @@ export default memo(
           borderWidth={borderWidth}
           downsampleFactor={downsampleFactor}
           tintColor={resolvedTint}
-          borderColor={resolvedBorder}
+          borderColor={borderColor}
+          isDark={theme.isDark}
+          highlightIntensity={highlightIntensity ?? defaultHighlight}
           paused={effectivePaused}
           style={[styles.base, style]}
           {...rest}
@@ -102,6 +100,14 @@ export default memo(
       )
     }
 
+    const defaultBorder = hasCustomBg
+      ? theme.isDark
+        ? 'rgba(255, 255, 255, 0.26)'
+        : 'rgba(255, 255, 255, 0.44)'
+      : theme.isDark
+        ? 'rgba(255, 255, 255, 0.22)'
+        : 'rgba(255, 255, 255, 0.80)'
+
     return (
       <View
         style={[
@@ -110,7 +116,7 @@ export default memo(
             borderRadius: cornerRadius,
             backgroundColor: resolvedTint,
             borderWidth,
-            borderColor: resolvedBorder,
+            borderColor: borderColor ?? defaultBorder,
           },
           style,
         ]}

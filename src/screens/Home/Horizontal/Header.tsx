@@ -1,4 +1,4 @@
-import { memo, useCallback, useContext } from 'react'
+import { memo } from 'react'
 import { TouchableOpacity, View } from 'react-native'
 import { useTheme } from '@/store/theme/hook'
 import { useNavActiveId, useStatusbarHeight } from '@/store/common/hook'
@@ -8,13 +8,12 @@ import { SvgIcon } from '@/components/common/SvgIcon'
 import Text from '@/components/common/Text'
 import { scaleSizeH } from '@/utils/pixelRatio'
 import { HEADER_HEIGHT as _HEADER_HEIGHT } from '@/config/constant'
-import { HomeInteractionContext } from '../HomeInteractionContext'
-import { setNavActiveId } from '@/core/common'
+import { useHeaderState } from '../HomeInteractionContext'
 import SearchTypeSelector from '@/screens/Home/Views/Search/SearchTypeSelector'
 import {
   PRIMARY_TABS,
   getPrimaryTabForNavId,
-  isOverlayNavId,
+  isHeaderBackNavId,
 } from '../tabs'
 
 const HEADER_HEIGHT = _HEADER_HEIGHT * 0.9
@@ -26,19 +25,12 @@ export default memo(() => {
   const t = useI18n()
   const statusBarHeight = useStatusbarHeight()
 
-  const isOverlay = isOverlayNavId(navId)
-  const isSearchPage = navId === 'nav_search'
+  const { showBack, title: pageTitle, showSearchTypes, onSearch, back } = useHeaderState(navId)
   const activeTab = getPrimaryTabForNavId(navId)
 
-  const title = activeTab
+  const title = pageTitle || (activeTab && !isHeaderBackNavId(navId)
     ? t(TAB_LABEL_KEY.get(activeTab)!)
-    : t(navId as Parameters<typeof t>[0])
-
-  const handleOpenSearch = useCallback(() => {
-    setNavActiveId('nav_search')
-  }, [])
-
-  const handleBack = useContext(HomeInteractionContext)?.back
+    : t(navId as Parameters<typeof t>[0]))
 
   return (
     <>
@@ -50,10 +42,10 @@ export default memo(() => {
         }}
       >
         <View style={styles.left}>
-          {isOverlay ? (
+          {showBack || navId === 'nav_setting' ? (
             <TouchableOpacity
               style={styles.backBtn}
-              onPress={handleBack}
+              onPress={back}
               accessibilityRole="button"
               accessibilityLabel={t('back')}
             >
@@ -65,12 +57,12 @@ export default memo(() => {
           </Text>
         </View>
 
-        {isSearchPage ? (
+        {showSearchTypes ? (
           <SearchTypeSelector />
-        ) : !isOverlay ? (
+        ) : onSearch ? (
           <TouchableOpacity
             style={styles.searchBtn}
-            onPress={handleOpenSearch}
+            onPress={onSearch}
             accessibilityRole="button"
             accessibilityLabel={t('nav_search')}
           >
@@ -105,6 +97,7 @@ const styles = createStyle({
     marginRight: 4,
   },
   title: {
+    flexShrink: 1,
     paddingLeft: 4,
     fontWeight: '700',
   },

@@ -109,6 +109,13 @@ export const OVERLAY_NAV_IDS = new Set<NAV_ID_Type>([
 ])
 
 export const HEADER_BACK_NAV_IDS = new Set<NAV_ID_Type>([
+  'nav_songlist',
+  'nav_top',
+  'nav_liked_songs',
+  'nav_followed_artists',
+  'nav_subscribed_albums',
+  'nav_love',
+  'nav_download',
   'nav_search',
   'nav_listening_rank',
   'nav_play_history',
@@ -179,11 +186,21 @@ export function resolveStartupNavId(
   return normalizePrimaryNavId(prevNavId)
 }
 
+export function getSearchScope(id: NAV_ID_Type) {
+  const tab = getPrimaryTabForNavId(id)
+  if (tab === 'discover') return 'discover'
+  if (tab === 'netease' && id !== 'nav_liked_songs') return 'netease'
+  return null
+}
+
 export function getBackTargetNavId(
   activeId: NAV_ID_Type,
   lastTabNavId: NAV_ID_Type,
 ): NAV_ID_Type | null {
-  if (!isOverlayNavId(activeId)) return null
+  if (!isOverlayNavId(activeId)) {
+    const tab = getPrimaryTabForNavId(activeId)
+    return tab && isHeaderBackNavId(activeId) ? getDefaultNavIdForTab(tab) : null
+  }
   if (MINE_OVERLAY_IDS.has(activeId)) return 'nav_mine'
   return normalizePrimaryNavId(lastTabNavId)
 }

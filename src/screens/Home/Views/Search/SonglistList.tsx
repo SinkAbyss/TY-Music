@@ -27,7 +27,7 @@ export default forwardRef<MusicListType, SonglistListProps>(({ onOpenDetail }, r
     ref,
     () => ({
       async loadList(text, source) {
-        // const listDetailInfo = searchSonglistState.listDetailInfo
+        searchInfoRef.current = { text, source }
         listRef.current?.setList([], source == 'all')
         if (
           searchSonglistState.searchText == text &&
@@ -36,15 +36,13 @@ export default forwardRef<MusicListType, SonglistListProps>(({ onOpenDetail }, r
         ) {
           requestAnimationFrame(() => {
             listRef.current?.setList(
-              searchSonglistState.listInfos[searchSonglistState.source]!.list,
+              searchSonglistState.listInfos[source]!.list,
               source == 'all'
             )
           })
         } else {
           listRef.current?.setStatus('loading')
           const page = 1
-          searchInfoRef.current.text = text
-          searchInfoRef.current.source = source
           return search(text, page, source)
             .then((list) => {
               // const result = setListInfo(listDetail, id, page)

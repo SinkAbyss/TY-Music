@@ -1,5 +1,5 @@
 import { HomeLeafContext, useHomeBack } from '@/screens/Home/HomeInteractionContext'
-import { memo, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Animated, AppState, FlatList, Linking, PermissionsAndroid, Platform, ScrollView, TouchableOpacity, View } from 'react-native'
 import RNFetchBlob from 'rn-fetch-blob'
 import Text from '@/components/common/Text'
@@ -13,7 +13,9 @@ import { useTheme } from '@/store/theme/hook'
 import downloadState from '@/store/download/state'
 import { updateSetting } from '@/core/common'
 import { normalizeLocalPath, parseLocalPaths, resolvePortableLocalPath, type LocalMusicEntry } from '@/core/localMusic'
-import { groupLocalEntries, type LocalGroup, type LocalViewMode } from './grouping'
+import { matchesSong } from '@/components/songFilter'
+import { useInlineSearch } from '../../InlineSearch'
+import { groupLocalEntries, localFileName, type LocalGroup, type LocalViewMode } from './grouping'
 // 首屏恢复磁盘缓存，媒体索引和文件差异检查在后台完成。
 import { getCachedLocalMusic, refreshLocalMusicCache, restoreLocalMusicCache } from '@/core/localMusicCache'
 import { overwriteListMusics, setActiveList } from '@/core/list'
@@ -232,7 +234,20 @@ export default memo(() => {
     setSelectedGroupKey(null)
   }, [viewMode])
 
-  useHomeBack(Boolean(selectedGroup), () => setSelectedGroupKey(null))
+  const layers = useRef<Array<'paths' | 'group'>>([])
+  const inGroup = Boolean(selectedGroup)
+  useLayoutEffect(() => {
+    const open = layers.current.filter(layer => layer === 'paths' ? managePaths : inGroup)
+    if (managePaths && !open.includes('paths')) open.push('paths')
+    if (inGroup && !open.includes('group')) open.push('group')
+    layers.current = open
+  }, [managePaths, inGroup])
+
+  const { query, bar, close } = useInlineSearch(managePaths || inGroup, selectedGroup?.title)
+  useHomeBack(managePaths || inGroup, () => {
+    if (layers.current[layers.current.length - 1] === 'paths') setManagePaths(false)
+    else setSelectedGroupKey(null)
+  })
 
   const viewModes = useMemo<Array<{ id: LocalViewMode; label: string }>>(
     () => [
@@ -261,7 +276,24 @@ export default memo(() => {
     }
   }, [])
 
-  const displayedEntries = selectedGroup ? selectedGroup.entries : entries
+  const matchesEntry = useCallback(
+    ({ musicInfo }: LocalMusicEntry) =>
+      matchesSong(musicInfo, query) || localFileName(musicInfo.meta.filePath).toLowerCase().includes(query),
+    [query],
+  )
+  const visibleGroups = useMemo(() => {
+    if (!query || selectedGroup) return groups
+    return groups.filter(group => group.title.toLowerCase().includes(query) || group.entries.some(matchesEntry))
+  }, [groups, selectedGroup, query, matchesEntry])
+  const displayedEntries = useMemo(() => {
+    if (query && !selectedGroup && viewMode !== 'songs') {
+      return visibleGroups.flatMap(group =>
+        group.title.toLowerCase().includes(query) ? group.entries : group.entries.filter(matchesEntry)
+      )
+    }
+    const songs = selectedGroup ? selectedGroup.entries : entries
+    return query ? songs.filter(matchesEntry) : songs
+  }, [entries, selectedGroup, query, matchesEntry, viewMode, visibleGroups])
 
   const currentPlayingIndex = useMemo(() => {
     const playingId = playMusicInfo.musicInfo?.id
@@ -294,6 +326,7 @@ export default memo(() => {
   const showFloatingSongCapsules = viewMode === 'songs' || Boolean(selectedGroup)
 
   return <View style={styles.container}>
+    {bar}
     <View style={[styles.modeBar, { borderBottomColor: theme['c-border-background'] }]}>
       {viewModes.map(mode => {
         const selected = viewMode === mode.id
@@ -361,17 +394,21 @@ export default memo(() => {
     <View style={styles.listStage}>
       {viewMode !== 'songs' && !selectedGroup ? (
         <FlatList
-          data={groups}
+          data={visibleGroups}
+          keyboardShouldPersistTaps="handled"
           keyExtractor={item => item.key}
           refreshing={loading}
           onRefresh={() => { void scan(true) }}
           contentContainerStyle={styles.listContentWithTopCapsules}
-          ListEmptyComponent={<Text style={styles.empty}>{loading ? '正在扫描本地音乐…' : '暂无本地音乐，可在管理目录中添加音乐文件夹'}</Text>}
+          ListEmptyComponent={<Text style={styles.empty}>{query ? t('search_no_matches') : loading ? '正在扫描本地音乐…' : '暂无本地音乐，可在管理目录中添加音乐文件夹'}</Text>}
           renderItem={({ item }) => (
             <TouchableOpacity
               activeOpacity={0.75}
               style={[styles.groupRow, { borderBottomColor: theme['c-border-background'] }]}
-              onPress={() => setSelectedGroupKey(item.key)}
+              onPress={() => {
+                if (query && !item.entries.some(matchesEntry)) close()
+                setSelectedGroupKey(item.key)
+              }}
             >
               {item.pic ? (
                 <Image url={item.pic} style={styles.groupCover} />
@@ -398,12 +435,13 @@ export default memo(() => {
         <FlatList
           ref={songListRef}
           data={displayedEntries}
+          keyboardShouldPersistTaps="handled"
           keyExtractor={entry => entry.musicInfo.id}
           refreshing={loading}
           onRefresh={() => { void scan(true) }}
           contentContainerStyle={styles.listContentWithTopCapsules}
           onScrollToIndexFailed={() => {}}
-          ListEmptyComponent={<Text style={styles.empty}>{loading ? '正在扫描本地音乐…' : '暂无本地音乐，可在管理目录中添加音乐文件夹'}</Text>}
+          ListEmptyComponent={<Text style={styles.empty}>{query ? t('search_no_matches') : loading ? '正在扫描本地音乐…' : '暂无本地音乐，可在管理目录中添加音乐文件夹'}</Text>}
           renderItem={({ item, index }) => <MusicListItem
             item={item.musicInfo} index={index}
             activeIndex={playMusicInfo.musicInfo?.id === item.musicInfo.id ? index : -1}

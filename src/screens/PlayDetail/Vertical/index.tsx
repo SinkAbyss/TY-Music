@@ -89,7 +89,7 @@ import Lyric from './Lyric'
 import SongInfoPage from './SongInfoPage'
 import QueueSheet from './QueueSheet'
 
-const SALT_EASING = Easing.bezier(0.22, 1, 0.36, 1)
+const SALT_EASING = Easing.bezier(0.18, 0.9, 0.25, 1)
 
 export interface PlayDetailVerticalProps {
   componentId: string
@@ -762,6 +762,9 @@ export default memo(
 
     const pagerX = useRef(new Animated.Value(-pageIndex * safeWidth)).current
     const queueTrackY = useRef(new Animated.Value(queuePhase === 'shown' ? -safeHeight : 0)).current
+    const pageOffset = useRef(-pageIndex * safeWidth)
+    const pageDragStart = useRef(pageOffset.current)
+    const queueOffset = useRef(queuePhase === 'shown' ? -safeHeight : 0)
     const internalDismissY = useRef(new Animated.Value(0)).current
 
     const dismissingRef = useRef(false)
@@ -776,19 +779,31 @@ export default memo(
     winHeightRef.current = safeHeight
 
     useLayoutEffect(() => {
-      pagerX.setValue(-presentation.getSnapshot().pageIndex * safeWidth)
+      const pageListener = pagerX.addListener(({ value }) => { pageOffset.current = value })
+      const queueListener = queueTrackY.addListener(({ value }) => { queueOffset.current = value })
+      return () => {
+        pagerX.removeListener(pageListener)
+        queueTrackY.removeListener(queueListener)
+      }
+    }, [pagerX, queueTrackY])
+
+    useLayoutEffect(() => {
+      pageOffset.current = -presentation.getSnapshot().pageIndex * safeWidth
+      pagerX.setValue(pageOffset.current)
     }, [safeWidth, pagerX, presentation])
 
     useLayoutEffect(() => {
       if (queuePhase === 'hidden' || queuePhase === 'shown') {
-        queueTrackY.setValue(queuePhase === 'shown' ? -safeHeight : 0)
+        queueOffset.current = queuePhase === 'shown' ? -safeHeight : 0
+        queueTrackY.setValue(queueOffset.current)
         return
       }
       if (queuePhase !== 'showing' && queuePhase !== 'hiding') return
       const toValue = queuePhase === 'showing' ? -safeHeight : 0
+      const remaining = Math.min(1, Math.abs(toValue - queueOffset.current) / safeHeight)
       const animation = Animated.timing(queueTrackY, {
         toValue,
-        duration: 280,
+        duration: 280 + Math.round(110 * remaining),
         easing: SALT_EASING,
         useNativeDriver: true,
       })
@@ -834,7 +849,7 @@ export default memo(
         }
         Animated.timing(internalDismissY, {
           toValue: winHeightRef.current,
-          duration: 240,
+          duration: 360,
           easing: SALT_EASING,
           useNativeDriver: true,
         }).start(() => {
@@ -858,9 +873,11 @@ export default memo(
     const commitPage = useCallback(
       (pos: number) => {
         const clamped = Math.max(PAGE_INFO, Math.min(PAGE_LYRIC, pos))
+        const toValue = -clamped * winWidthRef.current
+        const remaining = Math.min(1, Math.abs(toValue - pageOffset.current) / winWidthRef.current)
         Animated.timing(pagerX, {
-          toValue: -clamped * winWidthRef.current,
-          duration: 260,
+          toValue,
+          duration: 300 + Math.round(80 * remaining),
           easing: SALT_EASING,
           useNativeDriver: true,
         }).start()
@@ -924,7 +941,7 @@ export default memo(
       [componentId, cyclePlayMode, setQueueState, commitPage, desktopLyricEnabled],
     )
 
-    // 队列顶部区域下拉：连续把 vTrack 从 -safeHeight 拉回 0
+    // 队列下拉：连续把 vTrack 从 -safeHeight 拉回 0
     const handleQueueDragStart = useCallback(() => {
       presentation.startQueueDrag(false)
     }, [presentation])
@@ -934,6 +951,7 @@ export default memo(
         if (presentation.getSnapshot().queuePhase !== 'dragHiding') return
         const h = winHeightRef.current
         const next = Math.max(-h, Math.min(0, -h + Math.max(0, dy)))
+        queueOffset.current = next
         queueTrackY.setValue(next)
       },
       [presentation, queueTrackY],
@@ -992,6 +1010,7 @@ export default memo(
             const mode = gestureModeRef.current
             if (mode === 'horizontal') {
               pagerX.stopAnimation()
+              pageDragStart.current = pageOffset.current
             } else if (mode === 'dismiss') {
               internalDismissY.stopAnimation()
               updateDraggingDismiss(true)
@@ -1012,17 +1031,16 @@ export default memo(
             const mode = gestureModeRef.current
             if (mode === 'horizontal') {
               const w = winWidthRef.current
-              const cur = presentation.getSnapshot().pageIndex
-              let dx = gs.dx
-              if ((cur === PAGE_INFO && dx > 0) || (cur === PAGE_LYRIC && dx < 0)) {
-                dx *= 0.25
-              }
-              pagerX.setValue(-cur * w + dx)
+              const x = pageDragStart.current + gs.dx
+              const clamped = Math.max(-PAGE_LYRIC * w, Math.min(-PAGE_INFO * w, x))
+              pageOffset.current = clamped + (x - clamped) * 0.25
+              pagerX.setValue(pageOffset.current)
             } else if (mode === 'dismiss') {
               internalDismissY.setValue(Math.max(0, gs.dy))
             } else if (mode === 'queue' && presentation.getSnapshot().queuePhase === 'dragShowing') {
               const h = winHeightRef.current
-              queueTrackY.setValue(Math.max(-h, Math.min(0, gs.dy)))
+              queueOffset.current = Math.max(-h, Math.min(0, gs.dy))
+              queueTrackY.setValue(queueOffset.current)
             }
           },
           onPanResponderRelease: (_evt, gs) => {
@@ -1046,7 +1064,7 @@ export default memo(
               } else {
                 Animated.timing(internalDismissY, {
                   toValue: 0,
-                  duration: 240,
+                  duration: 320,
                   easing: SALT_EASING,
                   useNativeDriver: true,
                 }).start(({ finished }) => {
@@ -1069,7 +1087,7 @@ export default memo(
             } else if (mode === 'dismiss') {
               Animated.timing(internalDismissY, {
                 toValue: 0,
-                duration: 240,
+                duration: 320,
                 easing: SALT_EASING,
                 useNativeDriver: true,
               }).start(({ finished }) => {

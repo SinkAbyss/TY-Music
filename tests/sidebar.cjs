@@ -39,6 +39,13 @@ assert.equal(tabs.getDrawerCategoryForNavId('nav_setting'), 'setting')
 assert.equal(tabs.getDrawerCategoryForNavId('nav_local_music'), 'library')
 assert.equal(tabs.isHeaderBackNavId('nav_search'), true)
 assert.equal(tabs.isHeaderBackNavId('nav_setting'), false)
+assert.equal(tabs.isHeaderBackNavId('nav_songlist'), true)
+assert.equal(tabs.isHeaderBackNavId('nav_top'), true)
+assert.equal(tabs.getSearchScope('nav_top'), 'discover')
+assert.equal(tabs.getSearchScope('nav_my_playlist'), 'netease')
+assert.equal(tabs.getSearchScope('nav_followed_artists'), 'netease')
+assert.equal(tabs.getSearchScope('nav_liked_songs'), null)
+assert.equal(tabs.getSearchScope('nav_mine'), null)
 assert.equal(tabs.getPrimaryTabForNavId('nav_daily_rec'), 'discover')
 assert.equal(tabs.getPrimaryTabForNavId('nav_songlist'), 'discover')
 assert.equal(tabs.getPrimaryTabForNavId('nav_top'), 'discover')
@@ -157,6 +164,10 @@ const requiredKeys = [
   'nav_download',
   'setting_startup_tab',
   'setting_startup_tab_last',
+  'search_netease_only',
+  'search_local_music',
+  'search_in_playlist',
+  'search_no_matches',
   'local_view_songs',
   'local_view_albums',
   'local_view_artists',
@@ -259,10 +270,9 @@ const searchTranspiled = ts.transpileModule(searchViewSrc, {
   reportDiagnostics: true,
 })
 assert.equal((searchTranspiled.diagnostics || []).length, 0)
-assert.ok(searchViewSrc.includes('wasSearchRef.current'))
-assert.ok(searchViewSrc.includes('resetSearchView()'))
+assert.ok(searchViewSrc.includes("neteaseOnly ? 'wy' : info.source"))
 assert.ok(searchViewSrc.includes("setSearchState('')"))
-assert.ok(searchViewSrc.includes("headerBarRef.current?.setText('')"))
+assert.match(fs.readFileSync('src/screens/Home/Tabs/TabContainer.tsx', 'utf8'), /navActiveId === 'nav_search' \? \([\s\S]*?<Search neteaseOnly=/)
 
 // 明暗模式与选色彼此独立，天依蓝是默认预设。
 const defaultSettingSrc = fs.readFileSync('src/config/defaultSetting.ts', 'utf8')
@@ -406,7 +416,7 @@ assert.equal(fs.existsSync('src/screens/Home/Vertical/FloatingMiniPlayer.tsx'), 
 assert.ok(homeVerticalSrc.includes('PushDrawer'))
 assert.ok(homeVerticalSrc.includes('MorphingPlayerSheet'))
 assert.ok(homeVerticalSrc.includes('HomeExpandProgressContext'))
-assert.ok(homeVerticalSrc.includes('Easing.bezier(0.22, 1, 0.36, 1)'))
+assert.ok(homeVerticalSrc.includes('Easing.bezier(0.18, 0.9, 0.25, 1)'))
 assert.ok(homeVerticalSrc.includes('registerHomeOverlayHandlers'))
 
 const morphSheetSrc = fs.readFileSync('src/screens/Home/Vertical/MorphingPlayerSheet.tsx', 'utf8')
@@ -619,7 +629,7 @@ assert.ok(utilsPkgJava.includes('new MorphClipViewManager()'))
 
 assert.ok(localMusicSrc.includes('HomeExpandProgressContext'))
 assert.ok(playDetailVerticalSrc.includes('computeMorphCoverGeometry'))
-assert.ok(playDetailVerticalSrc.includes('Easing.bezier(0.22, 1, 0.36, 1)'))
+assert.ok(playDetailVerticalSrc.includes('Easing.bezier(0.18, 0.9, 0.25, 1)'))
 assert.ok(coverBackdropSrc.includes('backdropOpacity'))
 assert.ok(picSrc.includes('coverSize'))
 assert.ok(picSrc.includes('hidden = false'))
@@ -669,7 +679,7 @@ function motion() {
     setValue(value) { writes.push(value) },
     animate(to, ...args) {
       running = args.pop()
-      animations.push({ to, done: running })
+      animations.push({ to, duration: args[0], done: running })
     },
   }
   return { reads, writes, animations, driver }
@@ -695,6 +705,7 @@ function playerCase() {
   assert.deepEqual([player.animToken, player.dragSession], ids)
   assert.deepEqual(writes, [0.8])
   assert.equal(animations.length, 2)
+  assert.deepEqual(animations.map(a => a.duration), [440, 336])
   animations[1].done(true)
   assert.equal(player.phase, 'closed')
   assert.equal(player.lastProgress, 0)
@@ -940,10 +951,13 @@ assert.doesNotMatch(fs.readFileSync('src/screens/SonglistDetail/index.tsx', 'utf
   for (drawer.phase of ['open', 'opening', 'dragging', 'closing']) router.dispatch(request)
   assert.deepEqual(calls.splice(0), Array(3).fill('drawer'))
   drawer.phase = 'closed'
+  const closeFilter = router.register('nav_search', true, () => calls.push('filter'), true)
+  router.dispatch(request)
+  closeFilter()
   router.dispatch(request)
   unregister()
   router.dispatch(request)
-  assert.deepEqual(calls.splice(0), ['detail', 'nav_top'])
+  assert.deepEqual(calls.splice(0), ['filter', 'detail', 'nav_top'])
   for (const id of hidden) {
     const back = createHomeBack()
     back.register('nav_top', true, () => calls.push('top'))
@@ -953,9 +967,30 @@ assert.doesNotMatch(fs.readFileSync('src/screens/SonglistDetail/index.tsx', 'utf
     back.dispatch({ ...request, navId: id })
     remove()
     back.dispatch({ ...request, navId: 'nav_top' })
-    assert.deepEqual(calls.splice(0), ['prompt', id, 'top'])
+    const target = { nav_liked_songs: 'nav_my_playlist', nav_download: 'nav_local_music' }[id]
+    assert.deepEqual(calls.splice(0), [target ?? 'prompt', id, 'top'])
   }
-  const primary = { ...request, navId: 'nav_top' }
+  router.visit('nav_songlist')
+  router.visit('nav_top')
+  router.visit('nav_search')
+  router.dispatch({ ...request, navId: 'nav_top' })
+  router.visit('nav_songlist')
+  router.dispatch({ ...request, navId: 'nav_songlist' })
+  assert.deepEqual(calls.splice(0), ['nav_songlist', 'nav_daily_rec'])
+  // 主动再次进入歌单保留排行榜，返回触发的 visit 不应重新入栈。
+  router.visit('nav_daily_rec')
+  router.visit('nav_songlist')
+  router.visit('nav_top')
+  router.visit('nav_songlist')
+  const navigate = id => {
+    calls.push(id)
+    router.visit(id)
+  }
+  for (const navId of ['nav_songlist', 'nav_top', 'nav_songlist']) {
+    router.dispatch({ ...request, navId, navigate })
+  }
+  assert.deepEqual(calls.splice(0), ['nav_top', 'nav_songlist', 'nav_daily_rec'])
+  const primary = { ...request, navId: 'nav_daily_rec' }
   router.dispatch(primary, 100)
   router.dispatch(primary, 2100)
   router.dispatch(primary, 4099)

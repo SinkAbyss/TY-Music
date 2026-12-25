@@ -2,8 +2,8 @@ import { useHomeBack } from '@/screens/Home/HomeInteractionContext'
 import { useRef, useEffect, useState, useCallback } from 'react'
 import { type LayoutChangeEvent, View } from 'react-native'
 import HeaderBar, { type HeaderBarProps, type HeaderBarType } from './HeaderBar'
-import searchState, { type SearchType } from '@/store/search/state'
 import commonState from '@/store/common/state'
+import searchState, { type SearchType } from '@/store/search/state'
 import searchMusicState from '@/store/search/music/state'
 import searchSonglistState, { type ListInfoItem } from '@/store/search/songlist/state'
 import { getSearchSetting, saveSearchSetting } from '@/utils/data'
@@ -14,20 +14,18 @@ import { addHistoryWord, setSearchText as setSearchState } from '@/core/search/s
 import SonglistDetail from '../../../SonglistDetail'
 
 interface SearchInfo {
-  temp_source: LX.OnlineSource
   source: LX.OnlineSource | 'all'
   searchType: 'music' | 'songlist' | 'singer' | 'album'
 }
 
-export default () => {
+export default ({ neteaseOnly }: { neteaseOnly: boolean }) => {
   const headerBarRef = useRef<HeaderBarType>(null)
   const searchTipListRef = useRef<TipListType>(null)
   const listRef = useRef<ListType>(null)
   const layoutHeightRef = useRef<number>(0)
-  const searchInfo = useRef<SearchInfo>({ temp_source: 'kw', source: 'kw', searchType: 'music' })
+  const searchInfo = useRef<SearchInfo>({ source: neteaseOnly ? 'wy' : 'kw', searchType: 'music' })
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const tipSearchTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const wasSearchRef = useRef(commonState.navActiveId === 'nav_search')
   const [selectedList, setSelectedList] = useState<ListInfoItem | null>(null)
   const hasOpenedDetailRef = useRef(false)
 
@@ -58,13 +56,10 @@ export default () => {
     searchTipListRef.current?.hide()
   }, [])
 
-  const resetSearchView = useCallback(() => {
+  // 旋转屏幕也会卸载布局，仍在搜索页时由新布局按原作用域恢复搜索。
+  useEffect(() => () => {
     handleHideTipList()
-    setSelectedList(null)
-    setSearchState('')
-    headerBarRef.current?.setText('')
-    headerBarRef.current?.blur()
-    listRef.current?.loadList('', searchInfo.current.source, searchInfo.current.searchType)
+    if (commonState.navActiveId !== 'nav_search') setSearchState('')
   }, [handleHideTipList])
 
   const handleSearch: HeaderBarProps['onSearch'] = useCallback((text) => {
@@ -79,9 +74,10 @@ export default () => {
   }, [handleHideTipList])
 
   useEffect(() => {
+    let active = true
     void getSearchSetting().then((info) => {
-      searchInfo.current.temp_source = info.temp_source
-      searchInfo.current.source = info.source
+      if (!active) return
+      searchInfo.current.source = neteaseOnly ? 'wy' : info.source
       searchInfo.current.searchType = info.type
       switch (info.type) {
         case 'music':
@@ -115,32 +111,10 @@ export default () => {
     global.app_event.on('searchTypeChanged', handleTypeChange)
 
     return () => {
+      active = false
       global.app_event.off('searchTypeChanged', handleTypeChange)
     }
-  }, [headerKey])
-
-  useEffect(() => {
-    const handleNavChange = (id: string) => {
-      if (id === 'nav_search') {
-        wasSearchRef.current = true
-        if (searchState.searchText) {
-          headerBarRef.current?.setText(searchState.searchText)
-          listRef.current?.loadList(searchState.searchText, searchInfo.current.source, searchInfo.current.searchType)
-        } else {
-          headerBarRef.current?.setText('')
-          listRef.current?.loadList('', searchInfo.current.source, searchInfo.current.searchType)
-        }
-      } else if (wasSearchRef.current) {
-        wasSearchRef.current = false
-        resetSearchView()
-      }
-    }
-    global.state_event.on('navActiveIdUpdated', handleNavChange)
-    return () => {
-      global.state_event.off('navActiveIdUpdated', handleNavChange)
-      handleHideTipList()
-    }
-  }, [resetSearchView, handleHideTipList])
+  }, [headerKey, neteaseOnly])
 
   const handleLayout = (e: LayoutChangeEvent) => {
     layoutHeightRef.current = e.nativeEvent.layout.height
@@ -155,6 +129,8 @@ export default () => {
   }
 
   const handleTipSearch: HeaderBarProps['onTipSearch'] = (text) => {
+    setSearchState(text)
+    if (neteaseOnly) return
     if (tipSearchTimeoutRef.current) clearTimeout(tipSearchTimeoutRef.current)
     tipSearchTimeoutRef.current = setTimeout(() => {
       tipSearchTimeoutRef.current = null
@@ -162,6 +138,7 @@ export default () => {
     }, 500)
   }
   const handleShowTipList: HeaderBarProps['onShowTipList'] = () => {
+    if (neteaseOnly) return
     if (timeoutRef.current) clearTimeout(timeoutRef.current)
     timeoutRef.current = setTimeout(() => {
       timeoutRef.current = null
@@ -178,6 +155,7 @@ export default () => {
       { !selectedList && (
         <HeaderBar
           key={headerKey}
+          neteaseOnly={neteaseOnly}
           ref={headerBarRef}
           onSourceChange={handleSourceChange}
           onTipSearch={handleTipSearch}
@@ -193,7 +171,7 @@ export default () => {
           />
           : (
             <>
-              <TipList ref={searchTipListRef} onSearch={handleSearch} />
+              {!neteaseOnly && <TipList ref={searchTipListRef} onSearch={handleSearch} />}
               <List ref={listRef} onSearch={handleSearch} onOpenDetail={handleOpenDetail} />
             </>
           )

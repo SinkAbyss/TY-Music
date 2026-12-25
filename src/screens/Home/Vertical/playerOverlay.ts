@@ -102,10 +102,10 @@ export function createPlayerOverlay(driver: ProgressDriver, travel: () => number
         return
       }
       const duration = !opening
-        ? Math.max(160, Math.round(300 * p))
+        ? Math.max(260, Math.round(420 * p))
         : rebound
-          ? Math.max(140, Math.round(260 * (1 - p)))
-          : isAnimating ? 260 : Math.max(170, Math.round(330 * (1 - p)))
+          ? Math.max(240, Math.round(340 * (1 - p)))
+          : isAnimating ? 340 : Math.max(280, Math.round(440 * (1 - p)))
       driver.animate(to, duration, finished => {
         if (token !== animToken) return
         if (finished) lastProgress = to

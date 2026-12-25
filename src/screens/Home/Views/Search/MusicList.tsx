@@ -73,8 +73,8 @@ export default forwardRef<MusicListType, {}>((props, ref) => {
           requestAnimationFrame(() => {
             updateList(
               requestId,
-              searchMusicState.listInfos[searchMusicState.source]!.list,
-              searchMusicState.listInfos[searchMusicState.source]!.page
+              searchMusicState.listInfos[source]!.list,
+              searchMusicState.listInfos[source]!.page
             )
           })
         } else {

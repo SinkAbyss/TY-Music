@@ -1,5 +1,7 @@
 import { useRef, forwardRef, useImperativeHandle } from 'react'
 import { View } from 'react-native'
+import { useI18n } from '@/lang'
+import Text from '@/components/common/Text'
 
 // import music from '@/utils/musicSdk'
 import { BorderWidths } from '@/theme'
@@ -19,6 +21,7 @@ type SourceSelectorProps = _SourceSelectorProps<Sources>
 type SourceSelectorType = _SourceSelectorType<Sources>
 
 export interface HeaderBarProps {
+  neteaseOnly: boolean
   onSourceChange: SourceSelectorProps['onSourceChange']
   onTipSearch: SearchInputProps['onChangeText']
   onSearch: SearchInputProps['onSubmit']
@@ -33,10 +36,11 @@ export interface HeaderBarType {
 }
 
 export default forwardRef<HeaderBarType, HeaderBarProps>(
-  ({ onSourceChange, onTipSearch, onSearch, onHideTipList, onShowTipList }, ref) => {
+  ({ neteaseOnly, onSourceChange, onTipSearch, onSearch, onHideTipList, onShowTipList }, ref) => {
     const sourceSelectorRef = useRef<SourceSelectorType>(null)
     const searchInputRef = useRef<SearchInputType>(null)
     const theme = useTheme()
+    const t = useI18n()
 
     useImperativeHandle(
       ref,
@@ -57,7 +61,9 @@ export default forwardRef<HeaderBarType, HeaderBarProps>(
     return (
       <View style={{ ...styles.searchBar, borderBottomColor: theme['c-border-background'] }}>
         <View style={styles.selector}>
-          <SourceSelector ref={sourceSelectorRef} onSourceChange={onSourceChange} center />
+          {neteaseOnly
+            ? <Text size={13} color={theme['c-primary-font']} style={{ marginHorizontal: 10 }}>{t('search_netease_only')}</Text>
+            : <SourceSelector ref={sourceSelectorRef} onSourceChange={onSourceChange} center />}
         </View>
         <SearchInput
           ref={searchInputRef}
@@ -80,6 +86,6 @@ const styles = createStyle({
     borderBottomWidth: BorderWidths.normal,
   },
   selector: {
-    // width: 86,
+    justifyContent: 'center',
   },
 })

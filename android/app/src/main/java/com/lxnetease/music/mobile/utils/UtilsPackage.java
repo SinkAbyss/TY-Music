@@ -16,7 +16,8 @@ public class UtilsPackage implements ReactPackage {
       new FlowBackgroundViewManager(),
       new FrostedGlassViewManager(),
       new OpticalBlurViewManager(),
-      new MorphClipViewManager()
+      new MorphClipViewManager(),
+      new PullDownDismissViewManager()
     );
   }
 

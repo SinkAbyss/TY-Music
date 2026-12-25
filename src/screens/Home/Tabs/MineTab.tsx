@@ -23,11 +23,6 @@ export default memo(() => {
     setNavActiveId('nav_setting')
   }, [])
 
-  const openSetting = useCallback(() => {
-    setPendingSettingScreen(null)
-    setNavActiveId('nav_setting')
-  }, [])
-
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
       <TouchableOpacity
@@ -90,29 +85,6 @@ export default memo(() => {
           <View style={styles.menuText}>
             <Text size={15}>{t('nav_play_history')}</Text>
             <Text size={12} color={theme['c-font-label']}>按日期回看最近听过的歌曲</Text>
-          </View>
-          <SvgIcon name="chevron-right" size={18} color={theme['c-font-label']} />
-        </TouchableOpacity>
-      </View>
-
-      <View
-        style={[
-          styles.menuGroup,
-          {
-            backgroundColor: theme['c-button-background'],
-            borderColor: theme['c-border-background'],
-          },
-        ]}
-      >
-        <TouchableOpacity
-          activeOpacity={0.75}
-          style={styles.menuRowLast}
-          onPress={openSetting}
-        >
-          <SvgIcon name="settings-gear" size={20} color={theme['c-primary-font']} />
-          <View style={styles.menuText}>
-            <Text size={15}>{t('nav_setting')}</Text>
-            <Text size={12} color={theme['c-font-label']}>主题外观、启动默认页、音源与备份</Text>
           </View>
           <SvgIcon name="chevron-right" size={18} color={theme['c-font-label']} />
         </TouchableOpacity>

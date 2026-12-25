@@ -1,4 +1,4 @@
-import { memo, useCallback, useContext } from 'react'
+import { memo } from 'react'
 import { TouchableOpacity, View } from 'react-native'
 import { useTheme } from '@/store/theme/hook'
 import { useNavActiveId, useStatusbarHeight } from '@/store/common/hook'
@@ -7,8 +7,7 @@ import { createStyle } from '@/utils/tools'
 import FrostedGlass from '@/components/common/FrostedGlass'
 import { SvgIcon } from '@/components/common/SvgIcon'
 import Text from '@/components/common/Text'
-import { HomeInteractionContext } from '../HomeInteractionContext'
-import { setNavActiveId } from '@/core/common'
+import { useHeaderState } from '../HomeInteractionContext'
 import SearchTypeSelector from '@/screens/Home/Views/Search/SearchTypeSelector'
 import {
   DRAWER_CATEGORIES,
@@ -33,19 +32,12 @@ export default memo(
   const t = useI18n()
   const statusBarHeight = useStatusbarHeight()
 
-  const showBack = isHeaderBackNavId(navId)
-  const isSearchPage = navId === 'nav_search'
+  const { showBack, title: pageTitle, showSearchTypes, onSearch, back } = useHeaderState(navId)
   const activeCat = getDrawerCategoryForNavId(navId)
 
-  const title = activeCat
+  const title = pageTitle || (activeCat && !isHeaderBackNavId(navId)
     ? t(CATEGORY_LABEL_KEY.get(activeCat)!)
-    : t(navId as Parameters<typeof t>[0])
-
-  const handleOpenSearch = useCallback(() => {
-    setNavActiveId('nav_search')
-  }, [])
-
-  const handleBack = useContext(HomeInteractionContext)?.back
+    : t(navId as Parameters<typeof t>[0]))
 
   return (
     <>
@@ -63,7 +55,7 @@ export default memo(
           {showBack ? (
             <TouchableOpacity
               activeOpacity={0.78}
-              onPress={handleBack}
+              onPress={back}
               accessibilityRole="button"
               accessibilityLabel={t('back')}
             >
@@ -92,12 +84,12 @@ export default memo(
           </Text>
         </View>
 
-        {isSearchPage ? (
+        {showSearchTypes ? (
           <SearchTypeSelector />
-        ) : !showBack ? (
+        ) : onSearch ? (
           <TouchableOpacity
             activeOpacity={0.78}
-            onPress={handleOpenSearch}
+            onPress={onSearch}
             accessibilityRole="button"
             accessibilityLabel={t('nav_search')}
           >
@@ -137,9 +129,11 @@ const styles = createStyle({
     elevation: 3,
   },
   tabTitle: {
+    flexShrink: 1,
     fontWeight: '700',
   },
   overlayTitle: {
+    flexShrink: 1,
     fontWeight: '600',
   },
 })

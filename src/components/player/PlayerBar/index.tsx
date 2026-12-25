@@ -71,7 +71,7 @@ export default memo(({ componentId, isHome = false }: { componentId?: string; is
   const playerComponent = useMemo(
     () => (
       <View style={styles.outerWrap} {...panResponder.panHandlers}>
-        <FrostedGlass cornerRadius={28} blurRadius={18} style={styles.container}>
+        <FrostedGlass cornerRadius={28} style={styles.container}>
           <MiniProgressBar />
 
           <TouchableOpacity style={styles.left} onPress={handleNavigate} onLongPress={handleLongPress} activeOpacity={0.8}>

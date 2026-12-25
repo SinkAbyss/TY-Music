@@ -4,6 +4,7 @@ import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.LinearGradient;
 import android.graphics.Outline;
 import android.graphics.Paint;
 import android.graphics.Path;
@@ -48,14 +49,14 @@ import java.util.WeakHashMap;
  * 架构与安全保证：
  * 1. 继承 ReactViewGroup 完整保留 Yoga Flex 布局；绝不调用 ReactViewGroup.setBackground(Drawable)。
  * 2. 按 ViewTreeObserver 分桶管理 WindowBlurCoordinator，多 Window/Modal 互不干扰。
- * 3. 同窗口每帧最多仅执行 1 次共享 1/8 降采样快照，按活跃胶囊联合包围盒剪枝，并采用双缓冲 ping-pong Bitmap[2]
+ * 3. 同窗口每帧最多仅执行 1 次共享降采样快照，按活跃胶囊联合包围盒剪枝，并采用双缓冲 ping-pong Bitmap[2]
  *    且绝不手动调用 Bitmap.recycle()，杜绝与 RenderThread 的竞态崩溃。
  * 4. 安全递归遍历（drawViewSafe）绕开 ReactViewGroup.dispatchDraw 的 NPE 捕获链路，并对 Glide/ImageView 的
  *    Hardware Bitmap 做零异常预检跳过；无论成功或失败均更新节流时间戳并带连续失败退避。
  */
 public class FrostedGlassView extends ReactViewGroup {
-  private static final float WINDOW_SNAPSHOT_SCALE = 0.25f; // 1/4 降采样：清晰通透的液态毛玻璃
-  private static final int MAX_SNAPSHOT_DIM = 540;
+  private static final float WINDOW_SNAPSHOT_SCALE = 0.35f;
+  private static final int MAX_SNAPSHOT_DIM = 760;
   private static final long MIN_CAPTURE_INTERVAL_MS = 32L;
   private static final int MAX_TRAVERSE_DEPTH = 48;
 
@@ -515,7 +516,7 @@ public class FrostedGlassView extends ReactViewGroup {
       int w = sw.getWidth();
       int h = sw.getHeight();
       if (w <= 0 || h <= 0) return null;
-      int maxDim = (w > 400 || h > 400) ? 180 : 48;
+      int maxDim = (w > 400 || h > 400) ? 180 : 96;
       Bitmap thumb = sw;
       if (w > maxDim || h > maxDim) {
         float ratio = Math.min(maxDim / (float) w, maxDim / (float) h);
@@ -563,15 +564,26 @@ public class FrostedGlassView extends ReactViewGroup {
     return coord;
   }
 
-  private float blurRadiusDp = 13f;
+  // 以左上角为峰值，整条描边的亮度由 Paint 的 alpha 控制。
+  private static final int[] LIGHT_RIM = { Color.WHITE, 0x55FFFFFF, 0x95FFFFFF };
+  private static final int[] DARK_RIM = { Color.WHITE, 0x4EFFFFFF, 0x9DFFFFFF };
+  // 圆钮的弧边只覆盖外接矩形对角线约 15% 至 85% 的区间，亮点要落在可见边缘。
+  private static final float[] RIM_STOPS = { 0.15f, 0.5f, 0.85f };
+
+  private float blurRadiusDp = 4.5f;
   private float cornerRadiusDp = 20f;
   private float borderWidthDp = 1f;
   private float downsampleFactor = 4f;
   private boolean paused = false;
-  private int tintColor = Color.argb(92, 255, 255, 255);
-  private int borderColor = Color.argb(208, 255, 255, 255);
+  private boolean isDark = false;
+  private float highlightIntensity = Float.NaN; // 未指定或属性移除时跟随主题
+  @Nullable private Integer tintColor;
+  @Nullable private Integer borderColor;
+  @Nullable private LinearGradient rimGradient;
 
   private final Paint tintPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+  private final Paint glossPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+  private final Paint edgePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
   private final Paint borderPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
   private final Paint bitmapPaint = new Paint(Paint.FILTER_BITMAP_FLAG);
   private final Path clipPath = new Path();
@@ -659,10 +671,11 @@ public class FrostedGlassView extends ReactViewGroup {
     super(context);
     setWillNotDraw(false);
     tintPaint.setStyle(Paint.Style.FILL);
-    tintPaint.setColor(tintColor);
+    updateTintPaint();
+    edgePaint.setStyle(Paint.Style.STROKE);
     borderPaint.setStyle(Paint.Style.STROKE);
-    borderPaint.setColor(borderColor);
     borderPaint.setStrokeWidth(dpToPx(borderWidthDp));
+    edgePaint.setStrokeWidth(borderPaint.getStrokeWidth());
 
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
       try {
@@ -706,6 +719,35 @@ public class FrostedGlassView extends ReactViewGroup {
     clipPath.addRoundRect(boundsRect, radius, radius, Path.Direction.CW);
     float inset = borderPaint.getStrokeWidth() * 0.5f;
     borderRect.set(inset, inset, Math.max(inset, w - inset), Math.max(inset, h - inset));
+  }
+
+  private void updateTintPaint() {
+    int defaultTint = isDark ? Color.argb(61, 22, 28, 36) : Color.argb(41, 255, 255, 255);
+    tintPaint.setColor(tintColor != null ? tintColor : defaultTint);
+  }
+
+  private void rebuildGradients(int w, int h) {
+    if (w <= 0 || h <= 0) return;
+    glossPaint.setShader(new LinearGradient(
+      0f, 0f, 0f, h * 0.5f,
+      isDark ? 0x14FFFFFF : 0x24FFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP
+    ));
+    rimGradient = new LinearGradient(
+      0f, 0f, w, h, isDark ? DARK_RIM : LIGHT_RIM, RIM_STOPS, Shader.TileMode.CLAMP
+    );
+    edgePaint.setColor(isDark ? 0x28000000 : 0x18000000);
+    updateBorderPaint();
+  }
+
+  private void updateBorderPaint() {
+    if (borderColor != null) {
+      borderPaint.setShader(null);
+      borderPaint.setColor(borderColor);
+      return;
+    }
+    float intensity = Float.isNaN(highlightIntensity) ? (isDark ? 0.26f : 0.72f) : highlightIntensity;
+    borderPaint.setShader(rimGradient);
+    borderPaint.setAlpha(Math.round(intensity * 255f));
   }
 
   private boolean applySharedSnapshot(
@@ -786,6 +828,7 @@ public class FrostedGlassView extends ReactViewGroup {
     if (Math.abs(this.borderWidthDp - clamped) < 0.05f) return;
     this.borderWidthDp = clamped;
     borderPaint.setStrokeWidth(dpToPx(clamped));
+    edgePaint.setStrokeWidth(borderPaint.getStrokeWidth());
     rebuildClipPath(getWidth(), getHeight());
     invalidate();
   }
@@ -794,17 +837,29 @@ public class FrostedGlassView extends ReactViewGroup {
     this.downsampleFactor = Math.max(2f, Math.min(12f, factor));
   }
 
-  public void setTintColor(int color) {
-    if (this.tintColor == color) return;
+  public void setTintColor(@Nullable Integer color) {
     this.tintColor = color;
-    tintPaint.setColor(color);
+    updateTintPaint();
     invalidate();
   }
 
-  public void setBorderColor(int color) {
-    if (this.borderColor == color) return;
+  public void setBorderColor(@Nullable Integer color) {
     this.borderColor = color;
-    borderPaint.setColor(color);
+    updateBorderPaint();
+    invalidate();
+  }
+
+  public void setHighlightIntensity(float intensity) {
+    highlightIntensity = Math.max(0f, Math.min(1f, intensity));
+    updateBorderPaint();
+    invalidate();
+  }
+
+  public void setIsDark(boolean isDark) {
+    if (this.isDark == isDark) return;
+    this.isDark = isDark;
+    updateTintPaint();
+    rebuildGradients(getWidth(), getHeight());
     invalidate();
   }
 
@@ -846,6 +901,7 @@ public class FrostedGlassView extends ReactViewGroup {
   protected void onSizeChanged(int w, int h, int oldw, int oldh) {
     super.onSizeChanged(w, h, oldw, oldh);
     rebuildClipPath(w, h);
+    rebuildGradients(w, h);
     invalidateOutline();
     if (w > 0 && h > 0 && !hasSnapshot && !paused && coordinator != null) {
       coordinator.resetThrottle();
@@ -879,10 +935,17 @@ public class FrostedGlassView extends ReactViewGroup {
 
     float radius = resolveCornerRadiusPx(w, h);
     canvas.drawRoundRect(boundsRect, radius, radius, tintPaint);
+    canvas.drawRoundRect(boundsRect, radius, radius, glossPaint);
 
-    if (borderWidthDp > 0f && Color.alpha(borderColor) > 0) {
+    if (borderWidthDp > 0f) {
       float borderRadius = Math.max(0f, radius - borderPaint.getStrokeWidth() * 0.5f);
-      canvas.drawRoundRect(borderRect, borderRadius, borderRadius, borderPaint);
+      // 同一条描边先压暗再提亮，白底也保留轮廓。自定义边色（含透明）完全接管描边。
+      if (borderColor == null) {
+        canvas.drawRoundRect(borderRect, borderRadius, borderRadius, edgePaint);
+      }
+      if (borderPaint.getAlpha() > 0) {
+        canvas.drawRoundRect(borderRect, borderRadius, borderRadius, borderPaint);
+      }
     }
   }
 }

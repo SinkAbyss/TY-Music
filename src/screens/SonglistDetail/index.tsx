@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, useMemo, useCallback } from 'react'
 import { View, TouchableOpacity, StyleSheet } from 'react-native'
+import { useInlineSearch } from '../Home/InlineSearch'
+import { SongFilterContext } from '@/components/songFilter'
 import MusicList, { type MusicListType } from './MusicList'
 import { type ListInfoItem } from '@/store/songlist/state'
 import { ListInfoContext } from './state'
@@ -174,6 +176,7 @@ export default ({ componentId, info, onBack, initialScrollToInfo }: {
     userId: info.userId,
     total: Number(info.total) || 0,
   })
+  const { bar, query, close } = useInlineSearch(true, detailInfo.name, `${info.source}__${info.id}`)
   const playlists = useWySubscribedPlaylists()
   const isInitialMount = useRef(true)
   const loggedInUserId = useWyUid()
@@ -272,8 +275,11 @@ export default ({ componentId, info, onBack, initialScrollToInfo }: {
   return (
     <View style={{ flex: 1 }}>
       <ListInfoContext.Provider value={info}>
-        {ListHeaderComponent}
-        <MusicList ref={musicListRef} playingId={playerMusicInfo.id} componentId={commonState.componentIds[commonState.componentIds.length - 1]?.id} isCreator={isCreator} onListUpdate={handleListUpdate} />
+        {bar}
+        {!bar && ListHeaderComponent}
+        <SongFilterContext.Provider value={{ query, close }}>
+          <MusicList ref={musicListRef} playingId={playerMusicInfo.id} componentId={commonState.componentIds[commonState.componentIds.length - 1]?.id} isCreator={isCreator} onListUpdate={handleListUpdate} />
+        </SongFilterContext.Provider>
       </ListInfoContext.Provider>
     </View>
   )

@@ -459,7 +459,6 @@ export default memo(
           >
             <FrostedGlass
               cornerRadius={MINI_CAPSULE_RADIUS}
-              blurRadius={13}
               paused={keyboardHidden || overlayActive}
               style={styles.frostedFill}
             />

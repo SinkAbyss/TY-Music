@@ -1,5 +1,5 @@
 import { type NAV_ID_Type } from '@/config/constant'
-import { getDrawerCategoryForNavId, isHeaderBackNavId } from './tabs'
+import { getDrawerCategoryForNavId, isOverlayNavId } from './tabs'
 import { type DrawerPhase } from './Vertical/drawerMotion'
 import { type PlayerPhase } from './Vertical/playerOverlay'
 import { MINI_CAPSULE_BOTTOM, MINI_CAPSULE_HEIGHT } from '../PlayDetail/coverGeometry'
@@ -24,7 +24,7 @@ export function canStartDrawerGesture({
   if (Math.abs(dx) < 14 || Math.abs(dx) < Math.abs(dy) * 1.45) return false
   if (drawerPhase === 'open' || drawerPhase === 'opening') return dx < 0
   if (drawerPhase !== 'closed' && drawerPhase !== 'closing') return false
-  if (x <= 24 || navId === 'nav_daily_rec' || navId === 'nav_setting' || isHeaderBackNavId(navId)) return false
+  if (x <= 24 || navId === 'nav_daily_rec' || isOverlayNavId(navId)) return false
   if (y >= height - MINI_CAPSULE_BOTTOM - MINI_CAPSULE_HEIGHT - 8) return false
   const category = getDrawerCategoryForNavId(navId)
   const hasTabs = category === 'discover' || category === 'netease' || category === 'library'
