@@ -15,7 +15,8 @@ public class UtilsPackage implements ReactPackage {
     return Arrays.<ViewManager>asList(
       new FlowBackgroundViewManager(),
       new FrostedGlassViewManager(),
-      new OpticalBlurViewManager()
+      new OpticalBlurViewManager(),
+      new MorphClipViewManager()
     );
   }
 

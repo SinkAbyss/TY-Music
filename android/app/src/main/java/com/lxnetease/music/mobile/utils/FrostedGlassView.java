@@ -333,7 +333,7 @@ public class FrostedGlassView extends ReactViewGroup {
     int depth
   ) {
     if (view == null || depth > MAX_TRAVERSE_DEPTH) return;
-    if (view instanceof FrostedGlassView) return;
+    if (view instanceof FrostedGlassView || view instanceof MorphClipView) return;
     if (view.getVisibility() != View.VISIBLE || view.getAlpha() <= 0.01f) return;
 
     int vw = view.getWidth();
@@ -385,7 +385,12 @@ public class FrostedGlassView extends ReactViewGroup {
             }
           }
           View child = group.getChildAt(childIdx);
-          if (child == null || child instanceof FrostedGlassView || child.getVisibility() != View.VISIBLE) {
+          if (
+            child == null ||
+            child instanceof FrostedGlassView ||
+            child instanceof MorphClipView ||
+            child.getVisibility() != View.VISIBLE
+          ) {
             continue;
           }
           float alpha = child.getAlpha();

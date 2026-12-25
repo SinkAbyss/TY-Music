@@ -215,7 +215,16 @@ export const usePlayDetailPalette = (): PlayDetailPalette => {
   }, [dynamicBg, customBgPicPath, theme, coverColors])
 }
 
-export default memo(({ children, paused = false }: { children: React.ReactNode; paused?: boolean }) => {
+export default memo(
+  ({
+    children,
+    paused = false,
+    backdropOpacity,
+  }: {
+    children: React.ReactNode
+    paused?: boolean
+    backdropOpacity?: Animated.AnimatedInterpolation<number> | Animated.Value
+  }) => {
   const theme = useTheme()
   const dynamicBg = useSettingValue('theme.dynamicBg')
   const customBgPicPath = useSettingValue('theme.customBgPicPath')
@@ -350,115 +359,124 @@ export default memo(({ children, paused = false }: { children: React.ReactNode; 
 
   return (
     <CoverColorsContext.Provider value={useAmbientCover ? activeColors : null}>
-      <View style={[styles.root, { backgroundColor: rootBg }]}>
-        {useAmbientCover ? (
-          <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-            {NativeFlowBackgroundView ? (
-              <>
-                {/* 1. 原生 Android 13+ AGSL 自适应明暗液态流光 Shader */}
-                <NativeFlowBackgroundView
-                  colors={flowColors}
-                  isLight={isLightCover}
-                  paused={paused}
-                  style={StyleSheet.absoluteFill}
-                />
-                {/* 2. 极轻柔封面散景融合层：浅色封面柔和通透，深色封面丰富光影 */}
-                {imageSource ? (
-                  <Image
-                    source={imageSource}
-                    blurRadius={26}
-                    resizeMode="cover"
-                    style={[
-                      isLightCover ? styles.ambientCoverVeilLight : styles.ambientCoverVeilDark,
-                      {
-                        width: width * 1.4,
-                        height: height * 1.15,
-                        left: -width * 0.2,
-                        top: -height * 0.08,
-                      },
-                    ]}
+      <View style={[styles.root, backdropOpacity ? null : { backgroundColor: rootBg }]}>
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            StyleSheet.absoluteFill,
+            { backgroundColor: rootBg },
+            backdropOpacity ? { opacity: backdropOpacity } : null,
+          ]}
+        >
+          {useAmbientCover ? (
+            <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+              {NativeFlowBackgroundView ? (
+                <>
+                  {/* 1. 原生 Android 13+ AGSL 自适应明暗液态流光 Shader */}
+                  <NativeFlowBackgroundView
+                    colors={flowColors}
+                    isLight={isLightCover}
+                    paused={paused}
+                    style={StyleSheet.absoluteFill}
                   />
-                ) : null}
-                {/* 3. 仅深色封面底部轻度同色系柔和过渡，浅色封面彻底不压暗 */}
-                {!isLightCover ? (
+                  {/* 2. 极轻柔封面散景融合层：浅色封面柔和通透，深色封面丰富光影 */}
+                  {imageSource ? (
+                    <Image
+                      source={imageSource}
+                      blurRadius={26}
+                      resizeMode="cover"
+                      style={[
+                        isLightCover ? styles.ambientCoverVeilLight : styles.ambientCoverVeilDark,
+                        {
+                          width: width * 1.4,
+                          height: height * 1.15,
+                          left: -width * 0.2,
+                          top: -height * 0.08,
+                        },
+                      ]}
+                    />
+                  ) : null}
+                  {/* 3. 仅深色封面底部轻度同色系柔和过渡，浅色封面彻底不压暗 */}
+                  {!isLightCover ? (
+                    <Svg width={width} height={height} style={StyleSheet.absoluteFill}>
+                      <Defs>
+                        <LinearGradient id={svgIds.current.scrim} x1="0" y1="0" x2="0" y2="1">
+                          <Stop offset="0" stopColor={activeColors.deep} stopOpacity="0.04" />
+                          <Stop offset="0.58" stopColor={activeColors.deep} stopOpacity="0.12" />
+                          <Stop offset="1" stopColor={activeColors.deep} stopOpacity="0.34" />
+                        </LinearGradient>
+                      </Defs>
+                      <Rect x="0" y="0" width={width} height={height} fill={`url(#${svgIds.current.scrim})`} />
+                    </Svg>
+                  ) : null}
+                </>
+              ) : (
+                <>
                   <Svg width={width} height={height} style={StyleSheet.absoluteFill}>
                     <Defs>
-                      <LinearGradient id={svgIds.current.scrim} x1="0" y1="0" x2="0" y2="1">
-                        <Stop offset="0" stopColor={activeColors.deep} stopOpacity="0.04" />
-                        <Stop offset="0.58" stopColor={activeColors.deep} stopOpacity="0.12" />
-                        <Stop offset="1" stopColor={activeColors.deep} stopOpacity="0.34" />
+                      <LinearGradient id={svgIds.current.base} x1="0" y1="0" x2="0.85" y2="1">
+                        <Stop offset="0" stopColor={activeColors.primary} stopOpacity="0.96" />
+                        <Stop offset="0.52" stopColor={activeColors.secondary} stopOpacity="0.90" />
+                        <Stop offset="1" stopColor={activeColors.deep} stopOpacity="1" />
                       </LinearGradient>
                     </Defs>
-                    <Rect x="0" y="0" width={width} height={height} fill={`url(#${svgIds.current.scrim})`} />
+                    <Rect x="0" y="0" width={width} height={height} fill={`url(#${svgIds.current.base})`} />
                   </Svg>
-                ) : null}
-              </>
-            ) : (
-              <>
-                <Svg width={width} height={height} style={StyleSheet.absoluteFill}>
-                  <Defs>
-                    <LinearGradient id={svgIds.current.base} x1="0" y1="0" x2="0.85" y2="1">
-                      <Stop offset="0" stopColor={activeColors.primary} stopOpacity="0.96" />
-                      <Stop offset="0.52" stopColor={activeColors.secondary} stopOpacity="0.90" />
-                      <Stop offset="1" stopColor={activeColors.deep} stopOpacity="1" />
-                    </LinearGradient>
-                  </Defs>
-                  <Rect x="0" y="0" width={width} height={height} fill={`url(#${svgIds.current.base})`} />
-                </Svg>
-                <Animated.View
-                  style={[
-                    StyleSheet.absoluteFill,
-                    {
-                      transform: [
-                        { translateX: orbTranslateX },
-                        { translateY: orbTranslateY },
-                        { scale: orbScale },
-                      ],
-                    },
-                  ]}
-                >
-                  <Svg width={width} height={height} style={StyleSheet.absoluteFill}>
-                    <Defs>
-                      <RadialGradient id={svgIds.current.orb1} cx="18%" cy="22%" r="68%">
-                        <Stop offset="0" stopColor={activeColors.primary} stopOpacity="0.72" />
-                        <Stop offset="0.55" stopColor={activeColors.primary} stopOpacity="0.26" />
-                        <Stop offset="1" stopColor={activeColors.primary} stopOpacity="0" />
-                      </RadialGradient>
-                      <RadialGradient id={svgIds.current.orb2} cx="86%" cy="54%" r="66%">
-                        <Stop offset="0" stopColor={activeColors.secondary} stopOpacity="0.68" />
-                        <Stop offset="0.55" stopColor={activeColors.secondary} stopOpacity="0.24" />
-                        <Stop offset="1" stopColor={activeColors.secondary} stopOpacity="0" />
-                      </RadialGradient>
-                      <RadialGradient id={svgIds.current.orb3} cx="32%" cy="82%" r="60%">
-                        <Stop offset="0" stopColor={activeColors.accent} stopOpacity="0.46" />
-                        <Stop offset="0.6" stopColor={activeColors.accent} stopOpacity="0.14" />
-                        <Stop offset="1" stopColor={activeColors.accent} stopOpacity="0" />
-                      </RadialGradient>
-                    </Defs>
-                    <Rect x="0" y="0" width={width} height={height} fill={`url(#${svgIds.current.orb1})`} />
-                    <Rect x="0" y="0" width={width} height={height} fill={`url(#${svgIds.current.orb2})`} />
-                    <Rect x="0" y="0" width={width} height={height} fill={`url(#${svgIds.current.orb3})`} />
-                  </Svg>
-                </Animated.View>
-              </>
-            )}
-          </View>
-        ) : imageSource ? (
-          <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-            <Image
-              source={imageSource}
-              blurRadius={blur}
-              resizeMode="cover"
-              style={{ width, height }}
-            />
-            <View
-              style={[
-                StyleSheet.absoluteFill,
-                { backgroundColor: theme['c-content-background'], opacity: picOpacity / 100 },
-              ]}
-            />
-          </View>
-        ) : null}
+                  <Animated.View
+                    style={[
+                      StyleSheet.absoluteFill,
+                      {
+                        transform: [
+                          { translateX: orbTranslateX },
+                          { translateY: orbTranslateY },
+                          { scale: orbScale },
+                        ],
+                      },
+                    ]}
+                  >
+                    <Svg width={width} height={height} style={StyleSheet.absoluteFill}>
+                      <Defs>
+                        <RadialGradient id={svgIds.current.orb1} cx="18%" cy="22%" r="68%">
+                          <Stop offset="0" stopColor={activeColors.primary} stopOpacity="0.72" />
+                          <Stop offset="0.55" stopColor={activeColors.primary} stopOpacity="0.26" />
+                          <Stop offset="1" stopColor={activeColors.primary} stopOpacity="0" />
+                        </RadialGradient>
+                        <RadialGradient id={svgIds.current.orb2} cx="86%" cy="54%" r="66%">
+                          <Stop offset="0" stopColor={activeColors.secondary} stopOpacity="0.68" />
+                          <Stop offset="0.55" stopColor={activeColors.secondary} stopOpacity="0.24" />
+                          <Stop offset="1" stopColor={activeColors.secondary} stopOpacity="0" />
+                        </RadialGradient>
+                        <RadialGradient id={svgIds.current.orb3} cx="32%" cy="82%" r="60%">
+                          <Stop offset="0" stopColor={activeColors.accent} stopOpacity="0.46" />
+                          <Stop offset="0.6" stopColor={activeColors.accent} stopOpacity="0.14" />
+                          <Stop offset="1" stopColor={activeColors.accent} stopOpacity="0" />
+                        </RadialGradient>
+                      </Defs>
+                      <Rect x="0" y="0" width={width} height={height} fill={`url(#${svgIds.current.orb1})`} />
+                      <Rect x="0" y="0" width={width} height={height} fill={`url(#${svgIds.current.orb2})`} />
+                      <Rect x="0" y="0" width={width} height={height} fill={`url(#${svgIds.current.orb3})`} />
+                    </Svg>
+                  </Animated.View>
+                </>
+              )}
+            </View>
+          ) : imageSource ? (
+            <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+              <Image
+                source={imageSource}
+                blurRadius={blur}
+                resizeMode="cover"
+                style={{ width, height }}
+              />
+              <View
+                style={[
+                  StyleSheet.absoluteFill,
+                  { backgroundColor: theme['c-content-background'], opacity: picOpacity / 100 },
+                ]}
+              />
+            </View>
+          ) : null}
+        </Animated.View>
         {children}
       </View>
     </CoverColorsContext.Provider>

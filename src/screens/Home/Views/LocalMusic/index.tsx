@@ -1,5 +1,5 @@
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { AppState, BackHandler, FlatList, Linking, PermissionsAndroid, Platform, ScrollView, TouchableOpacity, View } from 'react-native'
+import { memo, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { Animated, AppState, BackHandler, FlatList, Linking, PermissionsAndroid, Platform, ScrollView, TouchableOpacity, View } from 'react-native'
 import RNFetchBlob from 'rn-fetch-blob'
 import Text from '@/components/common/Text'
 import Image from '@/components/common/Image'
@@ -21,7 +21,10 @@ import listAction from '@/store/list/action'
 import { playList } from '@/core/player/player'
 import { clearPlayedList } from '@/core/player/playedList'
 import { LIST_IDS, MUSIC_TOGGLE_MODE } from '@/config/constant'
-import { handleHomeOverlayBackPress } from '@/screens/Home/Vertical/homeOverlayBridge'
+import {
+  HomeExpandProgressContext,
+  handleHomeOverlayBackPress,
+} from '@/screens/Home/Vertical/homeOverlayBridge'
 import { createStyle, getRowInfo, toast } from '@/utils/tools'
 import MusicListItem from '../Mylist/MusicList/ListItem'
 import { usePlayMusicInfo } from '@/store/player/hook'
@@ -72,6 +75,27 @@ export default memo(() => {
   const [viewMode, setViewMode] = useState<LocalViewMode>('songs')
   const [selectedGroupKey, setSelectedGroupKey] = useState<string | null>(null)
   const songListRef = useRef<FlatList<LocalMusicEntry>>(null)
+  const homeExpandProgress = useContext(HomeExpandProgressContext)
+
+  const locateAnimStyle = useMemo(() => {
+    if (!homeExpandProgress) return null
+    return {
+      opacity: homeExpandProgress.interpolate({
+        inputRange: [0, 0.16],
+        outputRange: [1, 0],
+        extrapolate: 'clamp',
+      }),
+      transform: [
+        {
+          scale: homeExpandProgress.interpolate({
+            inputRange: [0, 0.16],
+            outputRange: [1, 0.86],
+            extrapolate: 'clamp',
+          }),
+        },
+      ],
+    }
+  }, [homeExpandProgress])
 
   useEffect(() => {
     askedPermission.current = false
@@ -431,40 +455,47 @@ export default memo(() => {
             activeOpacity={0.75}
             disabled={loading}
             onPress={() => { void scan(true) }}
-            style={styles.capsuleSubBtn}
+            accessibilityRole="button"
+            accessibilityLabel={loading ? '扫描中' : '重新扫描'}
+            style={styles.capsuleIconBtn}
           >
-            <SvgIcon name="refresh-cw" size={14} color={theme['c-font']} />
-            <Text size={12} color={theme['c-font']}>
-              {loading ? '扫描中' : '刷新'}
-            </Text>
+            <SvgIcon
+              name="refresh-cw"
+              size={15}
+              color={loading ? theme['c-primary-font'] : theme['c-font']}
+            />
           </TouchableOpacity>
           <View style={[styles.capsuleDivider, { backgroundColor: theme['c-border-background'] }]} />
           <TouchableOpacity
             activeOpacity={0.75}
             onPress={() => setManagePaths(!managePaths)}
-            style={styles.capsuleSubBtn}
+            accessibilityRole="button"
+            accessibilityLabel={managePaths ? '收起目录' : `管理目录 (${paths.length})`}
+            style={styles.capsuleIconBtn}
           >
-            <SvgIcon name="folder" size={14} color={theme['c-font']} />
-            <Text size={12} color={theme['c-font']}>
-              {managePaths ? '收起' : `目录(${paths.length})`}
-            </Text>
+            <SvgIcon
+              name="folder"
+              size={15}
+              color={managePaths ? theme['c-primary-font'] : theme['c-font']}
+            />
           </TouchableOpacity>
         </FrostedGlass>
       </View>
 
-      {/* 右下定位当前播放悬浮毛玻璃圆钮 */}
+      {/* 右下定位当前播放悬浮毛玻璃圆钮（随播放页展开柔和淡出） */}
       {showFloatingSongCapsules && currentPlayingIndex >= 0 ? (
-        <TouchableOpacity
-          activeOpacity={0.8}
-          onPress={handleLocatePlaying}
-          accessibilityRole="button"
-          accessibilityLabel={t('local_locate_playing')}
-          style={styles.locateBtnWrap}
-        >
-          <FrostedGlass cornerRadius={20} style={styles.locateBtn}>
-            <SvgIcon name="locate-target" size={18} color={theme['c-font']} />
-          </FrostedGlass>
-        </TouchableOpacity>
+        <Animated.View style={[styles.locateBtnWrap, locateAnimStyle]}>
+          <TouchableOpacity
+            activeOpacity={0.8}
+            onPress={handleLocatePlaying}
+            accessibilityRole="button"
+            accessibilityLabel={t('local_locate_playing')}
+          >
+            <FrostedGlass cornerRadius={20} style={styles.locateBtn}>
+              <SvgIcon name="locate-target" size={18} color={theme['c-font']} />
+            </FrostedGlass>
+          </TouchableOpacity>
+        </Animated.View>
       ) : null}
     </View>
     <FileSelect ref={fileSelect} />
@@ -495,17 +526,16 @@ const styles = createStyle({
   },
   capsuleGroup: {
     height: 36,
-    paddingHorizontal: 6,
+    paddingHorizontal: 4,
     flexDirection: 'row',
     alignItems: 'center',
     elevation: 3,
   },
-  capsuleSubBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 8,
+  capsuleIconBtn: {
+    width: 36,
     height: '100%',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   capsuleDivider: {
     width: 1,

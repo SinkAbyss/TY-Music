@@ -1,3 +1,8 @@
+import { createContext } from 'react'
+import { type Animated } from 'react-native'
+
+export const HomeExpandProgressContext = createContext<Animated.Value | null>(null)
+
 interface HomeOverlayHandlers {
   openPlayer: (openQueue?: boolean) => void
   handleBackPress: () => boolean

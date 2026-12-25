@@ -77,6 +77,10 @@ import {
   resolveVisiblePlayDetailShortcuts,
   type PlayDetailShortcutId,
 } from '../shortcuts'
+import {
+  computeMorphCoverGeometry,
+  PLAY_DETAIL_TOP_BAR_INNER_HEIGHT,
+} from '../coverGeometry'
 import CoverBackdrop, { usePlayDetailPalette } from './components/CoverBackdrop'
 import { usePlayMode } from './components/usePlayMode'
 import Marquee from './components/Marquee'
@@ -88,9 +92,11 @@ import QueueSheet from './QueueSheet'
 const PAGE_INFO = 0
 const PAGE_COVER = 1
 const PAGE_LYRIC = 2
+const SALT_EASING = Easing.bezier(0.22, 1, 0.36, 1)
 
 export interface PlayDetailVerticalHandle {
   handleBackPress: () => boolean
+  closeQueue: () => void
 }
 
 export interface PlayDetailVerticalProps {
@@ -98,11 +104,15 @@ export interface PlayDetailVerticalProps {
   overlayMode?: boolean
   overlayVisible?: boolean
   overlayActive?: boolean
-  overlayFloating?: boolean
-  overlayTranslateY?: Animated.Value
+  expandProgress?: Animated.Value
+  morphCoverActive?: boolean
   openQueueSignal?: number
-  onOverlayDragStateChange?: (dragging: boolean) => void
+  onOverlayDismissDragStart?: () => void
+  onOverlayDismissDragMove?: (dy: number) => void
+  onOverlayDismissCancel?: () => void
   onRequestCloseOverlay?: (animated?: boolean) => void
+  onPageIndexChange?: (page: number) => void
+  onQueueVisibleChange?: (visible: boolean) => void
 }
 
 const LyricPage = memo(({ activeIndex }: { activeIndex: number }) => {
@@ -463,6 +473,8 @@ interface StageInternalProps {
   overlayMode: boolean
   overlayVisible: boolean
   isScreenFocused: boolean
+  expandProgress?: Animated.Value
+  morphCoverActive: boolean
   musicInfo: LX.Music.MusicInfo | null
   safeWidth: number
   safeHeight: number
@@ -490,6 +502,8 @@ const PlayDetailStage = memo(
     overlayMode,
     overlayVisible,
     isScreenFocused,
+    expandProgress,
+    morphCoverActive,
     musicInfo,
     safeWidth,
     safeHeight,
@@ -512,6 +526,45 @@ const PlayDetailStage = memo(
   }: StageInternalProps) => {
     const palette = usePlayDetailPalette()
     const statusBarHeight = useStatusbarHeight()
+    const coverGeom = useMemo(
+      () => computeMorphCoverGeometry(safeWidth, safeHeight, statusBarHeight),
+      [safeWidth, safeHeight, statusBarHeight],
+    )
+
+    // 错峰淡入：收起与中段只露出纯净流光与变形封面，0.54 -> 0.92 才浮现顶栏与控制区
+    const uiOpacity = useMemo(
+      () =>
+        overlayMode && expandProgress
+          ? expandProgress.interpolate({
+              inputRange: [0.54, 0.92],
+              outputRange: [0, 1],
+              extrapolate: 'clamp',
+            })
+          : 1,
+      [overlayMode, expandProgress],
+    )
+    const uiTranslateY = useMemo(
+      () =>
+        overlayMode && expandProgress
+          ? expandProgress.interpolate({
+              inputRange: [0.54, 1],
+              outputRange: [20, 0],
+              extrapolate: 'clamp',
+            })
+          : 0,
+      [overlayMode, expandProgress],
+    )
+    const queueOpacity = useMemo(
+      () =>
+        overlayMode && expandProgress
+          ? expandProgress.interpolate({
+              inputRange: [0.32, 0.86],
+              outputRange: [0, 1],
+              extrapolate: 'clamp',
+            })
+          : 1,
+      [overlayMode, expandProgress],
+    )
 
     // 在 CoverBackdrop 内部同步状态栏，确保浅色封面自动切深色图标、深色封面自动切浅色图标
     useEffect(() => {
@@ -547,9 +600,16 @@ const PlayDetailStage = memo(
             style={[styles.vScreen, { width: safeWidth, height: safeHeight }]}
             {...rootPanHandlers}
           >
-            {/* 极简顶栏：封面页仅保留左上 ⌄；侧页显示简洁歌名与设置钮 */}
-            <View
-              style={[styles.topBar, { paddingTop: statusBarHeight + 6 }]}
+            {/* 极简顶栏：固定高度对齐 coverGeometry，封面页仅保留左上 ⌄ */}
+            <Animated.View
+              style={[
+                styles.topBar,
+                {
+                  paddingTop: statusBarHeight,
+                  height: statusBarHeight + PLAY_DETAIL_TOP_BAR_INNER_HEIGHT,
+                  opacity: uiOpacity,
+                },
+              ]}
               nativeID={NAV_SHEAR_NATIVE_IDS.playDetail_header}
             >
               <TouchableOpacity
@@ -589,7 +649,7 @@ const PlayDetailStage = memo(
               ) : (
                 <View style={styles.topBtn} />
               )}
-            </View>
+            </Animated.View>
 
             {/* 横向三页：左=歌曲信息(右划) · 中=02a/02b 封面主屏 · 右=原生光学模糊歌词(左划) */}
             <View style={styles.pagerView}>
@@ -602,35 +662,54 @@ const PlayDetailStage = memo(
                   },
                 ]}
               >
-                <View style={[styles.page, { width: safeWidth }]}>
+                <Animated.View style={[styles.page, { width: safeWidth, opacity: uiOpacity }]}>
                   <InfoPageWrapper activeIndex={pageIndex} onOpenSetting={onOpenSetting} />
-                </View>
+                </Animated.View>
 
                 <View style={[styles.coverPage, { width: safeWidth }]}>
-                  <View style={styles.coverArtWrap}>
-                    <Pic componentId={componentId} />
+                  <View style={[styles.coverArtWrap, { height: coverGeom.coverAreaHeight }]}>
+                    <Pic
+                      componentId={componentId}
+                      coverSize={coverGeom.expanded.size}
+                      hidden={Boolean(morphCoverActive && pageIndex === PAGE_COVER && !queueVisible)}
+                    />
                   </View>
-                  <CoverPlayerControls
-                    componentId={componentId}
-                    musicInfo={musicInfo}
-                    onOpenQueue={onOpenQueue}
-                    onShowMenu={onShowMenu}
-                    onScrubStateChange={onScrubStateChange}
-                    onRunShortcut={onRunShortcut}
-                    moreBtnRef={moreBtnRef}
-                  />
+                  <Animated.View
+                    style={[
+                      styles.controlsSlot,
+                      {
+                        opacity: uiOpacity,
+                        transform: [{ translateY: uiTranslateY }],
+                      },
+                    ]}
+                  >
+                    <CoverPlayerControls
+                      componentId={componentId}
+                      musicInfo={musicInfo}
+                      onOpenQueue={onOpenQueue}
+                      onShowMenu={onShowMenu}
+                      onScrubStateChange={onScrubStateChange}
+                      onRunShortcut={onRunShortcut}
+                      moreBtnRef={moreBtnRef}
+                    />
+                  </Animated.View>
                 </View>
 
-                <View style={[styles.page, { width: safeWidth }]}>
+                <Animated.View style={[styles.page, { width: safeWidth, opacity: uiOpacity }]}>
                   <LyricPage activeIndex={pageIndex} />
                   <CompactLyricPlayer onScrubStateChange={onScrubStateChange} />
-                </View>
+                </Animated.View>
               </Animated.View>
             </View>
           </View>
 
           {/* 下屏：同画布连续上推极简播放队列 */}
-          <View style={[styles.vScreen, { width: safeWidth, height: safeHeight }]}>
+          <Animated.View
+            style={[
+              styles.vScreen,
+              { width: safeWidth, height: safeHeight, opacity: queueOpacity },
+            ]}
+          >
             <QueueSheet
               visible={queueVisible}
               onClose={onCloseQueue}
@@ -638,7 +717,7 @@ const PlayDetailStage = memo(
               onDragDownMove={onQueueDragMove}
               onDragDownEnd={onQueueDragEnd}
             />
-          </View>
+          </Animated.View>
         </Animated.View>
       </View>
     )
@@ -653,11 +732,15 @@ export default memo(
         overlayMode = false,
         overlayVisible = true,
         overlayActive = true,
-        overlayFloating = false,
-        overlayTranslateY,
+        expandProgress,
+        morphCoverActive = false,
         openQueueSignal = 0,
-        onOverlayDragStateChange,
+        onOverlayDismissDragStart,
+        onOverlayDismissDragMove,
+        onOverlayDismissCancel,
         onRequestCloseOverlay,
+        onPageIndexChange,
+        onQueueVisibleChange,
       },
       ref,
     ) => {
@@ -681,10 +764,11 @@ export default memo(
       const initialPage = useRef(
         settingState.setting['playDetail.lastPage'] === 1 ? PAGE_LYRIC : PAGE_COVER,
       )
+      const initialQueueOpen = openQueueSignal > 0
       const [pageIndex, setPageIndex] = useState(initialPage.current)
       const pageIndexRef = useRef(initialPage.current)
-      const [queueVisible, setQueueVisible] = useState(false)
-      const queueVisibleRef = useRef(false)
+      const [queueVisible, setQueueVisible] = useState(initialQueueOpen)
+      const queueVisibleRef = useRef(initialQueueOpen)
       queueVisibleRef.current = queueVisible
       const isScrubbingRef = useRef(false)
 
@@ -699,9 +783,8 @@ export default memo(
       const timeoutModalRef = useRef<TimeoutExitEditModalType>(null)
 
       const pagerX = useRef(new Animated.Value(-initialPage.current * safeWidth)).current
-      const queueTrackY = useRef(new Animated.Value(0)).current
+      const queueTrackY = useRef(new Animated.Value(initialQueueOpen ? -safeHeight : 0)).current
       const internalDismissY = useRef(new Animated.Value(0)).current
-      const dismissY = overlayTranslateY ?? internalDismissY
 
       const dismissingRef = useRef(false)
       const [isDraggingDismiss, setIsDraggingDismiss] = useState(false)
@@ -720,14 +803,26 @@ export default memo(
       winHeightRef.current = safeHeight
       const overlayModeRef = useRef(overlayMode)
       overlayModeRef.current = overlayMode
-      const onOverlayDragStateChangeRef = useRef(onOverlayDragStateChange)
-      onOverlayDragStateChangeRef.current = onOverlayDragStateChange
+      const onOverlayDismissDragStartRef = useRef(onOverlayDismissDragStart)
+      onOverlayDismissDragStartRef.current = onOverlayDismissDragStart
+      const onOverlayDismissDragMoveRef = useRef(onOverlayDismissDragMove)
+      onOverlayDismissDragMoveRef.current = onOverlayDismissDragMove
+      const onOverlayDismissCancelRef = useRef(onOverlayDismissCancel)
+      onOverlayDismissCancelRef.current = onOverlayDismissCancel
       const onRequestCloseOverlayRef = useRef(onRequestCloseOverlay)
       onRequestCloseOverlayRef.current = onRequestCloseOverlay
+      const onPageIndexChangeRef = useRef(onPageIndexChange)
+      onPageIndexChangeRef.current = onPageIndexChange
+      const onQueueVisibleChangeRef = useRef(onQueueVisibleChange)
+      onQueueVisibleChangeRef.current = onQueueVisibleChange
+
+      useEffect(() => {
+        onPageIndexChangeRef.current?.(pageIndexRef.current)
+        onQueueVisibleChangeRef.current?.(queueVisibleRef.current)
+      }, [])
 
       const updateDraggingDismiss = useCallback((dragging: boolean) => {
         setIsDraggingDismiss(dragging)
-        onOverlayDragStateChangeRef.current?.(dragging)
       }, [])
 
       useEffect(() => {
@@ -742,11 +837,11 @@ export default memo(
         (open: boolean) => {
           queueVisibleRef.current = open
           setQueueVisible(open)
-          Animated.spring(queueTrackY, {
+          onQueueVisibleChangeRef.current?.(open)
+          Animated.timing(queueTrackY, {
             toValue: open ? -winHeightRef.current : 0,
-            damping: 27,
-            stiffness: 255,
-            mass: 0.88,
+            duration: 280,
+            easing: SALT_EASING,
             useNativeDriver: true,
           }).start()
         },
@@ -761,16 +856,16 @@ export default memo(
         setQueueState(false)
       }, [setQueueState])
 
-      // MiniPlayer 点击队列按钮时，展开后立即推至队列屏（含首次挂载场景）
-      const prevOpenQueueSignalRef = useRef(0)
+      // MiniPlayer 点击队列按钮时，展开后立即推至队列屏（支持中断动画后复用）
+      const prevOpenQueueSignalRef = useRef(openQueueSignal)
       useEffect(() => {
         if (openQueueSignal > prevOpenQueueSignalRef.current) {
-          prevOpenQueueSignalRef.current = openQueueSignal
           setQueueState(true)
         }
+        prevOpenQueueSignalRef.current = openQueueSignal
       }, [openQueueSignal, setQueueState])
 
-      // 同层播放页重新打开时确保清除残留的浮动圆角与拖拽标记
+      // 同层播放页重新打开时确保清除残留拖拽标记
       useEffect(() => {
         if (overlayMode && overlayVisible) {
           dismissingRef.current = false
@@ -786,6 +881,7 @@ export default memo(
           if (queueVisibleRef.current) {
             queueVisibleRef.current = false
             setQueueVisible(false)
+            onQueueVisibleChangeRef.current?.(false)
             queueTrackY.setValue(0)
           }
         }
@@ -800,6 +896,11 @@ export default memo(
               return true
             }
             return false
+          },
+          closeQueue() {
+            if (queueVisibleRef.current) {
+              setQueueState(false)
+            }
           },
         }),
         [setQueueState],
@@ -818,8 +919,8 @@ export default memo(
       const resetDismissVisual = useCallback(() => {
         dismissingRef.current = false
         updateDraggingDismiss(false)
-        dismissY.setValue(0)
-      }, [dismissY, updateDraggingDismiss])
+        internalDismissY.setValue(0)
+      }, [internalDismissY, updateDraggingDismiss])
 
       const handleDismiss = useCallback(
         (animatedSlide = true) => {
@@ -827,7 +928,7 @@ export default memo(
             if (queueVisibleRef.current) {
               setQueueState(false)
             }
-            updateDraggingDismiss(animatedSlide)
+            updateDraggingDismiss(false)
             onRequestCloseOverlayRef.current?.(animatedSlide)
             return
           }
@@ -838,10 +939,10 @@ export default memo(
             return
           }
           updateDraggingDismiss(true)
-          Animated.timing(dismissY, {
+          Animated.timing(internalDismissY, {
             toValue: winHeightRef.current,
-            duration: 230,
-            easing: Easing.out(Easing.cubic),
+            duration: 240,
+            easing: SALT_EASING,
             useNativeDriver: true,
           }).start(() => {
             void pop(componentId, { animations: { pop: { enabled: false } } }).catch(
@@ -849,7 +950,7 @@ export default memo(
             )
           })
         },
-        [componentId, dismissY, resetDismissVisual, setQueueState, updateDraggingDismiss],
+        [componentId, internalDismissY, resetDismissVisual, setQueueState, updateDraggingDismiss],
       )
 
       const handleOpenSetting = useCallback(() => {
@@ -863,16 +964,16 @@ export default memo(
       const commitPage = useCallback(
         (pos: number) => {
           const clamped = Math.max(PAGE_INFO, Math.min(PAGE_LYRIC, pos))
-          Animated.spring(pagerX, {
+          Animated.timing(pagerX, {
             toValue: -clamped * winWidthRef.current,
-            damping: 26,
-            stiffness: 280,
-            mass: 0.85,
+            duration: 260,
+            easing: SALT_EASING,
             useNativeDriver: true,
           }).start()
           if (clamped !== pageIndexRef.current) {
             pageIndexRef.current = clamped
             setPageIndex(clamped)
+            onPageIndexChangeRef.current?.(clamped)
             if (clamped === PAGE_COVER) {
               updateSetting({ 'playDetail.lastPage': 0 })
             } else if (clamped === PAGE_LYRIC) {
@@ -1068,7 +1169,11 @@ export default memo(
               if (mode === 'horizontal') {
                 pagerX.stopAnimation()
               } else if (mode === 'dismiss') {
-                dismissY.stopAnimation()
+                if (overlayModeRef.current) {
+                  onOverlayDismissDragStartRef.current?.()
+                } else {
+                  internalDismissY.stopAnimation()
+                }
                 updateDraggingDismiss(true)
               } else if (mode === 'queue') {
                 queueTrackY.stopAnimation()
@@ -1079,6 +1184,9 @@ export default memo(
               gestureModeRef.current = null
               if (mode === 'dismiss') {
                 updateDraggingDismiss(false)
+                if (overlayModeRef.current) {
+                  onOverlayDismissCancelRef.current?.()
+                }
               }
             },
             onPanResponderMove: (evt, gs) => {
@@ -1093,7 +1201,11 @@ export default memo(
                 }
                 pagerX.setValue(-cur * w + dx)
               } else if (mode === 'dismiss') {
-                dismissY.setValue(Math.max(0, gs.dy))
+                if (overlayModeRef.current) {
+                  onOverlayDismissDragMoveRef.current?.(gs.dy)
+                } else {
+                  internalDismissY.setValue(Math.max(0, gs.dy))
+                }
               } else if (mode === 'queue') {
                 const h = winHeightRef.current
                 queueTrackY.setValue(Math.max(-h, Math.min(0, gs.dy)))
@@ -1117,11 +1229,14 @@ export default memo(
               } else if (mode === 'dismiss') {
                 if (gs.dy > 80 || gs.vy > 0.42) {
                   handleDismiss(true)
+                } else if (overlayModeRef.current) {
+                  updateDraggingDismiss(false)
+                  onOverlayDismissCancelRef.current?.()
                 } else {
-                  Animated.spring(dismissY, {
+                  Animated.timing(internalDismissY, {
                     toValue: 0,
-                    damping: 24,
-                    stiffness: 260,
+                    duration: 240,
+                    easing: SALT_EASING,
                     useNativeDriver: true,
                   }).start(({ finished }) => {
                     if (finished && !dismissingRef.current) updateDraggingDismiss(false)
@@ -1142,19 +1257,24 @@ export default memo(
                 commitPage(pageIndexRef.current)
               } else if (mode === 'queue') {
                 setQueueState(queueVisibleRef.current)
-              } else {
-                Animated.spring(dismissY, {
-                  toValue: 0,
-                  damping: 24,
-                  stiffness: 260,
-                  useNativeDriver: true,
-                }).start(({ finished }) => {
-                  if (finished && !dismissingRef.current) updateDraggingDismiss(false)
-                })
+              } else if (mode === 'dismiss') {
+                if (overlayModeRef.current) {
+                  updateDraggingDismiss(false)
+                  onOverlayDismissCancelRef.current?.()
+                } else {
+                  Animated.timing(internalDismissY, {
+                    toValue: 0,
+                    duration: 240,
+                    easing: SALT_EASING,
+                    useNativeDriver: true,
+                  }).start(({ finished }) => {
+                    if (finished && !dismissingRef.current) updateDraggingDismiss(false)
+                  })
+                }
               }
             },
           }),
-        [commitPage, handleDismiss, dismissY, pagerX, queueTrackY, setQueueState, updateDraggingDismiss],
+        [commitPage, handleDismiss, internalDismissY, pagerX, queueTrackY, setQueueState, updateDraggingDismiss],
       )
 
       const handleShowMenu = useCallback(() => {
@@ -1240,57 +1360,78 @@ export default memo(
 
       const cardScale = useMemo(
         () =>
-          dismissY.interpolate({
+          internalDismissY.interpolate({
             inputRange: [0, Math.max(safeHeight * 0.72, 1)],
             outputRange: [1, 0.88],
             extrapolate: 'clamp',
           }),
-        [dismissY, safeHeight],
+        [internalDismissY, safeHeight],
       )
 
-      const isCardFloating = isDraggingDismiss || overlayFloating
+      const backdropOpacity = useMemo(
+        () =>
+          overlayMode && expandProgress
+            ? expandProgress.interpolate({
+                inputRange: [0, 0.18],
+                outputRange: [0, 1],
+                extrapolate: 'clamp',
+              })
+            : undefined,
+        [overlayMode, expandProgress],
+      )
+
       const shouldPauseFlow =
         !isScreenFocused || !isAppActive || (overlayMode && !overlayActive)
 
+      const stageNode = (
+        <CoverBackdrop paused={shouldPauseFlow} backdropOpacity={backdropOpacity}>
+          <PlayDetailStage
+            componentId={componentId}
+            overlayMode={overlayMode}
+            overlayVisible={overlayVisible}
+            isScreenFocused={isScreenFocused}
+            expandProgress={expandProgress}
+            morphCoverActive={morphCoverActive}
+            musicInfo={musicInfo}
+            safeWidth={safeWidth}
+            safeHeight={safeHeight}
+            pageIndex={pageIndex}
+            queueVisible={queueVisible}
+            pagerX={pagerX}
+            queueTrackY={queueTrackY}
+            rootPanHandlers={rootGesturePanResponder.panHandlers}
+            onDismiss={handleDismiss}
+            onOpenQueue={handleOpenQueue}
+            onCloseQueue={handleCloseQueue}
+            onQueueDragStart={handleQueueDragStart}
+            onQueueDragMove={handleQueueDragMove}
+            onQueueDragEnd={handleQueueDragEnd}
+            onOpenSetting={handleOpenSetting}
+            onShowMenu={handleShowMenu}
+            onScrubStateChange={handleScrubStateChange}
+            onRunShortcut={handleRunShortcut}
+            moreBtnRef={moreBtnRef}
+          />
+        </CoverBackdrop>
+      )
+
       return (
         <View style={overlayMode ? styles.overlayBackdrop : styles.standaloneBackdrop}>
-          <Animated.View
-            style={[
-              styles.animatedShell,
-              isCardFloating ? styles.animatedShellFloating : null,
-              {
-                transform: [{ translateY: dismissY }, { scale: cardScale }],
-              },
-            ]}
-          >
-            <CoverBackdrop paused={shouldPauseFlow}>
-              <PlayDetailStage
-                componentId={componentId}
-                overlayMode={overlayMode}
-                overlayVisible={overlayVisible}
-                isScreenFocused={isScreenFocused}
-                musicInfo={musicInfo}
-                safeWidth={safeWidth}
-                safeHeight={safeHeight}
-                pageIndex={pageIndex}
-                queueVisible={queueVisible}
-                pagerX={pagerX}
-                queueTrackY={queueTrackY}
-                rootPanHandlers={rootGesturePanResponder.panHandlers}
-                onDismiss={handleDismiss}
-                onOpenQueue={handleOpenQueue}
-                onCloseQueue={handleCloseQueue}
-                onQueueDragStart={handleQueueDragStart}
-                onQueueDragMove={handleQueueDragMove}
-                onQueueDragEnd={handleQueueDragEnd}
-                onOpenSetting={handleOpenSetting}
-                onShowMenu={handleShowMenu}
-                onScrubStateChange={handleScrubStateChange}
-                onRunShortcut={handleRunShortcut}
-                moreBtnRef={moreBtnRef}
-              />
-            </CoverBackdrop>
-          </Animated.View>
+          {overlayMode ? (
+            <View style={styles.overlayShell}>{stageNode}</View>
+          ) : (
+            <Animated.View
+              style={[
+                styles.animatedShell,
+                isDraggingDismiss ? styles.animatedShellFloating : null,
+                {
+                  transform: [{ translateY: internalDismissY }, { scale: cardScale }],
+                },
+              ]}
+            >
+              {stageNode}
+            </Animated.View>
+          )}
 
           <SettingPopup ref={settingPopupRef} direction="vertical" />
           <PlayDetailMenu
@@ -1326,6 +1467,10 @@ const styles = createStyle({
     flex: 1,
     backgroundColor: 'transparent',
   },
+  overlayShell: {
+    flex: 1,
+    overflow: 'hidden',
+  },
   standaloneBackdrop: {
     flex: 1,
     backgroundColor: '#090D16',
@@ -1357,7 +1502,6 @@ const styles = createStyle({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 18,
-    paddingBottom: 4,
     zIndex: 10,
   },
   topBtn: {
@@ -1392,14 +1536,17 @@ const styles = createStyle({
   },
   coverPage: {
     flex: 1,
-    justifyContent: 'space-between',
-    paddingBottom: 24,
+    justifyContent: 'flex-start',
   },
   coverArtWrap: {
-    flex: 1,
+    width: '100%',
     justifyContent: 'center',
     alignItems: 'center',
-    paddingHorizontal: 22,
+  },
+  controlsSlot: {
+    flex: 1,
+    justifyContent: 'flex-end',
+    paddingBottom: 24,
   },
   coverControls: {
     paddingHorizontal: 26,

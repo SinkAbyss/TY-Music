@@ -3,7 +3,7 @@ import { BorderRadius } from '@/theme'
 import { createStyle } from '@/utils/tools'
 import { memo, useCallback, useEffect, useMemo, useState } from 'react'
 import { View, type ViewProps, Image as _Image, StyleSheet } from 'react-native'
-import FastImage, { type FastImageProps } from '@d11/react-native-fast-image'
+import FastImage, { type FastImageProps, type Priority } from '@d11/react-native-fast-image'
 import Text from './Text'
 import { useLayout } from '@/utils/hooks'
 export type { OnLoadEvent } from '@d11/react-native-fast-image'
@@ -13,6 +13,8 @@ export interface ImageProps extends ViewProps {
   url?: string | number | null
   cache?: boolean
   resizeMode?: FastImageProps['resizeMode']
+  transition?: FastImageProps['transition']
+  priority?: Priority
   onError?: (url: string | number) => void
 }
 
@@ -34,7 +36,17 @@ const EmptyPic = memo(({ style, nativeID }: { style: ImageProps['style'], native
   )
 })
 
-const Image = memo(({ url, cache, resizeMode = FastImage.resizeMode.cover, style, onError, nativeID }: ImageProps) => {
+const Image = memo(
+  ({
+    url,
+    cache,
+    resizeMode = FastImage.resizeMode.cover,
+    transition = 'fade',
+    priority = FastImage.priority.normal,
+    style,
+    onError,
+    nativeID,
+  }: ImageProps) => {
   const [isError, setError] = useState(false)
   const handleError = useCallback(() => {
     setError(true)
@@ -54,11 +66,11 @@ const Image = memo(({ url, cache, resizeMode = FastImage.resizeMode.cover, style
       : (
         <FastImage
           style={style}
-          transition="fade"
+          transition={transition}
           source={{
             uri: uri!,
             headers: defaultHeaders,
-            priority: FastImage.priority.normal,
+            priority,
             cache: cache === false ? 'web' : 'immutable',
           }}
           onError={handleError}
@@ -70,6 +82,8 @@ const Image = memo(({ url, cache, resizeMode = FastImage.resizeMode.cover, style
 }, (prevProps, nextProps) => {
   return prevProps.url == nextProps.url &&
     prevProps.style == nextProps.style &&
+    prevProps.transition == nextProps.transition &&
+    prevProps.priority == nextProps.priority &&
     prevProps.nativeID == nextProps.nativeID
 })
 

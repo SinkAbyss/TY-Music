@@ -1,10 +1,12 @@
 import { memo, useEffect, useMemo, useRef, useCallback, useState } from 'react';
 import { View, Animated, Easing, TouchableWithoutFeedback } from 'react-native';
+import FastImage from '@d11/react-native-fast-image';
 import { useIsPlay, usePlayMusicInfo, usePlayerMusicInfo } from '@/store/player/hook';
 import { useWindowSize } from '@/utils/hooks';
 import { NAV_SHEAR_NATIVE_IDS } from '@/config/constant';
 import { HEADER_HEIGHT } from './components/Header';
 import Image from '@/components/common/Image';
+import { SvgIcon } from '@/components/common/SvgIcon';
 import { useStatusbarHeight } from '@/store/common/hook';
 import { useSettingValue } from '@/store/setting/hook';
 import { createStyle, toast, requestStoragePermission } from '@/utils/tools';
@@ -14,8 +16,18 @@ import RNFetchBlob from 'rn-fetch-blob';
 import { getPicUrl } from '@/core/music/online';
 import { getFileExtensionFromUrl } from '@/screens/Home/Views/Mylist/MusicList/download/utils';
 import settingState from '@/store/setting/state';
+import { PLAY_DETAIL_COVER_RADIUS } from '../coverGeometry';
 
-export default memo(({ componentId }: { componentId: string }) => {
+export default memo(
+  ({
+    componentId,
+    coverSize,
+    hidden = false,
+  }: {
+    componentId: string;
+    coverSize?: number;
+    hidden?: boolean;
+  }) => {
   const musicInfo = usePlayMusicInfo();
   const playerMusicInfo = usePlayerMusicInfo();
   const { width: winWidth, height: winHeight } = useWindowSize();
@@ -84,12 +96,12 @@ export default memo(({ componentId }: { componentId: string }) => {
     if (songChanged) {
       stopAnimation(true);
     }
-    if (isPlay) {
+    if (isPlay && !hidden) {
       startAnimation();
     } else {
       stopAnimation(false);
     }
-  }, [isPlay, isCoverSpin, musicInfo.musicInfo?.id, startAnimation, stopAnimation]);
+  }, [isPlay, isCoverSpin, hidden, musicInfo.musicInfo?.id, startAnimation, stopAnimation]);
 
   useEffect(() => {
     return () => {
@@ -103,19 +115,20 @@ export default memo(({ componentId }: { componentId: string }) => {
   });
 
   const imageContainerStyle = useMemo(() => {
-    const imgWidth = Math.min(winWidth * 0.80, (winHeight - statusBarHeight - HEADER_HEIGHT) * 0.44);
+    const imgWidth =
+      coverSize ?? Math.min(winWidth * 0.80, (winHeight - statusBarHeight - HEADER_HEIGHT) * 0.44);
     return {
       width: imgWidth,
       height: imgWidth,
-      borderRadius: isCoverSpin ? imgWidth / 2 : 20,
-      elevation: 14,
+      borderRadius: isCoverSpin ? imgWidth / 2 : PLAY_DETAIL_COVER_RADIUS,
+      elevation: hidden ? 0 : 14,
       shadowColor: '#000',
       shadowOffset: { width: 0, height: 12 },
-      shadowOpacity: 0.36,
+      shadowOpacity: hidden ? 0 : 0.36,
       shadowRadius: 20,
-      opacity: 1,
+      opacity: hidden ? 0 : 1,
     };
-  }, [statusBarHeight, winHeight, winWidth, isCoverSpin]);
+  }, [coverSize, hidden, statusBarHeight, winHeight, winWidth, isCoverSpin]);
 
   const imageStyle = useMemo(() => ({
     width: '100%',
@@ -197,22 +210,30 @@ export default memo(({ componentId }: { componentId: string }) => {
       : undefined);
 
   return (
-    <View style={styles.container}>
-      <TouchableWithoutFeedback onLongPress={handleLongPress}>
+    <View style={[styles.container, coverSize ? styles.containerExact : null]}>
+      <TouchableWithoutFeedback onLongPress={handleLongPress} disabled={hidden}>
         <View ref={coverRef} style={[styles.shadowWrap, imageContainerStyle]}>
           <View style={[styles.clipWrap, { borderRadius: imageContainerStyle.borderRadius }]}>
             <Animated.View
               style={{
                 width: '100%',
                 height: '100%',
+                alignItems: 'center',
+                justifyContent: 'center',
                 transform: isCoverSpin ? [{ rotate: spin }] : [],
               }}
             >
-              <Image
-                url={coverUrl}
-                nativeID={NAV_SHEAR_NATIVE_IDS.playDetail_pic}
-                style={imageStyle}
-              />
+              {coverUrl || !coverSize ? (
+                <Image
+                  url={coverUrl}
+                  transition="none"
+                  priority={FastImage.priority.high}
+                  nativeID={NAV_SHEAR_NATIVE_IDS.playDetail_pic}
+                  style={imageStyle}
+                />
+              ) : (
+                <SvgIcon name="album-disc" size={56} color="rgba(255,255,255,0.68)" />
+              )}
             </Animated.View>
           </View>
         </View>
@@ -220,7 +241,8 @@ export default memo(({ componentId }: { componentId: string }) => {
       {menuVisible && <Menu ref={menuRef} menus={menus} onPress={handleMenuPress} onHide={() => setMenuVisible(false)} />}
     </View>
   );
-});
+},
+);
 
 const styles = createStyle({
   container: {
@@ -229,6 +251,9 @@ const styles = createStyle({
     justifyContent: 'center',
     alignItems: 'center',
     paddingVertical: 8,
+  },
+  containerExact: {
+    paddingVertical: 0,
   },
   shadowWrap: {
     backgroundColor: 'rgba(18, 24, 36, 0.35)',

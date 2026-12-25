@@ -316,22 +316,41 @@ assert.deepEqual(
   ['mode', 'comment', 'queue'],
 )
 
+// Morphing cover geometry unit tests (0px MiniPlayer <-> PlayDetail alignment).
+const coverGeomMod = load(fs.readFileSync('src/screens/PlayDetail/coverGeometry.ts', 'utf8'))
+const geomStd = coverGeomMod.computeMorphCoverGeometry(390, 844, 34)
+assert.equal(geomStd.collapsed.size, 40)
+assert.equal(geomStd.collapsed.left, 24)
+assert.equal(geomStd.collapsed.radius, 9)
+assert.equal(geomStd.expanded.radius, 20)
+assert.ok(geomStd.expanded.size >= 240 && geomStd.expanded.size <= 336)
+assert.equal(geomStd.expanded.left, Math.round((390 - geomStd.expanded.size) / 2))
+assert.equal(geomStd.deltaX, geomStd.collapsed.cx - geomStd.expanded.cx)
+assert.equal(geomStd.deltaY, geomStd.collapsed.cy - geomStd.expanded.cy)
+assert.ok(geomStd.minScale > 0.1 && geomStd.minScale < 0.25)
+
+const geomSmall = coverGeomMod.computeMorphCoverGeometry(320, 540, 24)
+assert.ok(geomSmall.expanded.size >= 160 && geomSmall.expanded.size <= 268)
+assert.ok(geomSmall.coverAreaHeight >= 180)
+
 // Stage 1 TSX/TS syntax & architecture checks.
 for (const file of [
   'src/components/common/FrostedGlass.tsx',
+  'src/components/common/MorphClip.tsx',
   'src/components/common/OpticalBlur.tsx',
   'src/screens/Home/tabs.ts',
   'src/screens/Home/Vertical/homeOverlayBridge.ts',
   'src/screens/Home/Vertical/PushDrawer.tsx',
   'src/screens/Home/Vertical/Header.tsx',
   'src/screens/Home/Vertical/Content.tsx',
-  'src/screens/Home/Vertical/FloatingMiniPlayer.tsx',
+  'src/screens/Home/Vertical/MorphingPlayerSheet.tsx',
   'src/screens/Home/Vertical/index.tsx',
   'src/screens/Home/Horizontal/Aside.tsx',
   'src/screens/Home/Views/LocalMusic/index.tsx',
   'src/screens/Home/Views/Setting/settings/Player/PlayDetailShortcuts.tsx',
   'src/components/player/PlayerBar/index.tsx',
   'src/screens/PlayDetail/shortcuts.ts',
+  'src/screens/PlayDetail/coverGeometry.ts',
   'src/screens/PlayDetail/Vertical/components/CoverBackdrop.tsx',
   'src/screens/PlayDetail/Vertical/components/usePlayMode.ts',
   'src/screens/PlayDetail/Vertical/SongInfoPage.tsx',
@@ -357,13 +376,33 @@ assert.equal(queueSheetSrc.includes('clearListMusics([listId])'), false)
 assert.equal(queueSheetSrc.includes('removeListMusics(listId'), false)
 assert.equal(queueSheetSrc.includes('playerState.playMusicInfo.listId ='), false)
 
-// Stage 1 home push-aside drawer, floating glass capsules & overlay PlayDetail checks.
+// Stage 1 home push-aside drawer, unified morphing player sheet & overlay PlayDetail checks.
 const homeVerticalSrc = fs.readFileSync('src/screens/Home/Vertical/index.tsx', 'utf8')
 assert.equal(homeVerticalSrc.includes('BottomTabBar'), false)
+assert.equal(homeVerticalSrc.includes('FloatingMiniPlayer'), false)
+assert.equal(fs.existsSync('src/screens/Home/Vertical/FloatingMiniPlayer.tsx'), false)
 assert.ok(homeVerticalSrc.includes('PushDrawer'))
-assert.ok(homeVerticalSrc.includes('FloatingMiniPlayer'))
-assert.ok(homeVerticalSrc.includes('overlayMode'))
+assert.ok(homeVerticalSrc.includes('MorphingPlayerSheet'))
+assert.ok(homeVerticalSrc.includes('HomeExpandProgressContext'))
+assert.ok(homeVerticalSrc.includes('Easing.bezier(0.22, 1, 0.36, 1)'))
 assert.ok(homeVerticalSrc.includes('registerHomeOverlayHandlers'))
+
+const morphSheetSrc = fs.readFileSync('src/screens/Home/Vertical/MorphingPlayerSheet.tsx', 'utf8')
+assert.ok(morphSheetSrc.includes('<MorphClip'))
+assert.ok(morphSheetSrc.includes('overlayMode'))
+assert.ok(morphSheetSrc.includes('computeMorphCoverGeometry'))
+assert.ok(morphSheetSrc.includes('transition="none"'))
+assert.ok(morphSheetSrc.includes("pointerEvents={keyboardHidden ? 'none' : 'box-none'}"))
+assert.ok(morphSheetSrc.includes('StyleSheet.create('))
+assert.equal(morphSheetSrc.includes('createStyle('), false, 'MorphingPlayerSheet must use raw dp StyleSheet.create to match MorphClipView')
+assert.ok(morphSheetSrc.includes('coverBorderRadius'))
+assert.ok(morphSheetSrc.includes('coverElevation'))
+assert.ok(morphSheetSrc.includes('MiniPlayerBar'))
+assert.ok(morphSheetSrc.includes('{!playerOpen && !keyboardHidden ? <MiniCapsuleProgressBar /> : null}'))
+
+const pushDrawerSrc = fs.readFileSync('src/screens/Home/Vertical/PushDrawer.tsx', 'utf8')
+assert.ok(pushDrawerSrc.includes('translateX'))
+assert.ok(pushDrawerSrc.includes("theme['c-main-background']"))
 
 // Stage 1 PlayDetail 02a/02b, 4-way gestures, optical blur lyrics & same-canvas queue checks.
 const playDetailVerticalSrc = fs.readFileSync('src/screens/PlayDetail/Vertical/index.tsx', 'utf8')
@@ -412,6 +451,24 @@ assert.ok(fs.existsSync('android/app/src/main/java/com/lxnetease/music/mobile/ut
 assert.ok(fs.existsSync('android/app/src/main/java/com/lxnetease/music/mobile/utils/FrostedGlassViewManager.java'))
 assert.ok(fs.existsSync('android/app/src/main/java/com/lxnetease/music/mobile/utils/OpticalBlurView.java'))
 assert.ok(fs.existsSync('android/app/src/main/java/com/lxnetease/music/mobile/utils/OpticalBlurViewManager.java'))
+assert.ok(fs.existsSync('android/app/src/main/java/com/lxnetease/music/mobile/utils/MorphClipView.java'))
+assert.ok(fs.existsSync('android/app/src/main/java/com/lxnetease/music/mobile/utils/MorphClipViewManager.java'))
+
+const morphClipJava = fs.readFileSync('android/app/src/main/java/com/lxnetease/music/mobile/utils/MorphClipView.java', 'utf8')
+const morphClipJavaNoComments = morphClipJava.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '')
+assert.ok(morphClipJava.includes('extends ReactViewGroup'))
+assert.equal(morphClipJavaNoComments.includes('setBackground('), false, 'MorphClipView must not call ReactViewGroup.setBackground')
+assert.ok(morphClipJava.includes('setClipToOutline(true)'))
+assert.ok(morphClipJava.includes('setClipChildren(true)'))
+assert.ok(morphClipJava.includes('public Rect getHitSlopRect()'))
+assert.ok(morphClipJava.includes('Float.isFinite('))
+assert.ok(morphClipJava.includes('dispatchTouchEvent('))
+assert.ok(morphClipJava.includes('setCustomPointerEvents('))
+
+const morphClipManagerJava = fs.readFileSync('android/app/src/main/java/com/lxnetease/music/mobile/utils/MorphClipViewManager.java', 'utf8')
+assert.ok(morphClipManagerJava.includes('TYMorphClipView'))
+assert.ok(morphClipManagerJava.includes('setCustomPointerEvents('))
+assert.equal(morphClipManagerJava.includes('view.setPointerEvents('), false, 'ReactViewGroup.setPointerEvents is package-private')
 
 const flowBgJava = fs.readFileSync('android/app/src/main/java/com/lxnetease/music/mobile/utils/FlowBackgroundView.java', 'utf8')
 assert.ok(flowBgJava.includes('@RequiresApi(Build.VERSION_CODES.TIRAMISU)'))
@@ -440,6 +497,7 @@ assert.ok(frostedJava.includes('@RequiresApi(Build.VERSION_CODES.S)'))
 assert.ok(frostedJava.includes('RenderEffect.createBlurEffect'))
 assert.ok(frostedJava.includes('if (sIsCapturingBackdrop) return;'))
 assert.ok(frostedJava.includes('public void setPaused('))
+assert.ok(frostedJava.includes('view instanceof MorphClipView'))
 
 const frostedManagerJava = fs.readFileSync('android/app/src/main/java/com/lxnetease/music/mobile/utils/FrostedGlassViewManager.java', 'utf8')
 assert.ok(frostedManagerJava.includes('setCustomPointerEvents('))
@@ -463,11 +521,14 @@ assert.ok(settingIndexSrc.includes('handleHomeOverlayBackPress()'))
 const localMusicSrc = fs.readFileSync('src/screens/Home/Views/LocalMusic/index.tsx', 'utf8')
 assert.ok(localMusicSrc.includes('handleHomeOverlayBackPress()'))
 assert.ok(localMusicSrc.indexOf('styles.groupHeader') < localMusicSrc.indexOf('styles.listStage'))
-assert.ok(homeVerticalSrc.includes('if (!finished) return'))
+assert.ok(homeVerticalSrc.includes('if (!finished || token !== expandAnimTokenRef.current) return'))
 assert.ok(homeVerticalSrc.includes('componentId={componentId}'))
 assert.ok(homeVerticalSrc.includes('suppressStatusBar={playerOpen}'))
-assert.ok(homeVerticalSrc.includes('paused={!drawerOpen || pauseHomeGlass}'))
+assert.ok(homeVerticalSrc.includes('paused={(!drawerOpen && !drawerDragging) || pauseHomeGlass}'))
 assert.ok(homeVerticalSrc.includes('setOpenQueueSignal(0)'))
+assert.ok(homeVerticalSrc.includes('onOverlayDismissCancel={handleOverlayDismissCancel}'))
+assert.ok(homeVerticalSrc.includes('if (overlayActiveRef.current) return false'))
+assert.ok(homeVerticalSrc.includes("if (navId === 'nav_setting') return false"))
 assert.ok(homeVerticalSrc.includes("BackHandler.addEventListener('hardwareBackPress'"))
 assert.ok(queueSheetSrc.includes('scaleSizeH(60)'))
 assert.ok(queueSheetSrc.includes('removingRef'))
@@ -478,6 +539,14 @@ assert.ok(homeVerticalSrc.includes('FrostedGlassPauseContext'))
 const utilsPkgJava = fs.readFileSync('android/app/src/main/java/com/lxnetease/music/mobile/utils/UtilsPackage.java', 'utf8')
 assert.ok(utilsPkgJava.includes('new FrostedGlassViewManager()'))
 assert.ok(utilsPkgJava.includes('new OpticalBlurViewManager()'))
+assert.ok(utilsPkgJava.includes('new MorphClipViewManager()'))
+
+assert.ok(localMusicSrc.includes('HomeExpandProgressContext'))
+assert.ok(playDetailVerticalSrc.includes('computeMorphCoverGeometry'))
+assert.ok(playDetailVerticalSrc.includes('Easing.bezier(0.22, 1, 0.36, 1)'))
+assert.ok(coverBackdropSrc.includes('backdropOpacity'))
+assert.ok(picSrc.includes('coverSize'))
+assert.ok(picSrc.includes('hidden = false'))
 
 assert.ok(picSrc.includes('spinTokenRef'))
 assert.ok(playDetailVerticalSrc.includes('shouldPauseFlow'))
