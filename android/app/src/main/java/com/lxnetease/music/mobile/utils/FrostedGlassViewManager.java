@@ -5,8 +5,10 @@ import android.graphics.Color;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.facebook.react.uimanager.PointerEvents;
 import com.facebook.react.uimanager.ThemedReactContext;
 import com.facebook.react.uimanager.ViewGroupManager;
+import com.facebook.react.uimanager.ViewProps;
 import com.facebook.react.uimanager.annotations.ReactProp;
 
 public class FrostedGlassViewManager extends ViewGroupManager<FrostedGlassView> {
@@ -65,5 +67,14 @@ public class FrostedGlassViewManager extends ViewGroupManager<FrostedGlassView> 
   @ReactProp(name = "paused", defaultBoolean = false)
   public void setPaused(FrostedGlassView view, boolean paused) {
     view.setPaused(paused);
+  }
+
+  @ReactProp(name = ViewProps.POINTER_EVENTS)
+  public void setPointerEvents(FrostedGlassView view, @Nullable String pointerEventsStr) {
+    try {
+      view.setCustomPointerEvents(PointerEvents.parsePointerEvents(pointerEventsStr));
+    } catch (Throwable ignored) {
+      view.setCustomPointerEvents(PointerEvents.AUTO);
+    }
   }
 }

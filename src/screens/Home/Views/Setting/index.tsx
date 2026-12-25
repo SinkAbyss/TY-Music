@@ -4,6 +4,7 @@ import { useBackHandler } from '@/utils/hooks/useBackHandler'
 import commonState from '@/store/common/state'
 import { setNavActiveId } from '@/core/common'
 import { getBackTargetNavId } from '@/screens/Home/tabs'
+import { handleHomeOverlayBackPress } from '@/screens/Home/Vertical/homeOverlayBridge'
 import Vertical from './Vertical'
 import Horizontal from './Horizontal'
 import { pages, type SettingScreenIds } from './Main'
@@ -38,6 +39,7 @@ export default function Settings() {
 
   useBackHandler(useCallback(() => {
     if (commonState.componentIds.length !== 1 || commonState.navActiveId !== 'nav_setting') return false
+    if (handleHomeOverlayBackPress()) return true
     back()
     return true
   }, [back]))

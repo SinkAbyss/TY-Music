@@ -32,6 +32,7 @@ import { useBufferProgress } from '@/plugins/player'
 import settingState from '@/store/setting/state'
 import playerState from '@/store/player/state'
 import themeState from '@/store/theme/state'
+import commonState from '@/store/common/state'
 import { updateSetting } from '@/core/common'
 import { addListMusics, removeListMusics } from '@/core/list'
 import { getListMusicSync } from '@/utils/listManage'
@@ -244,7 +245,9 @@ const CoverPlayerControls = memo(
       if (!musicInfo || musicInfo.source !== 'wy') return
       const firstArtist = musicInfo.artists?.[0]
       if (firstArtist?.id) {
-        navigations.pushArtistDetailScreen(componentId, {
+        const pushTargetId =
+          commonState.componentIds[commonState.componentIds.length - 1]?.id ?? componentId
+        navigations.pushArtistDetailScreen(pushTargetId, {
           id: String(firstArtist.id),
           name: firstArtist.name,
         })
@@ -767,6 +770,14 @@ export default memo(
         }
       }, [openQueueSignal, setQueueState])
 
+      // 同层播放页重新打开时确保清除残留的浮动圆角与拖拽标记
+      useEffect(() => {
+        if (overlayMode && overlayVisible) {
+          dismissingRef.current = false
+          updateDraggingDismiss(false)
+        }
+      }, [overlayMode, overlayVisible, updateDraggingDismiss])
+
       // 每次关闭同层播放页时重置队列位置，避免下次从 MiniPlayer 打开时停留在队列
       useEffect(() => {
         if (overlayMode && !overlayVisible && !overlayActive) {
@@ -890,9 +901,12 @@ export default memo(
             case 'mode':
               void cyclePlayMode()
               break
-            case 'comment':
-              navigations.pushCommentScreen(componentId)
+            case 'comment': {
+              const pushTargetId =
+                commonState.componentIds[commonState.componentIds.length - 1]?.id ?? componentId
+              navigations.pushCommentScreen(pushTargetId)
               break
+            }
             case 'queue':
               setQueueState(true)
               break
@@ -1181,7 +1195,9 @@ export default memo(
       const onArtistDetail = useCallback(
         (info: SelectInfo) => {
           if (info.musicInfo.source !== 'local') {
-            handleShowArtistDetail(componentId, info.musicInfo)
+            const pushTargetId =
+              commonState.componentIds[commonState.componentIds.length - 1]?.id ?? componentId
+            handleShowArtistDetail(pushTargetId, info.musicInfo)
           }
         },
         [componentId],
@@ -1189,7 +1205,9 @@ export default memo(
       const onAlbumDetail = useCallback(
         (info: SelectInfo) => {
           if (info.musicInfo.source !== 'local') {
-            handleShowAlbumDetail(componentId, info.musicInfo)
+            const pushTargetId =
+              commonState.componentIds[commonState.componentIds.length - 1]?.id ?? componentId
+            handleShowAlbumDetail(pushTargetId, info.musicInfo)
           }
         },
         [componentId],
@@ -1220,11 +1238,15 @@ export default memo(
         }
       }, [])
 
-      const cardScale = dismissY.interpolate({
-        inputRange: [0, Math.max(safeHeight * 0.72, 1)],
-        outputRange: [1, 0.88],
-        extrapolate: 'clamp',
-      })
+      const cardScale = useMemo(
+        () =>
+          dismissY.interpolate({
+            inputRange: [0, Math.max(safeHeight * 0.72, 1)],
+            outputRange: [1, 0.88],
+            extrapolate: 'clamp',
+          }),
+        [dismissY, safeHeight],
+      )
 
       const isCardFloating = isDraggingDismiss || overlayFloating
       const shouldPauseFlow =

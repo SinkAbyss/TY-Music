@@ -1,6 +1,7 @@
 import { memo, useCallback, useMemo, useRef } from 'react'
 import { PanResponder, StyleSheet, TouchableOpacity, View } from 'react-native'
 import { useTheme } from '@/store/theme/hook'
+import { useI18n } from '@/lang'
 import { useKeyboard } from '@/utils/hooks'
 import { useIsPlay, usePlayerMusicInfo, useProgress, useStatusText } from '@/store/player/hook'
 import { togglePlay } from '@/core/player/player'
@@ -24,6 +25,7 @@ interface FloatingMiniPlayerProps {
 export default memo(
   ({ onOpenPlayer, onDragStart, onDragMove, onDragEnd }: FloatingMiniPlayerProps) => {
     const theme = useTheme()
+    const t = useI18n()
     const { keyboardShown } = useKeyboard()
     const musicInfo = usePlayerMusicInfo()
     const isPlay = useIsPlay()
@@ -78,7 +80,7 @@ export default memo(
     const progressPct = `${Math.max(0, Math.min(1, progress || 0)) * 100}%` as `${number}%`
     const subtitle = musicInfo.id
       ? musicInfo.singer || statusText || '天依音乐'
-      : '轻点歌曲开始播放'
+      : t('mini_player_idle_tip')
 
     return (
       <View style={styles.host} pointerEvents="box-none">

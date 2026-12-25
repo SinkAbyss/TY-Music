@@ -19,6 +19,7 @@ import {
 
 interface PushDrawerProps {
   width: number
+  paused?: boolean
   onSelectCategory: (id: DrawerCategoryId) => void
   onClose: () => void
 }
@@ -26,7 +27,7 @@ interface PushDrawerProps {
 const mainCategories = DRAWER_CATEGORIES.filter(item => item.group === 'main')
 const secondaryCategories = DRAWER_CATEGORIES.filter(item => item.group === 'secondary')
 
-export default memo(({ width, onSelectCategory, onClose }: PushDrawerProps) => {
+export default memo(({ width, paused = false, onSelectCategory, onClose }: PushDrawerProps) => {
   const theme = useTheme()
   const t = useI18n()
   const navActiveId = useNavActiveId()
@@ -95,7 +96,7 @@ export default memo(({ width, onSelectCategory, onClose }: PushDrawerProps) => {
           accessibilityLabel={t('drawer_account_entry')}
           onPress={handleOpenAccount}
         >
-          <FrostedGlass cornerRadius={20} style={styles.circleBtn}>
+          <FrostedGlass cornerRadius={20} paused={paused} style={styles.circleBtn}>
             <SvgIcon
               name="album-disc"
               size={18}
@@ -104,7 +105,7 @@ export default memo(({ width, onSelectCategory, onClose }: PushDrawerProps) => {
           </FrostedGlass>
         </TouchableOpacity>
 
-        <FrostedGlass cornerRadius={20} style={styles.themeCapsule}>
+        <FrostedGlass cornerRadius={20} paused={paused} style={styles.themeCapsule}>
           <TouchableOpacity
             activeOpacity={0.75}
             accessibilityRole="button"
@@ -118,7 +119,7 @@ export default memo(({ width, onSelectCategory, onClose }: PushDrawerProps) => {
               color={theme.isDark ? '#7CD8FF' : '#F59E0B'}
             />
             <Text size={12} color={theme['c-font']} style={styles.themeLabel}>
-              {theme.isDark ? '深色' : '浅色'}
+              {t(theme.isDark ? 'drawer_theme_dark' : 'drawer_theme_light')}
             </Text>
           </TouchableOpacity>
         </FrostedGlass>

@@ -1,6 +1,7 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Animated,
+  BackHandler,
   Easing,
   PanResponder,
   StatusBar as RNStatusBar,
@@ -12,7 +13,7 @@ import { Navigation } from 'react-native-navigation'
 import Content from './Content'
 import PushDrawer from './PushDrawer'
 import FloatingMiniPlayer from './FloatingMiniPlayer'
-import { registerHomeOverlayHandlers } from './homeOverlayBridge'
+import { handleHomeOverlayBackPress, registerHomeOverlayHandlers } from './homeOverlayBridge'
 import { FrostedGlassPauseContext } from '@/components/common/FrostedGlass'
 import PlayDetailVertical, {
   type PlayDetailVerticalHandle,
@@ -54,7 +55,6 @@ export default memo(({ componentId }: { componentId: string }) => {
   const drawerWidthRef = useRef(drawerWidth)
   drawerWidthRef.current = drawerWidth
 
-  const [playerMounted, setPlayerMounted] = useState(false)
   const [playerOpen, setPlayerOpen] = useState(false)
   const [playerDragging, setPlayerDragging] = useState(false)
   const [playerAnimating, setPlayerAnimating] = useState(false)
@@ -139,14 +139,17 @@ export default memo(({ componentId }: { componentId: string }) => {
   const openPlayerOverlay = useCallback(
     (withQueue = false) => {
       if (drawerOpenRef.current) animateDrawer(false)
-      setPlayerMounted(true)
       setPlayerDragging(false)
+      setPlayerOverlayDragging(false)
       setPlayerAnimating(true)
       playerOpenRef.current = true
       setPlayerOpen(true)
       if (withQueue) {
         setOpenQueueSignal(v => v + 1)
+      } else {
+        setOpenQueueSignal(0)
       }
+      overlayTranslateY.stopAnimation()
       Animated.spring(overlayTranslateY, {
         toValue: 0,
         damping: 27,
@@ -166,19 +169,25 @@ export default memo(({ componentId }: { componentId: string }) => {
       setPlayerOpen(false)
       setPlayerDragging(false)
       if (!animated) {
+        setPlayerOverlayDragging(false)
         setPlayerAnimating(false)
+        setOpenQueueSignal(0)
         overlayTranslateY.setValue(winHeightRef.current)
         syncHomeStatusBar()
         return
       }
       setPlayerAnimating(true)
+      overlayTranslateY.stopAnimation()
       Animated.timing(overlayTranslateY, {
         toValue: winHeightRef.current,
         duration: 240,
         easing: Easing.out(Easing.cubic),
         useNativeDriver: true,
-      }).start(() => {
+      }).start(({ finished }) => {
+        if (!finished) return
+        setPlayerOverlayDragging(false)
         setPlayerAnimating(false)
+        setOpenQueueSignal(0)
         syncHomeStatusBar()
       })
     },
@@ -187,8 +196,9 @@ export default memo(({ componentId }: { componentId: string }) => {
 
   const handleMiniDragStart = useCallback(() => {
     if (drawerOpenRef.current) animateDrawer(false)
-    setPlayerMounted(true)
+    setOpenQueueSignal(0)
     setPlayerDragging(true)
+    setPlayerOverlayDragging(false)
     overlayTranslateY.stopAnimation()
     overlayTranslateY.setValue(winHeightRef.current)
   }, [animateDrawer, overlayTranslateY])
@@ -236,6 +246,16 @@ export default memo(({ componentId }: { componentId: string }) => {
       registerHomeOverlayHandlers(null)
     }
   }, [openPlayerOverlay, closePlayerOverlay, animateDrawer])
+
+  // 浮层或抽屉打开瞬间动态注册最高优先级返回键监听（LIFO 必然优先于任意已挂载子页面）
+  useEffect(() => {
+    if (!playerOpen && !drawerOpen) return
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (commonState.componentIds.length > 1) return false
+      return handleHomeOverlayBackPress()
+    })
+    return () => sub.remove()
+  }, [playerOpen, drawerOpen])
 
   // 左缘右划拉出抽屉 & 抽屉打开时左划收回
   const touchStartXRef = useRef(999)
@@ -285,9 +305,6 @@ export default memo(({ componentId }: { componentId: string }) => {
     [animateDrawer, drawerX],
   )
 
-  const activeComponentId =
-    commonState.componentIds[commonState.componentIds.length - 1]?.id ?? componentId
-
   const overlayActive = playerOpen || playerDragging || playerAnimating
   const pauseHomeGlass =
     playerOpen && !playerDragging && !playerAnimating && !playerOverlayDragging
@@ -300,9 +317,10 @@ export default memo(({ componentId }: { componentId: string }) => {
       ]}
     >
       <FrostedGlassPauseContext.Provider value={pauseHomeGlass}>
-        {/* 左侧分组抽屉 */}
+        {/* 左侧分组抽屉（未展开时暂停毛玻璃采样零开销） */}
         <PushDrawer
           width={drawerWidth}
+          paused={!drawerOpen || pauseHomeGlass}
           onSelectCategory={handleSelectCategory}
           onClose={() => animateDrawer(false)}
         />
@@ -319,7 +337,7 @@ export default memo(({ componentId }: { componentId: string }) => {
           ]}
           {...drawerPanResponder.panHandlers}
         >
-          <Content onToggleDrawer={handleToggleDrawer} />
+          <Content onToggleDrawer={handleToggleDrawer} suppressStatusBar={playerOpen} />
           {drawerOpen ? (
             <TouchableWithoutFeedback onPress={() => animateDrawer(false)}>
               <View style={styles.drawerDismissMask} />
@@ -336,19 +354,12 @@ export default memo(({ componentId }: { componentId: string }) => {
         />
       </FrostedGlassPauseContext.Provider>
 
-      {/* 顶层同层展开播放页（下拉缩小圆角直接露出底下实时首页） */}
-      {playerMounted ? (
-        <View
-          pointerEvents={overlayActive ? 'auto' : 'none'}
-          style={[
-            StyleSheet.absoluteFill,
-            styles.playerOverlayHost,
-            !overlayActive ? styles.playerOverlayHidden : null,
-          ]}
-        >
+      {/* 顶层同层展开播放页（关闭动画结束后彻底卸载，停止后台进度/歌词/动画订阅） */}
+      {overlayActive ? (
+        <View style={[StyleSheet.absoluteFill, styles.playerOverlayHost]}>
           <PlayDetailVertical
             ref={playerOverlayRef}
-            componentId={activeComponentId}
+            componentId={componentId}
             overlayMode
             overlayVisible={playerOpen}
             overlayActive={overlayActive}
@@ -388,8 +399,5 @@ const styles = StyleSheet.create({
   },
   playerOverlayHost: {
     zIndex: 40,
-  },
-  playerOverlayHidden: {
-    opacity: 0,
   },
 })

@@ -237,6 +237,9 @@ const requiredKeys = [
   'setting_play_detail_shortcuts_reset',
   'local_shuffle_play',
   'local_locate_playing',
+  'drawer_theme_dark',
+  'drawer_theme_light',
+  'mini_player_idle_tip',
 ]
 for (const langFile of ['src/lang/zh-cn.json', 'src/lang/zh-tw.json', 'src/lang/en-us.json']) {
   const dict = JSON.parse(fs.readFileSync(langFile, 'utf8'))
@@ -422,16 +425,25 @@ assert.ok(coverExtractorJava.includes('map.putBoolean("isLight"'))
 assert.ok(coverExtractorJava.includes('map.putString("inkPrimary"'))
 
 const frostedJava = fs.readFileSync('android/app/src/main/java/com/lxnetease/music/mobile/utils/FrostedGlassView.java', 'utf8')
+const frostedJavaNoComments = frostedJava.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '')
 assert.ok(frostedJava.includes('extends ReactViewGroup'))
-assert.equal(frostedJava.includes('setBackground(null)'), false, 'ReactViewGroup.setBackground throws UnsupportedOperationException')
-assert.equal(frostedJava.includes('rootView.draw(rc)'), false, 'Never draw rootView into hardware RecordingCanvas (RenderNode cycle crash)')
-assert.ok(frostedJava.includes('rootView.draw(snapshotCanvas)'))
-assert.ok(frostedJava.includes('updateFromBitmap('))
+assert.equal(frostedJavaNoComments.includes('setBackground('), false, 'ReactViewGroup.setBackground throws UnsupportedOperationException')
+assert.equal(frostedJavaNoComments.includes('rootView.draw(rc)'), false, 'Never draw rootView into hardware RecordingCanvas (RenderNode cycle crash)')
+assert.equal(frostedJavaNoComments.includes('.recycle()'), false, 'Do not manually recycle bitmaps shared with RenderThread')
+assert.ok(frostedJava.includes('WindowBlurCoordinator'))
+assert.ok(frostedJava.includes('drawViewSafe('))
+assert.ok(frostedJava.includes('"com.horcrux.svg.SvgView".equals('))
+assert.equal(frostedJavaNoComments.includes('!view.willNotDraw()'), false, 'Do not bypass drawViewSafe for DecorView/ScrollView')
+assert.ok(frostedJava.includes('hasHardwareBitmap('))
+assert.ok(frostedJava.includes('updateFromRegion('))
 assert.ok(frostedJava.includes('@RequiresApi(Build.VERSION_CODES.S)'))
 assert.ok(frostedJava.includes('RenderEffect.createBlurEffect'))
 assert.ok(frostedJava.includes('if (sIsCapturingBackdrop) return;'))
-assert.ok(frostedJava.includes('SHARED_PRE_DRAW_LISTENER'))
 assert.ok(frostedJava.includes('public void setPaused('))
+
+const frostedManagerJava = fs.readFileSync('android/app/src/main/java/com/lxnetease/music/mobile/utils/FrostedGlassViewManager.java', 'utf8')
+assert.ok(frostedManagerJava.includes('setCustomPointerEvents('))
+assert.equal(frostedManagerJava.includes('view.setPointerEvents('), false, 'ReactViewGroup.setPointerEvents is package-private')
 
 const frostedTsx = fs.readFileSync('src/components/common/FrostedGlass.tsx', 'utf8')
 assert.equal(frostedTsx.includes('processColor('), false, 'Do not double-process customType=Color props')
@@ -440,6 +452,25 @@ const opticalBlurJava = fs.readFileSync('android/app/src/main/java/com/lxnetease
 assert.ok(opticalBlurJava.includes('extends ReactViewGroup'))
 assert.ok(opticalBlurJava.includes('@RequiresApi(Build.VERSION_CODES.S)'))
 assert.ok(opticalBlurJava.includes('Shader.TileMode.DECAL'))
+
+const opticalBlurManagerJava = fs.readFileSync('android/app/src/main/java/com/lxnetease/music/mobile/utils/OpticalBlurViewManager.java', 'utf8')
+assert.ok(opticalBlurManagerJava.includes('setCustomPointerEvents('))
+assert.equal(opticalBlurManagerJava.includes('view.setPointerEvents('), false, 'ReactViewGroup.setPointerEvents is package-private')
+
+// Review regression checks (H3, H4, M1, M2, M4, M5, M6, R-H2, R-M1).
+const settingIndexSrc = fs.readFileSync('src/screens/Home/Views/Setting/index.tsx', 'utf8')
+assert.ok(settingIndexSrc.includes('handleHomeOverlayBackPress()'))
+const localMusicSrc = fs.readFileSync('src/screens/Home/Views/LocalMusic/index.tsx', 'utf8')
+assert.ok(localMusicSrc.includes('handleHomeOverlayBackPress()'))
+assert.ok(localMusicSrc.indexOf('styles.groupHeader') < localMusicSrc.indexOf('styles.listStage'))
+assert.ok(homeVerticalSrc.includes('if (!finished) return'))
+assert.ok(homeVerticalSrc.includes('componentId={componentId}'))
+assert.ok(homeVerticalSrc.includes('suppressStatusBar={playerOpen}'))
+assert.ok(homeVerticalSrc.includes('paused={!drawerOpen || pauseHomeGlass}'))
+assert.ok(homeVerticalSrc.includes('setOpenQueueSignal(0)'))
+assert.ok(homeVerticalSrc.includes("BackHandler.addEventListener('hardwareBackPress'"))
+assert.ok(queueSheetSrc.includes('scaleSizeH(60)'))
+assert.ok(queueSheetSrc.includes('removingRef'))
 
 assert.ok(playDetailVerticalSrc.includes('useRef(0)'))
 assert.ok(homeVerticalSrc.includes('FrostedGlassPauseContext'))

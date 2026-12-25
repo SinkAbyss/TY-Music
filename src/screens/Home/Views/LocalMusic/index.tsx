@@ -21,6 +21,7 @@ import listAction from '@/store/list/action'
 import { playList } from '@/core/player/player'
 import { clearPlayedList } from '@/core/player/playedList'
 import { LIST_IDS, MUSIC_TOGGLE_MODE } from '@/config/constant'
+import { handleHomeOverlayBackPress } from '@/screens/Home/Vertical/homeOverlayBridge'
 import { createStyle, getRowInfo, toast } from '@/utils/tools'
 import MusicListItem from '../Mylist/MusicList/ListItem'
 import { usePlayMusicInfo } from '@/store/player/hook'
@@ -220,6 +221,7 @@ export default memo(() => {
     if (!active || !selectedGroup) return
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
       if (commonState.componentIds.length > 1) return false
+      if (handleHomeOverlayBackPress()) return true
       setSelectedGroupKey(null)
       return true
     })
@@ -337,6 +339,19 @@ export default memo(() => {
         </View>
       ) : null}
     </View>}
+    {/* 分组返回栏位于悬浮胶囊舞台上方，避免被顶部悬浮毛玻璃胶囊遮挡 */}
+    {selectedGroup ? (
+      <TouchableOpacity
+        activeOpacity={0.75}
+        style={[styles.groupHeader, { borderBottomColor: theme['c-border-background'] }]}
+        onPress={() => setSelectedGroupKey(null)}
+      >
+        <SvgIcon name="back-arrow" size={18} color={theme['c-primary-font']} />
+        <Text size={14} color={theme['c-primary-font']} style={styles.groupHeaderTitle} numberOfLines={1}>
+          {selectedGroup.title} ({selectedGroup.count})
+        </Text>
+      </TouchableOpacity>
+    ) : null}
     <View style={styles.listStage}>
       {viewMode !== 'songs' && !selectedGroup ? (
         <FlatList
@@ -374,38 +389,24 @@ export default memo(() => {
           )}
         />
       ) : (
-        <>
-          {selectedGroup ? (
-            <TouchableOpacity
-              activeOpacity={0.75}
-              style={[styles.groupHeader, { borderBottomColor: theme['c-border-background'] }]}
-              onPress={() => setSelectedGroupKey(null)}
-            >
-              <SvgIcon name="back-arrow" size={18} color={theme['c-primary-font']} />
-              <Text size={14} color={theme['c-primary-font']} style={styles.groupHeaderTitle} numberOfLines={1}>
-                {selectedGroup.title} ({selectedGroup.count})
-              </Text>
-            </TouchableOpacity>
-          ) : null}
-          <FlatList
-            ref={songListRef}
-            data={displayedEntries}
-            keyExtractor={entry => entry.musicInfo.id}
-            refreshing={loading}
-            onRefresh={() => { void scan(true) }}
-            contentContainerStyle={styles.listContentWithTopCapsules}
-            onScrollToIndexFailed={() => {}}
-            ListEmptyComponent={<Text style={styles.empty}>{loading ? '正在扫描本地音乐…' : '暂无本地音乐，可在管理目录中添加音乐文件夹'}</Text>}
-            renderItem={({ item, index }) => <MusicListItem
-              item={item.musicInfo} index={index}
-              activeIndex={playMusicInfo.musicInfo?.id === item.musicInfo.id ? index : -1}
-              onPress={(_musicInfo, itemIndex) => { void playEntries(displayedEntries, itemIndex, selectedGroup ? `local_music_${selectedGroup.key}` : 'local_music') }}
-              selectedList={[]} rowInfo={getRowInfo('single')}
-              isShowAlbumName={isShowAlbumName} isShowInterval={isShowInterval}
-              showCover hideMenu showSource={false} qualityTag={getQualityTag(item, t)}
-            />}
-          />
-        </>
+        <FlatList
+          ref={songListRef}
+          data={displayedEntries}
+          keyExtractor={entry => entry.musicInfo.id}
+          refreshing={loading}
+          onRefresh={() => { void scan(true) }}
+          contentContainerStyle={styles.listContentWithTopCapsules}
+          onScrollToIndexFailed={() => {}}
+          ListEmptyComponent={<Text style={styles.empty}>{loading ? '正在扫描本地音乐…' : '暂无本地音乐，可在管理目录中添加音乐文件夹'}</Text>}
+          renderItem={({ item, index }) => <MusicListItem
+            item={item.musicInfo} index={index}
+            activeIndex={playMusicInfo.musicInfo?.id === item.musicInfo.id ? index : -1}
+            onPress={(_musicInfo, itemIndex) => { void playEntries(displayedEntries, itemIndex, selectedGroup ? `local_music_${selectedGroup.key}` : 'local_music') }}
+            selectedList={[]} rowInfo={getRowInfo('single')}
+            isShowAlbumName={isShowAlbumName} isShowInterval={isShowInterval}
+            showCover hideMenu showSource={false} qualityTag={getQualityTag(item, t)}
+          />}
+        />
       )}
 
       {/* 列表顶部悬浮实时毛玻璃操作胶囊：滚动列表从胶囊下方虚化穿过 */}

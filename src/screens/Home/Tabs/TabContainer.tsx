@@ -2,6 +2,7 @@ import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import { Keyboard, StyleSheet, View } from 'react-native'
 import { useNavActiveId } from '@/store/common/hook'
 import { useTheme } from '@/store/theme/hook'
+import { useHorizontalMode } from '@/utils/hooks'
 import { useI18n } from '@/lang'
 import { setNavActiveId } from '@/core/common'
 import { type NAV_ID_Type } from '@/config/constant'
@@ -37,9 +38,17 @@ const LazyPane = memo(({ active, children }: { active: boolean; children: JSX.El
   )
 })
 
+const FULL_BLEED_NAV_IDS = new Set<NAV_ID_Type>([
+  'nav_local_music',
+  'nav_mine',
+  'nav_setting',
+])
+const FLOATING_MINI_PLAYER_INSET = 78
+
 export default memo(() => {
   const navActiveId = useNavActiveId()
   const theme = useTheme()
+  const isHorizontal = useHorizontalMode()
   const t = useI18n()
 
   const activePrimaryTab = getPrimaryTabForNavId(navActiveId)
@@ -104,10 +113,15 @@ export default memo(() => {
 
   const isOverlay = isOverlayNavId(navActiveId)
   const visibleTab = activePrimaryTab ?? lastTabRef.current
+  // 竖屏下为未内置透底滚动留白的页面预留底部悬浮 MiniPlayer 安全区，防止末项被遮挡；
+  // 本地音乐、我的、设置已内置 96dp 底部留白，允许滚动内容从毛玻璃胶囊下方穿过。
+  const bottomInset =
+    !isHorizontal && !FULL_BLEED_NAV_IDS.has(navActiveId) ? FLOATING_MINI_PLAYER_INSET : 0
 
   return (
     <View style={styles.container}>
-      <LazyPane active={!isOverlay && visibleTab === 'discover'}>
+      <View style={[styles.viewport, bottomInset ? { marginBottom: bottomInset } : null]}>
+        <LazyPane active={!isOverlay && visibleTab === 'discover'}>
         <View style={styles.tabBody}>
           <SubTabBar items={discoverItems} activeId={discoverSub} onChange={handleSelectSub} />
           <View style={styles.content}>
@@ -188,12 +202,17 @@ export default memo(() => {
           <PlayHistory />
         </View>
       ) : null}
+      </View>
     </View>
   )
 })
 
 const styles = StyleSheet.create({
   container: {
+    flex: 1,
+    position: 'relative',
+  },
+  viewport: {
     flex: 1,
     position: 'relative',
   },

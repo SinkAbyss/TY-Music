@@ -24,7 +24,14 @@ const CATEGORY_LABEL_KEY = new Map(
   DRAWER_CATEGORIES.map(cat => [cat.id, cat.labelKey] as const),
 )
 
-export default memo(({ onToggleDrawer }: { onToggleDrawer?: () => void }) => {
+export default memo(
+  ({
+    onToggleDrawer,
+    suppressStatusBar = false,
+  }: {
+    onToggleDrawer?: () => void
+    suppressStatusBar?: boolean
+  }) => {
   const theme = useTheme()
   const navId = useNavActiveId()
   const t = useI18n()
@@ -49,7 +56,7 @@ export default memo(({ onToggleDrawer }: { onToggleDrawer?: () => void }) => {
 
   return (
     <>
-      <StatusBar />
+      {suppressStatusBar ? null : <StatusBar />}
       <View
         pointerEvents="box-none"
         style={[

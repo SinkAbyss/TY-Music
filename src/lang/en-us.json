@@ -719,5 +719,8 @@
   "setting_play_detail_shortcuts_empty": "Bottom shortcut bar hidden (0 items)",
   "setting_play_detail_shortcuts_reset": "Reset Default",
   "local_shuffle_play": "Shuffle",
-  "local_locate_playing": "Locate playing track"
+  "local_locate_playing": "Locate playing track",
+  "drawer_theme_dark": "Dark",
+  "drawer_theme_light": "Light",
+  "mini_player_idle_tip": "Tap a track to play"
 }

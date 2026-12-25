@@ -24,11 +24,13 @@ import playerActions from '@/store/player/action'
 import playerState from '@/store/player/state'
 import settingState from '@/store/setting/state'
 import { LIST_IDS, MUSIC_TOGGLE_MODE } from '@/config/constant'
+import { scaleSizeH } from '@/utils/pixelRatio'
 import { confirmDialog, createStyle, toast } from '@/utils/tools'
 import { usePlayDetailPalette } from './components/CoverBackdrop'
 import { usePlayMode } from './components/usePlayMode'
 
-const ROW_HEIGHT = 56
+// 对齐 styles.row 的 height(56) + marginBottom(4) 缩放后真实行高
+const ROW_HEIGHT = scaleSizeH(60)
 
 interface QueueSheetProps {
   visible: boolean
@@ -59,6 +61,7 @@ export default memo(
 
     const [playlist, setPlaylist] = useState<LX.Player.PlayMusic[]>([])
     const flatListRef = useRef<FlatList<LX.Player.PlayMusic>>(null)
+    const removingRef = useRef(false)
     const dragCallbacksRef = useRef({ onClose, onDragDownStart, onDragDownMove, onDragDownEnd })
     dragCallbacksRef.current = { onClose, onDragDownStart, onDragDownMove, onDragDownEnd }
 
@@ -164,66 +167,74 @@ export default memo(
 
     const handleRemoveItem = useCallback(
       async (item: LX.Player.PlayMusic) => {
+        if (removingRef.current) return
         const listId = playerState.playInfo.playerListId
         if (!isEditableQueueList(listId)) return
-        const id = 'progress' in item ? item.metadata.musicInfo.id : item.id
-        const currentList = getListMusicSync(listId)
-        const removedIndex = currentList.findIndex(entry => entry.id === id)
-        const remaining = currentList.filter(entry => entry.id !== id)
-        const isRemovingCurrent =
-          !playerState.playMusicInfo.isTempPlay &&
-          playerState.playMusicInfo.musicInfo?.id === id
-        const wasPlaying = playerState.isPlay
+        removingRef.current = true
+        try {
+          const id = 'progress' in item ? item.metadata.musicInfo.id : item.id
+          const currentList = getListMusicSync(listId)
+          const removedIndex = currentList.findIndex(entry => entry.id === id)
+          if (removedIndex < 0) return
+          const remaining = currentList.filter(entry => entry.id !== id)
+          const isRemovingCurrent =
+            !playerState.playMusicInfo.isTempPlay &&
+            playerState.playMusicInfo.musicInfo?.id === id
+          const wasPlaying = playerState.isPlay
 
-        if (!remaining.length) {
-          await resetQueueState(listId)
+          if (!remaining.length) {
+            await resetQueueState(listId)
+            toast(t('play_detail_queue_removed'))
+            return
+          }
+
+          if (listId === LIST_IDS.TEMP) {
+            if (isRemovingCurrent) {
+              const nextIdx = Math.min(Math.max(removedIndex, 0), remaining.length - 1)
+              if (!wasPlaying) await stop()
+              await removeListMusics(LIST_IDS.TEMP, [id])
+              if (wasPlaying) {
+                await playList(LIST_IDS.TEMP, nextIdx)
+              } else {
+                setPlayListId(LIST_IDS.TEMP)
+                setPlayMusicInfo(LIST_IDS.TEMP, remaining[nextIdx])
+              }
+            } else {
+              await removeListMusics(LIST_IDS.TEMP, [id])
+            }
+            refreshQueue(LIST_IDS.TEMP)
+          } else {
+            // 正在播放持久化自建/收藏歌单时，队列移除仅作用于临时播放队列，绝不修改用户原歌单。
+            listAction.setTempListMeta({ id: '' })
+            clearPlayedList()
+            if (settingState.setting['player.togglePlayMethod'] === 'heartbeat') {
+              updateSetting({ 'player.togglePlayMethod': MUSIC_TOGGLE_MODE.listLoop })
+            }
+            if (isRemovingCurrent && !wasPlaying) await stop()
+            await overwriteListMusics(LIST_IDS.TEMP, remaining)
+            if (isRemovingCurrent) {
+              const nextIdx = Math.min(Math.max(removedIndex, 0), remaining.length - 1)
+              if (wasPlaying) {
+                await playList(LIST_IDS.TEMP, nextIdx)
+              } else {
+                setPlayListId(LIST_IDS.TEMP)
+                setPlayMusicInfo(LIST_IDS.TEMP, remaining[nextIdx])
+              }
+            } else {
+              playerActions.setPlayMusicInfo(
+                LIST_IDS.TEMP,
+                playerState.playMusicInfo.musicInfo,
+                playerState.playMusicInfo.isTempPlay,
+              )
+              setPlayListId(LIST_IDS.TEMP)
+              updatePlayIndex()
+            }
+            refreshQueue(LIST_IDS.TEMP)
+          }
           toast(t('play_detail_queue_removed'))
-          return
+        } finally {
+          removingRef.current = false
         }
-
-        if (listId === LIST_IDS.TEMP) {
-          if (isRemovingCurrent) {
-            const nextIdx = Math.min(Math.max(removedIndex, 0), remaining.length - 1)
-            if (!wasPlaying) await stop()
-            await removeListMusics(LIST_IDS.TEMP, [id])
-            if (wasPlaying) {
-              await playList(LIST_IDS.TEMP, nextIdx)
-            } else {
-              setPlayListId(LIST_IDS.TEMP)
-              setPlayMusicInfo(LIST_IDS.TEMP, remaining[nextIdx])
-            }
-          } else {
-            await removeListMusics(LIST_IDS.TEMP, [id])
-          }
-          refreshQueue(LIST_IDS.TEMP)
-        } else {
-          // 正在播放持久化自建/收藏歌单时，队列移除仅作用于临时播放队列，绝不修改用户原歌单。
-          listAction.setTempListMeta({ id: '' })
-          if (settingState.setting['player.togglePlayMethod'] === 'heartbeat') {
-            updateSetting({ 'player.togglePlayMethod': MUSIC_TOGGLE_MODE.listLoop })
-          }
-          if (isRemovingCurrent && !wasPlaying) await stop()
-          await overwriteListMusics(LIST_IDS.TEMP, remaining)
-          if (isRemovingCurrent) {
-            const nextIdx = Math.min(Math.max(removedIndex, 0), remaining.length - 1)
-            if (wasPlaying) {
-              await playList(LIST_IDS.TEMP, nextIdx)
-            } else {
-              setPlayListId(LIST_IDS.TEMP)
-              setPlayMusicInfo(LIST_IDS.TEMP, remaining[nextIdx])
-            }
-          } else {
-            playerActions.setPlayMusicInfo(
-              LIST_IDS.TEMP,
-              playerState.playMusicInfo.musicInfo,
-              playerState.playMusicInfo.isTempPlay,
-            )
-            setPlayListId(LIST_IDS.TEMP)
-            updatePlayIndex()
-          }
-          refreshQueue(LIST_IDS.TEMP)
-        }
-        toast(t('play_detail_queue_removed'))
       },
       [refreshQueue, resetQueueState, t],
     )

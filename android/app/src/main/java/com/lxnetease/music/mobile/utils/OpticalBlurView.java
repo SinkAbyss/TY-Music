@@ -5,11 +5,14 @@ import android.graphics.RenderEffect;
 import android.graphics.Shader;
 import android.os.Build;
 import android.util.TypedValue;
+import android.view.MotionEvent;
 import android.view.View;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.annotation.RequiresApi;
 
+import com.facebook.react.uimanager.PointerEvents;
 import com.facebook.react.views.view.ReactViewGroup;
 
 /**
@@ -19,11 +22,45 @@ import com.facebook.react.views.view.ReactViewGroup;
  */
 public class OpticalBlurView extends ReactViewGroup {
   private float blurRadiusDp = 0f;
+  private PointerEvents customPointerEvents = PointerEvents.AUTO;
 
   public OpticalBlurView(@NonNull Context context) {
     super(context);
     setClipChildren(false);
     setClipToPadding(false);
+  }
+
+  public void setCustomPointerEvents(@Nullable PointerEvents pointerEvents) {
+    this.customPointerEvents = pointerEvents != null ? pointerEvents : PointerEvents.AUTO;
+  }
+
+  @Override
+  public PointerEvents getPointerEvents() {
+    return customPointerEvents;
+  }
+
+  @Override
+  public boolean onInterceptTouchEvent(MotionEvent ev) {
+    if (!PointerEvents.canChildrenBeTouchTarget(customPointerEvents)) {
+      return true;
+    }
+    return super.onInterceptTouchEvent(ev);
+  }
+
+  @Override
+  public boolean onTouchEvent(MotionEvent ev) {
+    if (!PointerEvents.canBeTouchTarget(customPointerEvents)) {
+      return false;
+    }
+    return super.onTouchEvent(ev);
+  }
+
+  @Override
+  public boolean dispatchGenericPointerEvent(MotionEvent ev) {
+    if (!PointerEvents.canChildrenBeTouchTarget(customPointerEvents)) {
+      return false;
+    }
+    return super.dispatchGenericPointerEvent(ev);
   }
 
   public void setBlurRadius(float dp) {

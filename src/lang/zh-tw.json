@@ -696,5 +696,8 @@
   "setting_play_detail_shortcuts_empty": "已隱藏底部快捷列（0 項）",
   "setting_play_detail_shortcuts_reset": "恢復預設",
   "local_shuffle_play": "隨機播放",
-  "local_locate_playing": "定位目前播放"
+  "local_locate_playing": "定位目前播放",
+  "drawer_theme_dark": "深色",
+  "drawer_theme_light": "淺色",
+  "mini_player_idle_tip": "輕點歌曲開始播放"
 }

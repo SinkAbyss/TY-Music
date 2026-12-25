@@ -38,13 +38,16 @@ const MiniProgressBar = () => {
 const styles = createStyle({
   track: {
     position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
+    bottom: 0,
+    left: 22,
+    right: 22,
     height: 2,
+    borderRadius: 1,
+    overflow: 'hidden',
   },
   progress: {
     height: '100%',
+    borderRadius: 1,
   },
 })
 
