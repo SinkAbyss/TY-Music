@@ -182,8 +182,8 @@ const requiredKeys = [
   'song_info_field_interval',
   'song_info_field_path',
   'song_info_unknown_singer',
-  'theme_tianyi_light',
-  'theme_tianyi_dark',
+  'theme_tianyi',
+  'drawer_theme_system',
   'play_detail_page_info',
   'play_detail_page_cover',
   'play_detail_page_lyric',
@@ -264,14 +264,12 @@ assert.ok(searchViewSrc.includes('resetSearchView()'))
 assert.ok(searchViewSrc.includes("setSearchState('')"))
 assert.ok(searchViewSrc.includes("headerBarRef.current?.setText('')"))
 
-// 1.4 Tianyi light/dark minimalist themes & default settings checks.
-const themesSrc = fs.readFileSync('src/theme/themes/themes.ts', 'utf8')
-assert.ok(themesSrc.includes('"id": "tianyi_light"'))
-assert.ok(themesSrc.includes('"id": "tianyi_dark"'))
+// 明暗模式与选色彼此独立，天依蓝是默认预设。
 const defaultSettingSrc = fs.readFileSync('src/config/defaultSetting.ts', 'utf8')
-assert.ok(defaultSettingSrc.includes("'theme.id': 'tianyi_light'"))
-assert.ok(defaultSettingSrc.includes("'theme.darkId': 'tianyi_dark'"))
-assert.ok(defaultSettingSrc.includes("'common.isAutoTheme': true"))
+const defaults = load(defaultSettingSrc).default
+assert.equal(defaults['theme.mode'], 'system')
+assert.equal(defaults['theme.colorSource'], 'custom')
+assert.equal(defaults['theme.accentColor'], '#66CCFF')
 
 // Stage 1 customizable PlayDetail bottom shortcut bar unit tests (0-5 items, online vs local).
 const shortcuts = load(fs.readFileSync('src/screens/PlayDetail/shortcuts.ts', 'utf8'))
@@ -630,8 +628,8 @@ assert.ok(picSrc.includes('spinTokenRef'))
 assert.ok(playDetailVerticalSrc.includes('shouldPauseFlow'))
 
 const coreThemeSrc = fs.readFileSync('src/core/theme.ts', 'utf8')
-assert.ok(coreThemeSrc.includes("'theme.darkId': id"))
-assert.ok(coreThemeSrc.includes("'common.isAutoTheme': false"))
+assert.ok(coreThemeSrc.includes("mode === 'system' && getAppearance() === 'dark'"))
+assert.ok(coreThemeSrc.includes("settings['theme.colorSource'] === 'system'"))
 
 // 批次 B：直接驱动生产控制器，原生读取与动画完成可独立、乱序送达。
 const presentationMod = load(fs.readFileSync('src/screens/PlayDetail/presentation.ts', 'utf8'))

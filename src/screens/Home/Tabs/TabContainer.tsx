@@ -1,7 +1,6 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import { Keyboard, StyleSheet, View } from 'react-native'
 import { useBgPic, useNavActiveId } from '@/store/common/hook'
-import { useSettingValue } from '@/store/setting/hook'
 import { useTheme } from '@/store/theme/hook'
 import { useHorizontalMode } from '@/utils/hooks'
 import { useI18n } from '@/lang'
@@ -55,9 +54,7 @@ const FLOATING_MINI_PLAYER_INSET = 78
 export default memo(() => {
   const navActiveId = useNavActiveId()
   const theme = useTheme()
-  const customBgPicPath = useSettingValue('theme.customBgPicPath')
-  const dynamicPic = useBgPic()
-  const hasPageBg = Boolean(customBgPicPath || dynamicPic || theme['bg-image'])
+  const hasPageBg = Boolean(useBgPic() || theme['bg-image'])
   const overlayBg = hasPageBg ? 'transparent' : theme['c-content-background']
   const isHorizontal = useHorizontalMode()
   const t = useI18n()

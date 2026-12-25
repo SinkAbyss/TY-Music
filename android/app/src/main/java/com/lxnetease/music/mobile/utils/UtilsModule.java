@@ -9,6 +9,7 @@ import android.content.ContentResolver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.content.res.Resources;
 import android.graphics.BitmapFactory;
 import android.graphics.Rect;
 import android.net.Uri;
@@ -97,6 +98,22 @@ public class UtilsModule extends ReactContextBaseJavaModule {
   @Override
   public String getName() {
     return "UtilsModule";
+  }
+
+  @ReactMethod
+  public void getSystemAccent(boolean dark, Promise promise) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+      promise.resolve(null);
+      return;
+    }
+    int resource = dark ? android.R.color.system_accent1_200 : android.R.color.system_accent1_600;
+    try {
+      int color = reactContext.getColor(resource);
+      promise.resolve(String.format(Locale.ROOT, "#%06X", color & 0xFFFFFF));
+    } catch (Resources.NotFoundException e) {
+      // 系统缺少动态色资源时沿用用户自选色，避免中断启动。
+      promise.resolve(null);
+    }
   }
 
   @Override

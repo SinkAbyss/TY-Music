@@ -13,23 +13,32 @@ import TextPositionX from './TextPositionX'
 import TextPositionY from './TextPositionY'
 import { useI18n } from '@/lang'
 import Theme from './Theme'
-// import { useTranslation } from '@/plugins/i18n'
+import StatusBar from './StatusBar'
+import { useSettingValue } from '@/store/setting/hook'
 
 export default memo(() => {
   const t = useI18n()
+  const singleLine = useSettingValue('desktopLyric.isSingleLine')
 
   return (
     <Section title={t('setting_lyric_desktop')}>
       <IsShowLyric />
-      <IsLockLyric />
       <IsShowToggleAnima />
       <IsSingleLine />
-      <Theme />
-      <TextSize />
-      <MaxLineNum />
-      <TextOpacity />
-      <TextPositionX />
-      <TextPositionY />
+      {singleLine ? (
+        <StatusBar />
+      ) : (
+        <>
+          <IsLockLyric />
+          <Theme />
+          <TextSize />
+          <ViewWidth />
+          <MaxLineNum />
+          <TextOpacity />
+          <TextPositionX />
+          <TextPositionY />
+        </>
+      )}
     </Section>
   )
 })

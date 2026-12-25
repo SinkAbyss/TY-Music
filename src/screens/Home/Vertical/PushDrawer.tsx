@@ -5,7 +5,7 @@ import { useNavActiveId, useStatusbarHeight } from '@/store/common/hook'
 import { useSettingValue } from '@/store/setting/hook'
 import { useI18n } from '@/lang'
 import { setNavActiveId } from '@/core/common'
-import { setTheme } from '@/core/theme'
+import { ThemeMode } from '../Views/Setting/settings/Theme/Segments'
 import { setPendingSettingScreen } from '@/screens/Home/Views/Setting'
 import FrostedGlass from '@/components/common/FrostedGlass'
 import { SvgIcon } from '@/components/common/SvgIcon'
@@ -49,14 +49,8 @@ export default memo(
     const navActiveId = useNavActiveId()
     const statusBarHeight = useStatusbarHeight()
     const wyCookie = useSettingValue('common.wy_cookie')
-    const lightThemeId = useSettingValue('theme.lightId') || 'tianyi_light'
-    const darkThemeId = useSettingValue('theme.darkId') || 'tianyi_dark'
 
     const activeCategory = getDrawerCategoryForNavId(navActiveId)
-
-    const handleToggleLightDark = useCallback(() => {
-      setTheme(theme.isDark ? lightThemeId : darkThemeId)
-    }, [theme.isDark, lightThemeId, darkThemeId])
 
     const handleOpenAccount = useCallback(() => {
       setPendingSettingScreen('netease')
@@ -66,12 +60,10 @@ export default memo(
 
     const cardBg = transparentBg
       ? theme.isDark
-        ? 'rgba(18, 26, 34, 0.42)'
-        : 'rgba(255, 255, 255, 0.56)'
-      : theme.isDark
-        ? 'rgba(255, 255, 255, 0.065)'
-        : 'rgba(255, 255, 255, 0.82)'
-    const activeBg = theme.isDark ? 'rgba(56, 168, 232, 0.22)' : 'rgba(56, 168, 232, 0.14)'
+        ? 'rgba(0, 0, 0, 0.56)'
+        : 'rgba(255, 255, 255, 0.68)'
+      : theme['c-content-background']
+    const activeBg = theme['c-primary-background-active']
 
     const renderCategoryItem = (cat: (typeof DRAWER_CATEGORIES)[number]) => {
       const active = activeCategory === cat.id
@@ -85,11 +77,15 @@ export default memo(
           style={[styles.item, active ? { backgroundColor: activeBg } : null]}
         >
           <View style={styles.itemIcon}>
-            <SvgIcon name={cat.icon} size={18} color={cat.accentColor} />
+            <SvgIcon
+              name={cat.icon}
+              size={18}
+              color={active ? theme['c-primary-font'] : cat.accentColor}
+            />
           </View>
           <Text
             size={14}
-            color={theme['c-font']}
+            color={active ? theme['c-primary-font'] : theme['c-font']}
             style={active ? styles.activeText : styles.normalText}
             numberOfLines={1}
           >
@@ -129,23 +125,13 @@ export default memo(
             </FrostedGlass>
           </TouchableOpacity>
 
-          <FrostedGlass cornerRadius={20} paused={paused} style={styles.themeCapsule}>
-            <TouchableOpacity
-              activeOpacity={0.75}
-              accessibilityRole="button"
-              accessibilityLabel={t('drawer_toggle_theme')}
-              onPress={handleToggleLightDark}
-              style={styles.themeToggleBtn}
-            >
-              <SvgIcon
-                name={theme.isDark ? 'moon' : 'sun'}
-                size={17}
-                color={theme.isDark ? '#7CD8FF' : '#F59E0B'}
-              />
-              <Text size={12} color={theme['c-font']} style={styles.themeLabel}>
-                {t(theme.isDark ? 'drawer_theme_dark' : 'drawer_theme_light')}
-              </Text>
-            </TouchableOpacity>
+          <FrostedGlass
+            cornerRadius={20}
+            paused={paused}
+            accessibilityLabel={t('drawer_toggle_theme')}
+            style={styles.themeCapsule}
+          >
+            <ThemeMode compact />
           </FrostedGlass>
         </View>
 
@@ -188,18 +174,9 @@ const styles = createStyle({
     justifyContent: 'center',
   },
   themeCapsule: {
-    height: 38,
-    paddingHorizontal: 11,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  themeToggleBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-  },
-  themeLabel: {
-    fontWeight: '500',
+    flex: 1,
+    maxWidth: 128,
+    marginLeft: 6,
   },
   card: {
     borderRadius: 20,

@@ -1,3 +1,4 @@
+import { Image } from 'react-native'
 import { LIST_IDS, storageDataPrefix } from '@/config/constant'
 import {
   createList,
@@ -29,10 +30,10 @@ import {
 import { overwirteDislikeInfo } from '@/core/dislikeList'
 import { clearLocalMusicCache } from '@/core/localMusicCache'
 import { normalizeLocalMusicPathsForBackup, resolvePortableLocalPath } from '@/core/localMusic'
-import { applyTheme } from '@/core/theme'
+import { removeUnusedImage } from '@/core/backgroundImage'
+import { hideDesktopLyric, showDesktopLyric } from '@/core/desktopLyric'
 import { reloadWyAccount } from '@/core/wyAccount'
 import { setWyCookie } from '@/core/wySession'
-import { getTheme, replaceUserThemes } from '@/theme/themes'
 import { saveDataAtomic } from '@/plugins/storage'
 import { filterMusicList, fixNewMusicInfoQuality, toNewMusicInfo } from '@/utils'
 import {
@@ -49,6 +50,7 @@ import {
   getFontSize,
   getSearchHistory,
   getUserTheme,
+  saveUserTheme,
   saveFontSize,
   savePlayHistory,
   saveSearchHistoryAtomic,
@@ -90,7 +92,8 @@ const readCustomBgForBackup = async (
 }
 
 const stageCustomBgFromBackup = async (
-  customBgPic: LX.ConfigFile.AllDataV3['data']['customBgPic']
+  customBgPic: LX.ConfigFile.AllDataV3['data']['customBgPic'],
+  slot: 'app' | 'player'
 ): Promise<{ uri: string; fsPath: string } | null> => {
   if (!customBgPic || typeof customBgPic.base64 !== 'string' || !customBgPic.base64) return null
   const ext =
@@ -98,9 +101,19 @@ const stageCustomBgFromBackup = async (
       ? customBgPic.ext.toLowerCase()
       : 'jpg'
   await mkdir(BG_PIC_DIR)
-  const nextFsPath = `${BG_PIC_DIR}/bg_restored_${Date.now()}.${ext}`
-  await writeFile(nextFsPath, customBgPic.base64, 'base64')
-  return { uri: `file://${nextFsPath}`, fsPath: nextFsPath }
+  const nextFsPath = `${BG_PIC_DIR}/bg_restored_${slot}_${Date.now()}.${ext}`
+  const uri = `file://${nextFsPath}`
+  try {
+    await writeFile(nextFsPath, customBgPic.base64, 'base64')
+    // 在覆盖原设置前先用界面同一套图片加载器验证备份中的图片。
+    await new Promise<void>((resolve, reject) => {
+      Image.getSize(uri, () => resolve(), reject)
+    })
+    return { uri, fsPath: nextFsPath }
+  } catch (error) {
+    await unlink(nextFsPath).catch(() => {})
+    throw error
+  }
 }
 
 const getAllLists = async () => {
@@ -263,27 +276,43 @@ const importBackupData = async (data: LX.ConfigFile.AllDataV3['data']) => {
   const validUserApis = validateBackupUserApis(data.userApis)
 
   const normalizedSettingsResult = data.settings
-    ? normalizeBackupSettingsForRestore(data.settings)
+    ? normalizeBackupSettingsForRestore(data.settings, userThemes ?? [])
     : { settings: {} as Partial<LX.AppSetting>, hasUnmappedContentPaths: false }
   const nextSettings: Partial<LX.AppSetting> = { ...normalizedSettingsResult.settings }
 
-  const prevBgPath = settingState.setting['theme.customBgPicPath']
-  const stagedBg = await stageCustomBgFromBackup(data.customBgPic)
-  if (stagedBg) {
-    nextSettings['theme.customBgPicPath'] = stagedBg.uri
-  } else if (
-    typeof nextSettings['theme.customBgPicPath'] === 'string' &&
-    nextSettings['theme.customBgPicPath']
-  ) {
-    const rawBg = nextSettings['theme.customBgPicPath']
-    const fsPath = rawBg.startsWith('file://') ? rawBg.slice('file://'.length) : rawBg
-    const exists = await existsFile(fsPath).catch(() => false)
-    if (!exists) {
-      nextSettings['theme.customBgPicPath'] = ''
+  const appKey = 'theme.customBgPicPath'
+  const playerKey = 'theme.playerBgPicPath'
+  const previousImages = new Set([settingState.setting[appKey], settingState.setting[playerKey]])
+  const sharedImage = !!nextSettings[appKey] && nextSettings[appKey] === nextSettings[playerKey]
+  const stagedPaths: string[] = []
+  const restoreImage = async (
+    key: typeof appKey | typeof playerKey,
+    image: typeof data.customBgPic
+  ) => {
+    const staged = await stageCustomBgFromBackup(image, key === appKey ? 'app' : 'player')
+    if (staged) {
+      stagedPaths.push(staged.fsPath)
+      nextSettings[key] = staged.uri
+      return
+    }
+    const uri = nextSettings[key]
+    if (uri && !(await existsFile(uri.replace(/^file:\/\//, '')).catch(() => false))) {
+      nextSettings[key] = ''
     }
   }
 
   try {
+    await restoreImage(appKey, data.customBgPic)
+    // 旧备份只有一张图。两处共享时只恢复一次，避免重复解码和写盘。
+    if (sharedImage && !data.playerBgPic) nextSettings[playerKey] = nextSettings[appKey]
+    else await restoreImage(playerKey, data.playerBgPic)
+    if (nextSettings['theme.background'] === 'custom' && !nextSettings[appKey]) {
+      nextSettings['theme.background'] = 'default'
+    }
+    if (nextSettings['theme.playerBackground'] === 'custom' && !nextSettings[playerKey]) {
+      nextSettings['theme.playerBackground'] = 'flow'
+    }
+
     if (validLists) {
       await overwriteListFull(upgradeRestoredListsLocalPaths(validLists))
     }
@@ -307,7 +336,7 @@ const importBackupData = async (data: LX.ConfigFile.AllDataV3['data']) => {
     }
 
     if (userThemes) {
-      await replaceUserThemes(userThemes)
+      await saveUserTheme(userThemes)
     }
 
     if (typeof data.fontSize === 'number' && Number.isFinite(data.fontSize) && data.fontSize > 0) {
@@ -340,8 +369,28 @@ const importBackupData = async (data: LX.ConfigFile.AllDataV3['data']) => {
       const settingsToPersist = { ...nextSettings }
       delete settingsToPersist['common.wy_cookie']
 
+      const lyricChanged = (Object.keys(settingsToPersist) as Array<keyof LX.AppSetting>).some(
+        key => key.startsWith('desktopLyric.') && settingsToPersist[key] !== settingState.setting[key]
+      )
       if (Object.keys(settingsToPersist).length > 0) {
         settingActions.updateSetting(settingsToPersist)
+      }
+
+      // 导入不经过歌词设置页。窗口同步失败不能中断备份写入。
+      if (lyricChanged) {
+        if (settingState.setting['desktopLyric.enable']) {
+          try {
+            await showDesktopLyric()
+          } catch (error: any) {
+            if (error?.code === 'OVERLAY_PERMISSION') {
+              settingActions.updateSetting({ 'desktopLyric.enable': false })
+              toast(global.i18n.t('setting_lyric_desktop_permission_missing'), 'long')
+            } else log.error('恢复悬浮歌词显示失败', error)
+          }
+        }
+        if (!settingState.setting['desktopLyric.enable']) {
+          await hideDesktopLyric().catch(error => log.error('关闭悬浮歌词失败', error))
+        }
       }
 
       if (nextCookie !== undefined) {
@@ -350,6 +399,8 @@ const importBackupData = async (data: LX.ConfigFile.AllDataV3['data']) => {
 
       // 单次原子落盘，避免恢复后立即重启丢失设置。
       await saveDataAtomic(storageDataPrefix.setting, settingState.setting)
+      stagedPaths.length = 0
+      for (const uri of previousImages) await removeUnusedImage(uri)
 
       if (nextSettings['common.langId']) {
         const langId = nextSettings['common.langId']
@@ -373,14 +424,6 @@ const importBackupData = async (data: LX.ConfigFile.AllDataV3['data']) => {
       }
     }
 
-    // 仅在新设置完全落盘后再清理旧私有背景图，避免中途失败丢失原图。
-    if (stagedBg && prevBgPath && prevBgPath.startsWith(`file://${BG_PIC_DIR}`)) {
-      const oldFsPath = prevBgPath.slice('file://'.length)
-      if (oldFsPath !== stagedBg.fsPath) {
-        await unlink(oldFsPath).catch(() => {})
-      }
-    }
-
     if (validUserApis || (hasSettings && 'common.apiSource' in nextSettings)) {
       const activeApiSource = settingState.setting['common.apiSource']
       if (typeof activeApiSource === 'string') {
@@ -388,24 +431,13 @@ const importBackupData = async (data: LX.ConfigFile.AllDataV3['data']) => {
       }
     }
 
-    if (
-      userThemes ||
-      (hasSettings &&
-        ('theme.id' in nextSettings ||
-          'theme.lightId' in nextSettings ||
-          'theme.darkId' in nextSettings))
-    ) {
-      void getTheme().then(applyTheme).catch(() => {})
-    }
-
     if (normalizedSettingsResult.hasUnmappedContentPaths) {
       toast('恢复完成；部分外置系统授权目录需在「音乐库」重新授权后扫描', 'long')
       return true
     }
   } catch (err) {
-    if (stagedBg) {
-      await unlink(stagedBg.fsPath).catch(() => {})
-    }
+    // 落盘失败时，已生效的内存设置可能仍在使用新图。
+    for (const path of stagedPaths) await removeUnusedImage(path)
     throw err
   }
 }
@@ -492,7 +524,10 @@ export const handleImportList = (path: string) => {
 }
 
 const exportAllList = async (path: string): Promise<string | undefined> => {
-  const [syncData, listeningLogs, userThemes, fontSize, dislikeRules, searchHistory, bgResult] =
+  const fullSettings: Partial<LX.AppSetting> = { ...settingState.setting }
+  const appPath = fullSettings['theme.customBgPicPath']
+  const playerPath = fullSettings['theme.playerBgPicPath']
+  const [syncData, listeningLogs, userThemes, fontSize, dislikeRules, searchHistory, bgResult, playerBg] =
     await Promise.all([
       getAllDataForSync(),
       getAllListeningLogs(),
@@ -500,10 +535,10 @@ const exportAllList = async (path: string): Promise<string | undefined> => {
       getFontSize(),
       getDislikeListRules(),
       getSearchHistory(),
-      readCustomBgForBackup(settingState.setting['theme.customBgPicPath']),
+      readCustomBgForBackup(appPath),
+      readCustomBgForBackup(playerPath === appPath ? undefined : playerPath),
     ])
   // 本地全量备份导出完整设置（包含网易云 Cookie、本地音乐库路径、下载目录等），不走云端脱敏。
-  const fullSettings: Partial<LX.AppSetting> = { ...settingState.setting }
   if (typeof fullSettings['localMusic.paths'] === 'string') {
     fullSettings['localMusic.paths'] = normalizeLocalMusicPathsForBackup(
       fullSettings['localMusic.paths']
@@ -525,13 +560,14 @@ const exportAllList = async (path: string): Promise<string | undefined> => {
         dislikeRules,
         searchHistory,
         ...(bgResult.pic ? { customBgPic: bgResult.pic } : {}),
+        ...(playerBg.pic ? { playerBgPic: playerBg.pic } : {}),
       },
     })
   )
 
   try {
     await handleSaveFile(path + '/lx_backup.lxmc', data)
-    return bgResult.skippedReason
+    return bgResult.skippedReason || playerBg.skippedReason
   } catch (error: any) {
     log.error(error.stack)
     throw error

@@ -32,6 +32,21 @@ const { LyricModule } = NativeModules
 const getAlpha = (num: number) => num / 100
 const getTextSize = (num: number) => num / 10
 
+export interface StatusBarLyricOptions {
+  xPercent: number
+  yPx: number
+  widthDp: number
+  fontSize: number
+  textColor: string
+  align: LX.AppSetting['desktopLyric.statusBar.align']
+  strokeDp: number
+  strokeColor: string
+}
+
+export const setStatusBarOptions = async (options: StatusBarLyricOptions): Promise<void> => {
+  return LyricModule.setStatusBarOptions(options)
+}
+
 /**
  * 发送歌词事件
  * @param isShow
@@ -47,6 +62,7 @@ export const setSendLyricTextEvent = async (isSend: boolean) => {
 export const showDesktopLyricView = async ({
   isShowToggleAnima,
   isSingleLine,
+  statusBar,
   width,
   maxLineNum,
   isLock,
@@ -62,6 +78,7 @@ export const showDesktopLyricView = async ({
 }: {
   isShowToggleAnima: boolean
   isSingleLine: boolean
+  statusBar: StatusBarLyricOptions
   width: number
   maxLineNum: number
   isLock: boolean
@@ -77,6 +94,7 @@ export const showDesktopLyricView = async ({
 }): Promise<void> => {
   return LyricModule.showDesktopLyric({
     isSingleLine,
+    statusBar,
     isShowToggleAnima,
     isLock,
     unplayColor,
@@ -196,10 +214,6 @@ export const setSingleLine = async (isSingleLine: boolean): Promise<void> => {
   return LyricModule.setSingleLine(isSingleLine)
 }
 
-export const setPosition = async (x: number, y: number): Promise<void> => {
-  return LyricModule.setPosition(x, y)
-}
-
 export const setMaxLineNum = async (maxLineNum: number): Promise<void> => {
   return LyricModule.setMaxLineNum(maxLineNum)
 }
@@ -208,10 +222,6 @@ export const setWidth = async (width: number): Promise<void> => {
   return LyricModule.setWidth(width)
 }
 
-// export const fixViewPosition = async(): Promise<void> => {
-//   return LyricModule.fixViewPosition()
-// }
-
 export const setLyricTextPosition = async (
   textX: LX.AppSetting['desktopLyric.textPosition.x'],
   textY: LX.AppSetting['desktopLyric.textPosition.y']
@@ -219,11 +229,7 @@ export const setLyricTextPosition = async (
   return LyricModule.setLyricTextPosition(textX.toUpperCase(), textY.toUpperCase())
 }
 
-export const checkOverlayPermission = async (): Promise<void> => {
-  return LyricModule.checkOverlayPermission()
-}
-
-export const openOverlayPermissionActivity = async (): Promise<void> => {
+export const openOverlayPermissionActivity = async (): Promise<boolean> => {
   return LyricModule.openOverlayPermissionActivity()
 }
 

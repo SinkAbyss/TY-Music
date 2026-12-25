@@ -24,6 +24,10 @@ declare namespace LX {
           ext: string
           base64: string
         }
+        playerBgPic?: {
+          ext: string
+          base64: string
+        }
       }
     }
   }

@@ -1,203 +1,129 @@
-import { memo, useCallback, useEffect, useState } from 'react'
-import { View, TouchableOpacity, type ImageSourcePropType } from 'react-native'
-import { setTheme } from '@/core/theme'
-import { useI18n } from '@/lang'
-import { useTheme } from '@/store/theme/hook'
-
-import SubTitle from '../../components/SubTitle'
-import { BG_IMAGES, getAllThemes, type LocalTheme } from '@/theme/themes'
+import { useState } from 'react'
+import { Platform, StyleSheet, TouchableOpacity, View } from 'react-native'
+import { SvgIcon } from '@/components/common/SvgIcon'
 import Text from '@/components/common/Text'
-import { createStyle } from '@/utils/tools'
-import { scaleSizeH } from '@/utils/pixelRatio'
-import { Icon } from '@/components/common/Icon'
-import ImageBackground from '@/components/common/ImageBackground'
+import { updateSetting } from '@/core/common'
+import { useI18n } from '@/lang'
+import { useSettingValue } from '@/store/setting/hook'
+import { useTheme } from '@/store/theme/hook'
+import { ACCENT_PRESETS } from '@/theme/themes/presets'
+import SubTitle from '../../components/SubTitle'
+import ColorPicker from './ColorPicker'
+import Segments from './Segments'
+import ThemePreview from './ThemePreview'
 
-const useActive = (id: string) => {
-  const activeTheme = useTheme()
-  return activeTheme.id == id
-}
+const supportsSystemColors = Platform.OS === 'android' && Platform.Version >= 31
+const rows = [ACCENT_PRESETS.slice(0, 6), ACCENT_PRESETS.slice(6)]
 
-const ThemeItem = ({
-  id,
-  name,
-  color,
-  image,
-  setTheme,
-  showAll,
-}: {
-  id: string
-  name: string
-  color: string
-  showAll: boolean
-  image?: ImageSourcePropType
-  setTheme: (id: string) => void
-}) => {
-  const theme = useTheme()
-  const isActive = useActive(id)
-
-  return showAll || isActive ? (
-    <TouchableOpacity
-      style={{ ...styles.item, width: scaleSizeH(ITEM_HEIGHT) }}
-      activeOpacity={0.5}
-      onPress={() => {
-        setTheme(id)
-      }}
-    >
-      <View
-        style={{
-          ...styles.colorContent,
-          width: scaleSizeH(COLOR_ITEM_HEIGHT),
-          borderColor: isActive ? color : 'transparent',
-        }}
-      >
-        {image ? (
-          <ImageBackground
-            style={{
-              ...styles.imageContent,
-              width: scaleSizeH(IMAGE_HEIGHT),
-              backgroundColor: color,
-            }}
-            imageStyle={{ borderRadius: 8 }}
-            source={image}
-          />
-        ) : (
-          <View
-            style={{
-              ...styles.imageContent,
-              width: scaleSizeH(IMAGE_HEIGHT),
-              backgroundColor: color,
-            }}
-          ></View>
-        )}
-      </View>
-      <Text
-        style={styles.name}
-        size={12}
-        color={isActive ? theme['c-primary-font'] : theme['c-font']}
-        numberOfLines={1}
-      >
-        {name}
-      </Text>
-    </TouchableOpacity>
-  ) : null
-}
-
-const MoreBtn = ({
-  showAll,
-  setShowAll,
-}: {
-  showAll: boolean
-  setShowAll: (showAll: boolean) => void
-}) => {
-  const theme = useTheme()
+function CustomColor() {
   const t = useI18n()
-
-  return showAll ? null : (
-    <TouchableOpacity
-      style={styles.moreBtn}
-      activeOpacity={0.5}
-      onPress={() => {
-        setShowAll(!showAll)
-      }}
-    >
-      <Text size={14} color={theme['c-primary-font']} numberOfLines={1}>
-        {t('setting_basic_theme_more_btn_show')}
-      </Text>
-      <Icon name="chevron-right" size={12} color={theme['c-primary-font']} />
-    </TouchableOpacity>
-  )
-}
-
-interface ThemeInfo {
-  themes: Readonly<LocalTheme[]>
-  userThemes: LX.Theme[]
-  dataPath: string
-}
-const initInfo: ThemeInfo = { themes: [], userThemes: [], dataPath: '' }
-export default memo(() => {
-  const [showAll, setShowAll] = useState(false)
-  const t = useI18n()
-  const [themeInfo, setThemeInfo] = useState(initInfo)
-  const setThemeId = useCallback((id: string) => {
-    requestAnimationFrame(() => {
-      setTheme(id)
-    })
-  }, [])
-
-  useEffect(() => {
-    void getAllThemes().then(setThemeInfo)
-  }, [])
+  const theme = useTheme()
+  const color = useSettingValue('theme.accentColor')
+  const [editing, setEditing] = useState(false)
+  const apply = (hex: string) => {
+    setEditing(false)
+    if (hex !== color) updateSetting({ 'theme.accentColor': hex })
+  }
 
   return (
-    <SubTitle title={t('setting_basic_theme')}>
-      <View style={styles.list}>
-        {themeInfo.themes.map(({ id, config }) => {
-          return (
-            <ThemeItem
-              key={id}
-              color={config.themeColors['c-theme']}
-              image={config.extInfo['bg-image'] ? BG_IMAGES[config.extInfo['bg-image']] : undefined}
-              showAll={showAll}
-              id={id}
-              name={t(`theme_${id}`)}
-              setTheme={setThemeId}
-            />
-          )
-        })}
-        {themeInfo.userThemes.map(({ id, name, config }) => {
-          return (
-            <ThemeItem
-              key={id}
-              color={config.themeColors['c-theme']}
-              // image={undefined}
-              showAll={showAll}
-              id={id}
-              name={name}
-              setTheme={setThemeId}
-            />
-          )
-        })}
-        <MoreBtn showAll={showAll} setShowAll={setShowAll} />
+    <>
+      <View style={styles.palette}>
+        {rows.map((row, i) => (
+          <View key={i} style={styles.row}>
+            {row.map((hex) => {
+              const active = hex === color
+              return (
+                <TouchableOpacity
+                  key={hex}
+                  accessibilityRole="radio"
+                  accessibilityLabel={hex === ACCENT_PRESETS[0] ? t('theme_tianyi') : hex}
+                  accessibilityState={{ checked: active }}
+                  style={styles.touch}
+                  onPress={() => apply(hex)}
+                >
+                  <View style={[styles.ring, active && { borderColor: theme['c-primary-font'] }]}>
+                    <View style={[styles.swatch, { backgroundColor: hex }]} />
+                  </View>
+                </TouchableOpacity>
+              )
+            })}
+          </View>
+        ))}
       </View>
+      {editing ? (
+        <ColorPicker
+          key={color}
+          color={color}
+          onApply={apply}
+          onCancel={() => setEditing(false)}
+        />
+      ) : (
+        <>
+          <TouchableOpacity
+            accessibilityRole="button"
+            onPress={() => setEditing(true)}
+            style={[styles.edit, { backgroundColor: theme['c-button-background'] }]}
+          >
+            <View
+              style={[
+                styles.dot,
+                { backgroundColor: color, borderColor: theme['c-border-background'] },
+              ]}
+            />
+            <Text size={13} style={styles.name} numberOfLines={1}>
+              {color === ACCENT_PRESETS[0] ? `${t('theme_tianyi')}  ${color}` : color}
+            </Text>
+            <SvgIcon name="sliders" size={15} color={theme['c-primary-font']} />
+            <Text size={13} color={theme['c-primary-font']}>
+              {t('setting_theme_picker')}
+            </Text>
+          </TouchableOpacity>
+          <ThemePreview theme={theme} />
+        </>
+      )}
+    </>
+  )
+}
+
+export default function Theme() {
+  const theme = useTheme()
+  const t = useI18n()
+  const source = useSettingValue('theme.colorSource')
+  return (
+    <SubTitle title={t('setting_basic_theme')}>
+      <Segments
+        value={source}
+        options={[
+          { value: 'system', label: t('setting_theme_dynamic'), disabled: !supportsSystemColors },
+          { value: 'custom', label: t('setting_theme_custom') },
+        ]}
+        onChange={(next) => updateSetting({ 'theme.colorSource': next })}
+      />
+      {!supportsSystemColors && (
+        <Text size={12} style={styles.hint} color={theme['c-font-label']}>
+          {t('setting_theme_dynamic_requires')}
+        </Text>
+      )}
+      {source === 'custom' ? <CustomColor /> : <ThemePreview theme={theme} />}
     </SubTitle>
   )
-})
+}
 
-const ITEM_HEIGHT = 62
-const COLOR_ITEM_HEIGHT = 36
-const IMAGE_HEIGHT = 29
-const styles = createStyle({
-  list: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 10,
-    marginTop: 5,
-  },
-  item: {
-    // marginRight: 15,
-    alignItems: 'center',
-    // marginTop: 5,
-    // backgroundColor: 'rgba(0,0,0,0.2)',
-  },
-  colorContent: {
-    height: COLOR_ITEM_HEIGHT,
-    borderRadius: 10,
-    borderWidth: 1.8,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  imageContent: {
-    height: IMAGE_HEIGHT,
-    borderRadius: 8,
-  },
-  name: {
-    marginTop: 2,
-  },
-  moreBtn: {
-    marginLeft: 10,
+const styles = StyleSheet.create({
+  hint: { marginTop: 8 },
+  palette: { marginVertical: 6 },
+  row: { flexDirection: 'row' },
+  touch: { flex: 1, minHeight: 46, alignItems: 'center', justifyContent: 'center' },
+  ring: { borderWidth: 2, borderColor: 'transparent', borderRadius: 21, padding: 3 },
+  swatch: { width: 30, height: 30, borderRadius: 15 },
+  edit: {
     flexDirection: 'row',
     alignItems: 'center',
-    // justifyContent: 'center',
     gap: 8,
+    minHeight: 46,
+    paddingHorizontal: 12,
+    borderRadius: 14,
   },
+  dot: { width: 18, height: 18, borderRadius: 9, borderWidth: 1 },
+  name: { flex: 1, fontVariant: ['tabular-nums'] },
 })

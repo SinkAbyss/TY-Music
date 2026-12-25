@@ -6,7 +6,7 @@ import defaultSetting from '@/config/defaultSetting'
 import migrateSetting from '@/config/migrateSetting'
 
 const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype'])
-// 按项目真实 LX.Theme['config']['themeColors'] 结构校验核心色阶（c-font 等由 buildActiveThemeColors 派生）。
+// 保留旧版用户主题的原始色阶，便于升级时找回用户选择的颜色。
 const REQUIRED_THEME_COLOR_KEYS = ['c-primary', 'c-850', 'c-450']
 
 export interface NormalizedBackupSettings {
@@ -17,7 +17,8 @@ export interface NormalizedBackupSettings {
 // 本地全量备份保留全部设置（含网易云 Cookie、本地音乐库路径与下载路径等），
 // 与 WebDAV 云端同步的脱敏过滤解耦，确保卸载重装或清除数据后可恢复完整状态。
 export const normalizeBackupSettingsForRestore = (
-  raw: unknown
+  raw: unknown,
+  userThemes: LX.Theme[] = []
 ): NormalizedBackupSettings => {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
     return { settings: {}, hasUnmappedContentPaths: false }
@@ -45,9 +46,19 @@ export const normalizeBackupSettingsForRestore = (
 
   let finalSettings: Record<string, unknown> = nextSettings
   if (typeof nextSettings.version === 'string' && nextSettings.version !== defaultSetting.version) {
-    finalSettings = migrateSetting(nextSettings) as Record<string, unknown>
+    finalSettings = migrateSetting(nextSettings, userThemes) as Record<string, unknown>
   }
   delete finalSettings.version
+  for (const key of ['theme.customBgPicPath', 'theme.playerBgPicPath']) {
+    if (key in finalSettings && typeof finalSettings[key] !== 'string') {
+      throw new Error('备份中的背景图片路径无效，已取消恢复')
+    }
+  }
+  const accent = finalSettings['theme.accentColor']
+  if (accent !== undefined && (typeof accent !== 'string' || !/^#[\da-f]{6}$/i.test(accent))) {
+    throw new Error('备份中的主题颜色无效，已取消恢复')
+  }
+  if (typeof accent === 'string') finalSettings['theme.accentColor'] = accent.toUpperCase()
 
   return {
     settings: finalSettings as Partial<LX.AppSetting>,

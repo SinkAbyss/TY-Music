@@ -10,11 +10,6 @@ declare global {
       version: string
       'version.autoCheckUpdate': boolean;
       /**
-       * 是否跟随系统切换亮暗主题
-       */
-      'common.isAutoTheme': boolean
-
-      /**
        * 语言id
        */
       'common.langId': I18n['locale'] | null
@@ -95,30 +90,12 @@ declare global {
        */
       'common.startupTab': 'last' | 'discover' | 'netease' | 'library' | 'mine'
 
-      /**
-       * 主题id
-       */
-      'theme.id': string
-
-      /**
-       * 亮色主题id
-       */
-      'theme.lightId': string
-
-      /**
-       * 暗色主题id
-       */
-      'theme.darkId': string
-
-      /**
-       * 隐藏黑色主题背景
-       */
-      'theme.hideBgDark': boolean
-
-      /**
-       * 动态背景
-       */
-      'theme.dynamicBg': boolean
+      'theme.mode': 'system' | 'light' | 'dark'
+      'theme.colorSource': 'system' | 'custom'
+      'theme.accentColor': string
+      'theme.background': 'default' | 'cover' | 'custom'
+      'theme.playerBackground': 'flow' | 'theme' | 'custom'
+      'theme.playerBgPicPath': string
 
       /**
        * 动态背景模糊度
@@ -268,7 +245,7 @@ declare global {
       'desktopLyric.isLock': boolean
 
       /**
-       * 桌面歌词窗口宽度
+       * 多行桌面歌词窗口宽度（屏幕宽度百分比）
        */
       'desktopLyric.width': number
 
@@ -278,9 +255,18 @@ declare global {
       'desktopLyric.maxLineNum': number
 
       /**
-       * 桌面歌词是否使用单行显示
+       * 使用单行状态栏歌词，保留多行桌面歌词原有位置和样式
        */
       'desktopLyric.isSingleLine': boolean
+      /** 单行窗口在剩余水平空间中的位置（0 靠左，100 靠右） */
+      'desktopLyric.statusBar.xPercent': number
+      'desktopLyric.statusBar.yPx': number
+      'desktopLyric.statusBar.widthDp': number
+      'desktopLyric.statusBar.fontSize': number
+      'desktopLyric.statusBar.textColor': string
+      'desktopLyric.statusBar.align': AppSetting['desktopLyric.textPosition.x']
+      'desktopLyric.statusBar.strokeDp': number
+      'desktopLyric.statusBar.strokeColor': string
 
       /**
        * 桌面歌词是否启用歌词切换动画

@@ -537,8 +537,11 @@ async function test(){
     return 0
   }
   const defaultSettingMod = load('../config/defaultSetting', {})
+  const themes = load('../theme/themes/themes')
   const migrateSettingMod = load('../config/migrateSetting', {
     '@/utils': { compareVer },
+    '@/theme/themes/themes': themes,
+    '@/theme/themes/presets': load('../theme/themes/presets', { './themes': themes }),
   })
   const backupDataMod = load('backupData', {
     '@/core/localMusic': localMusicMod,
@@ -570,7 +573,40 @@ async function test(){
     'playDetail.isCoverSpin': true,
   })
   assert.equal(restoredV21.settings['playDetail.isCoverSpin'], true)
+  assert.throws(() => backupDataMod.normalizeBackupSettingsForRestore({ 'theme.playerBgPicPath': null }), /背景图片路径/)
+  assert.throws(() => backupDataMod.normalizeBackupSettingsForRestore({ 'theme.accentColor': 123 }), /主题颜色/)
   assert.equal('version' in restoredV21.settings, false)
+  const manualDark = { version: '2.1', 'common.isAutoTheme': true, 'theme.id': 'tianyi_dark' }
+  assert.equal(migrateSettingMod.default(manualDark)['theme.mode'], 'dark')
+  assert.equal(backupDataMod.normalizeBackupSettingsForRestore(manualDark).settings['theme.mode'], 'dark')
+  assert.equal(migrateSettingMod.default({ ...manualDark, 'theme.id': 'tianyi_light' })['theme.mode'], 'system')
+  assert.equal(backupDataMod.normalizeBackupSettingsForRestore({ 'theme.accentColor': '#66ccff' }).settings['theme.accentColor'], '#66CCFF')
+
+  // 换图写入失败必须保留旧图，共用图片仅在最后一个引用成功移除后清理。
+  const oldImage = 'file:///test/backgrounds/bg_1.jpg'
+  const bgState = { setting: { 'theme.customBgPicPath': oldImage, 'theme.playerBgPicPath': oldImage, 'theme.playerBackground': 'custom' } }
+  const imageOps = []
+  let failWrite = false
+  const { replaceBackgroundImage } = load('backgroundImage', {
+    '@/config/constant': { storageDataPrefix: { setting: 'settings' } },
+    '@/store/setting/state': { default: bgState },
+    '@/store/setting/action': { default: { updateSetting: patch => { bgState.setting = { ...bgState.setting, ...patch } } } },
+    '@/plugins/storage': { saveDataAtomic: async () => {
+      if (failWrite) throw Error('disk full')
+      imageOps.push('saved')
+    } },
+    '@/utils/fs': { privateStorageDirectoryPath: '/test', existsFile: async () => true, unlink: async path => imageOps.push(path) },
+  })
+  await replaceBackgroundImage(false, 'file:///test/backgrounds/bg_2.jpg')
+  assert.deepEqual(imageOps, ['saved'])
+  failWrite = true
+  await assert.rejects(replaceBackgroundImage(true, 'file:///test/backgrounds/bg_3.jpg'), /disk full/)
+  assert.equal(bgState.setting['theme.playerBgPicPath'], oldImage)
+  assert.equal(bgState.setting['theme.playerBackground'], 'custom')
+  assert.deepEqual(imageOps, ['saved', '/test/backgrounds/bg_3.jpg'])
+  failWrite = false
+  await replaceBackgroundImage(true, '')
+  assert.deepEqual(imageOps, ['saved', '/test/backgrounds/bg_3.jpg', 'saved', '/test/backgrounds/bg_1.jpg'])
 
   // Corrupted user theme missing themeColors/extInfo must be rejected before restore; real LX.Theme structure (c-primary/c-850/c-450 + extInfo) must pass.
   assert.throws(

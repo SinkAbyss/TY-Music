@@ -1,33 +1,20 @@
-import { getAppearance, getIsSupportedAutoTheme, onAppearanceChange } from '@/utils/tools'
-import { setShouldUseDarkColors, applyTheme } from '@/core/theme'
-import { getTheme } from '@/theme/themes/index'
+import { AppState } from 'react-native'
+import { refreshTheme } from '@/core/theme'
 import settingState from '@/store/setting/state'
-// import { Dimensions, PixelRatio } from 'react-native'
+import { onAppearanceChange } from '@/utils/tools'
 
-export default async (setting: LX.AppSetting) => {
-  if (getIsSupportedAutoTheme()) {
-    setShouldUseDarkColors(getAppearance() == 'dark')
+const themeKeys: Array<keyof LX.AppSetting> = ['theme.mode', 'theme.colorSource', 'theme.accentColor']
 
-    onAppearanceChange((color) => {
-      setShouldUseDarkColors((color ?? 'light') == 'dark')
-      if (settingState.setting['common.isAutoTheme']) void getTheme().then(applyTheme)
-    })
-  }
-
-  applyTheme(await getTheme())
-
-  // onDimensionChange(({ window }) => {
-  //   let screenW = window.width
-  //   let screenH = window.height
-  //   if (screenW > screenH) {
-  //     const temp = screenW
-  //     screenW = screenH
-  //     screenH = temp
-  //   }
-  //   global.lx.windowInfo.screenW = screenW
-  //   global.lx.windowInfo.screenH = screenH
-  //   global.lx.windowInfo.screenPxW = PixelRatio.getPixelSizeForLayoutSize(screenW)
-  //   global.lx.windowInfo.screenPxH = PixelRatio.getPixelSizeForLayoutSize(screenH)
-  //   console.log('change', global.lx.windowInfo)
-  // })
+export default () => {
+  global.state_event.on('configUpdated', keys => {
+    if (keys.some(key => themeKeys.includes(key))) void refreshTheme()
+  })
+  onAppearanceChange(() => {
+    if (settingState.setting['theme.mode'] === 'system') void refreshTheme()
+  })
+  // 壁纸或系统色盘变化不一定伴随亮暗切换。
+  AppState.addEventListener('change', state => {
+    if (state === 'active' && settingState.setting['theme.colorSource'] === 'system') void refreshTheme()
+  })
+  return refreshTheme()
 }

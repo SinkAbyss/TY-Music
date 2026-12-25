@@ -10,7 +10,6 @@ import {
   type ViewStyle,
 } from 'react-native'
 import { useTheme } from '@/store/theme/hook'
-import { useSettingValue } from '@/store/setting/hook'
 import { useBgPic } from '@/store/common/hook'
 
 export const FrostedGlassPauseContext = createContext(false)
@@ -62,9 +61,7 @@ export default memo(
     ...rest
   }: FrostedGlassProps) => {
     const theme = useTheme()
-    const customBgPicPath = useSettingValue('theme.customBgPicPath')
-    const dynamicPic = useBgPic()
-    const hasCustomBg = Boolean(customBgPicPath || dynamicPic || theme['bg-image'])
+    const hasCustomBg = Boolean(useBgPic() || theme['bg-image'])
     const contextPaused = useContext(FrostedGlassPauseContext)
     const effectivePaused = Boolean(paused ?? contextPaused)
 

@@ -1,24 +1,24 @@
 package com.lxnetease.music.mobile.lyric;
 
-import android.app.Activity;
 import android.content.Context;
 import android.graphics.Color;
+import android.graphics.Paint;
 import android.graphics.PixelFormat;
 import android.graphics.Point;
+import android.graphics.Rect;
 import android.hardware.SensorManager;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
-import android.util.DisplayMetrics;
 import android.util.Log;
 import android.view.Display;
+import android.view.DisplayCutout;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.OrientationEventListener;
 import android.view.View;
 import android.view.WindowManager;
 import android.widget.ImageView;
-import android.widget.FrameLayout;
 
 import com.facebook.react.bridge.Arguments;
 import com.facebook.react.bridge.ReactApplicationContext;
@@ -30,7 +30,7 @@ import java.util.regex.Pattern;
 
 import com.lxnetease.music.mobile.R;
 
-public class LyricView extends Activity implements View.OnTouchListener {
+public class LyricView implements View.OnTouchListener {
   LyricSwitchView textView = null;
   WindowManager windowManager = null;
   WindowManager.LayoutParams layoutParams = null;
@@ -73,7 +73,8 @@ public class LyricView extends Activity implements View.OnTouchListener {
 
   private int maxLineNum = 5;
   // private float lineHeight = 1;
-  private String currentLyric = "LX-N Music ^-^";
+  private Bundle statusBar;
+  private String currentLyric = "";
   private ArrayList<String> currentExtendedLyrics = new ArrayList<>();
 
   private int mLastRotation;
@@ -177,25 +178,19 @@ public class LyricView extends Activity implements View.OnTouchListener {
       WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN |
       WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS;
 
-    if (isLock) {
+    if (isSingleLine || isLock) {
       flag |= WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
     }
 
     return flag;
   }
 
-  /**
-   * update screen width and height
-   * @return has updated
-   */
-  private boolean updateWH() {
+  private void updateWH() {
     Display display = windowManager.getDefaultDisplay();
     Point size = new Point();
     display.getRealSize(size);
-    if (maxWidth == size.x && maxHeight == size.y) return false;
     maxWidth = size.x;
     maxHeight = size.y;
-    return true;
   }
 
   private void setLayoutParamsHeight() {
@@ -223,20 +218,57 @@ public class LyricView extends Activity implements View.OnTouchListener {
   }
 
   private void updateViewPosition() {
-    if (!updateWH()) return;
-
-    int width = (int)(maxWidth * widthPercentage);
-    if (layoutParams.width != width) {
-      layoutParams.width = width;
-      if (textView != null) textView.setWidth(width);
-    }
-
-    fixViewPosition();
-    // Log.d("Lyric", "widthPercentage: " + widthPercentage + "  prevViewPercentageX: " + prevViewPercentageX);
-    // Log.d("Lyric", "prevViewPercentageY: " + prevViewPercentageY + "  layoutParams.x: " + layoutParams.x);
-    // Log.d("Lyric", "layoutParams.y: " + layoutParams.y + "  layoutParams.width: " + layoutParams.width);
-
+    if (textView == null) return;
+    updateWH();
+    applyLayout();
     windowManager.updateViewLayout(textView, layoutParams);
+  }
+
+  private void applyLayout() {
+    if (isSingleLine) {
+      float density = reactContext.getResources().getDisplayMetrics().density;
+      float stroke = (float) statusBar.getDouble("strokeDp") * density;
+      int width = Math.round((float) statusBar.getDouble("widthDp") * density);
+      layoutParams.width = Math.max(1, Math.min(maxWidth, width));
+      int inset = (int) Math.ceil(stroke / 2);
+      Paint.FontMetricsInt metrics = textView.getPaint().getFontMetricsInt();
+      layoutParams.height = metrics.bottom - metrics.top + 2 * inset;
+      int available = maxWidth - layoutParams.width;
+      int x = Math.round(available * (float) statusBar.getDouble("xPercent") / 100);
+      int y = (int) statusBar.getDouble("yPx");
+      layoutParams.x = Math.max(0, Math.min(available, x));
+      layoutParams.y = Math.max(0, Math.min(maxHeight - layoutParams.height, y));
+      avoidCutout(Math.round(4 * density));
+      textView.setHeight(layoutParams.height);
+    } else {
+      layoutParams.width = (int) (maxWidth * widthPercentage);
+      fixViewPosition();
+    }
+    textView.setWidth(layoutParams.width);
+  }
+
+  // 只在实际碰到挖孔时挪动窗口。两侧都放不下就下移，保留用户选择的宽度和偏移。
+  private void avoidCutout(int gap) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return;
+    DisplayCutout cutout = windowManager.getDefaultDisplay().getCutout();
+    if (cutout == null) return;
+    int width = layoutParams.width;
+    for (Rect hole : cutout.getBoundingRects()) {
+      int x = layoutParams.x;
+      int y = layoutParams.y;
+      if (y >= hole.bottom + gap || y + layoutParams.height <= hole.top - gap ||
+          x >= hole.right + gap || x + width <= hole.left - gap) continue;
+      int left = hole.left - gap - width;
+      int right = hole.right + gap;
+      boolean fitsRight = right + width <= maxWidth;
+      if (left >= 0 && (!fitsRight || x - left <= right - x)) {
+        layoutParams.x = left;
+      } else if (fitsRight) {
+        layoutParams.x = right;
+      } else {
+        layoutParams.y = Math.min(maxHeight - layoutParams.height, hole.bottom + gap);
+      }
+    }
   }
 
   public void sendPositionEvent(float x, float y) {
@@ -252,27 +284,8 @@ public class LyricView extends Activity implements View.OnTouchListener {
     lyricEvent.sendEvent(lyricEvent.SET_VIEW_LOCK, params);
   }
 
-//  public void permission(){
-//    if (Build.VERSION.SDK_INT >= 23) {
-//      if(!Settings.canDrawOverlays(this)) {
-//        Intent intent = new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION);
-//        startActivity(intent);
-//        return;
-//      } else {
-//        //Android6.0以上
-//        if (mFloatView!=null && mFloatView.isShow()==false) {
-//          mFloatView.show();
-//        }
-//      }
-//    } else {
-//      //Android6.0以下，不用动态声明权限
-//      if (mFloatView!=null && mFloatView.isShow()==false) {
-//        mFloatView.show();
-//      }
-//    }
-//  }
-// boolean isLock, String themeColor, float alpha, int lyricViewX, int lyricViewY, String textX, String textY
-  public void showLyricView(Bundle options) {
+  public void configure(Bundle options) {
+    statusBar = options.getBundle("statusBar");
     isLock = options.getBoolean("isLock", isLock);
     isSingleLine = options.getBoolean("isSingleLine", isSingleLine);
     isShowToggleAnima = options.getBoolean("isShowToggleAnima", isShowToggleAnima);
@@ -287,20 +300,11 @@ public class LyricView extends Activity implements View.OnTouchListener {
     textSize = (float) options.getDouble("textSize", textSize);
     widthPercentage = (float) options.getDouble("width", 100) / 100f;
     maxLineNum = (int) options.getDouble("maxLineNum", maxLineNum);
-    handleShowLyric();
-    listenOrientationEvent();
   }
-  public void showLyricView() {
-    try {
-      handleShowLyric();
-    } catch (Exception e) {
-      Log.e("Lyric", e.getMessage());
-      return;
-    }
-    listenOrientationEvent();
-  }
+
   public static int parseColor(String input) {
-    if (input.startsWith("#")) return Color.parseColor(input);
+    if (input == null) return Color.BLACK;
+    if (input.matches("#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{8})")) return Color.parseColor(input);
     Pattern c = Pattern.compile("rgba? *\\( *(\\d+), *(\\d+), *(\\d+)(?:, *([\\d.]+))? *\\)");
     Matcher m = c.matcher(input);
     if (m.matches()) {
@@ -314,174 +318,107 @@ public class LyricView extends Activity implements View.OnTouchListener {
     return Color.parseColor("#000000");
   }
 
-  private void createTextView() {
-    textView = new LyricSwitchView(reactContext, isSingleLine, isShowToggleAnima);
-    textView.setText("");
-    textView.setText(currentLyric);
-
-    textView.setTextColor(parseColor(playedColor));
-    textView.setShadowColor(parseColor(shadowColor));
-    textView.setAlpha(alpha);
-    textView.setTextSize(textSize);
-    // Log.d("Lyric", "alpha: " + alpha + " text size: " + textSize);
-
-    //监听 OnTouch 事件 为了实现"移动歌词"功能
-    textView.setOnTouchListener(this);
-
-    int textPositionX;
-    int textPositionY;
-    switch (textX) {
-      case "CENTER":
-        textPositionX = Gravity.CENTER;
-        break;
-      case "RIGHT":
-        textPositionX = Gravity.END;
-        break;
-      case "Left":
-      default:
-        textPositionX = Gravity.START;
-        break;
-    }
-    switch (textY) {
-      case "CENTER":
-        textPositionY = Gravity.CENTER;
-        break;
-      case "BOTTOM":
-        textPositionY = Gravity.BOTTOM;
-        break;
-      case "TOP":
-      default:
-        textPositionY = Gravity.TOP;
-        break;
-    }
-    textView.setGravity(textPositionX | textPositionY);
-
-    if (!isSingleLine) {
-      textView.setMaxLines(maxLineNum);
-    }
+  private void applyStatusBarStyle() {
+    float density = reactContext.getResources().getDisplayMetrics().density;
+    textView.setTextSize((float) statusBar.getDouble("fontSize"));
+    textView.setTextColor(parseColor(statusBar.getString("textColor")));
+    textView.setStroke((float) statusBar.getDouble("strokeDp") * density,
+      parseColor(statusBar.getString("strokeColor")));
+    String align = statusBar.getString("align");
+    int horizontal = "left".equals(align) ? Gravity.LEFT :
+      "right".equals(align) ? Gravity.RIGHT : Gravity.CENTER_HORIZONTAL;
+    textView.setGravity(horizontal | Gravity.CENTER_VERTICAL);
   }
-  private void handleShowLyric() {
+
+  public void setStatusBarOptions(Bundle options) {
+    statusBar = options;
+    if (!isSingleLine || textView == null) return;
+    applyStatusBarStyle();
+    updateViewPosition();
+  }
+
+  private void showLyricView() {
     if (windowManager == null) {
       windowManager = (WindowManager) reactContext.getSystemService(Context.WINDOW_SERVICE);
-      //设置TextView的属性
-      layoutParams = new WindowManager.LayoutParams();
-
-      DisplayMetrics outMetrics = new DisplayMetrics();
-      windowManager.getDefaultDisplay().getMetrics(outMetrics);
-      // winWidth = (int)(outMetrics.widthPixels * 0.92);
     }
-
-    // 注意，悬浮窗只有一个，而当打开应用的时候才会产生悬浮窗，所以要判断悬浮窗是否已经存在，
-    if (textView != null) {
-      windowManager.removeView(textView);
-    }
-
-    // 使用Application context
-    // 创建UI控件，避免Activity销毁导致上下文出现问题,因为现在的悬浮窗是系统级别的，不依赖与Activity存在
-    //创建自定义的TextView
-    createTextView();
-
-    // layoutParams.type = WindowManager.LayoutParams.TYPE_SYSTEM_ALERT | WindowManager.LayoutParams.TYPE_SYSTEM_OVERLAY;
-    // layoutParams.type = WindowManager.LayoutParams.TYPE_SYSTEM_OVERLAY;
+    layoutParams = new WindowManager.LayoutParams();
     layoutParams.type = Build.VERSION.SDK_INT < Build.VERSION_CODES.O ?
       WindowManager.LayoutParams.TYPE_SYSTEM_ALERT :
       WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY;
-
-    // layoutParams.flags = isLock
-    //  ? WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
-    //  : WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL;
+    layoutParams.format = PixelFormat.TRANSLUCENT;
     layoutParams.flags = getLayoutParamsFlags();
-    if (isLock) {
-      textView.setBackgroundColor(Color.TRANSPARENT);
-
-      // 修复 Android 12 的穿透点击问题
-      if (Build.VERSION.SDK_INT > Build.VERSION_CODES.R) {
-        layoutParams.alpha = 0.8f;
-      }
-    } else {
-      textView.setBackgroundResource(R.drawable.rounded_corner);
-
-      if (Build.VERSION.SDK_INT > Build.VERSION_CODES.R) {
-        layoutParams.alpha = 1.0f;
-      }
+    layoutParams.gravity = Gravity.TOP | Gravity.LEFT;
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && (isLock || isSingleLine)) {
+      layoutParams.alpha = 0.8f;
     }
-
-    // TYPE_SYSTEM_ALERT  系统提示,它总是出现在应用程序窗口之上
-    // TYPE_SYSTEM_OVERLAY   系统顶层窗口。显示在其他一切内容之上。此窗口不能获得输入焦点，否则影响锁屏
-    // FLAG_NOT_FOCUSABLE 悬浮窗口较小时，后面的应用图标由不可长按变为可长按,不设置这个flag的话，home页的划屏会有问题
-    // FLAG_NOT_TOUCH_MODAL不阻塞事件传递到后面的窗口
-    layoutParams.gravity = Gravity.TOP | Gravity.START;  //显示在屏幕上中部
-
+    textView = new LyricSwitchView(reactContext, isSingleLine, isShowToggleAnima);
+    if (isSingleLine) {
+      // 普通悬浮窗在系统状态栏下层，申请使用屏幕坐标，实际位置仍由系统决定。
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+        layoutParams.setFitInsetsTypes(0);
+        layoutParams.layoutInDisplayCutoutMode =
+          WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
+      }
+      applyStatusBarStyle();
+    } else {
+      textView.setTextColor(parseColor(playedColor));
+      textView.setShadowColor(parseColor(shadowColor));
+      textView.setAlpha(alpha);
+      textView.setTextSize(textSize);
+      textView.setMaxLines(maxLineNum);
+      applyTextGravity();
+      textView.setOnTouchListener(this);
+      if (!isLock) textView.setBackgroundResource(R.drawable.rounded_corner);
+    }
     updateWH();
+    applyLayout();
+    textView.setCurrentText(getDisplayText());
+    try {
+      windowManager.addView(textView, layoutParams);
+      listenOrientationEvent();
+    } catch (WindowManager.BadTokenException | SecurityException error) {
+      // 暂停期间可能失去悬浮窗权限。
+      textView = null;
+      Log.w("Lyric", "Cannot show lyrics overlay", error);
+    }
+  }
 
-    //悬浮窗的宽高
-    // layoutParams.width = WindowManager.LayoutParams.WRAP_CONTENT;
-    // layoutParams.height = WindowManager.LayoutParams.WRAP_CONTENT;
-    // layoutParams.width= DisplayUtil.dp2px(mContext,55);
-    // layoutParams.height= DisplayUtil.dp2px(mContext,55);
-    layoutParams.width = (int)(maxWidth * widthPercentage);
-    textView.setWidth(layoutParams.width);
-    setLayoutParamsHeight();
-
-    //显示位置与指定位置的相对位置差
-    layoutParams.x = (int)(maxWidth * prevViewPercentageX);
-    layoutParams.y = (int)(maxHeight * prevViewPercentageY);
-
-    fixViewPosition();
-
-    //设置透明
-    layoutParams.format = PixelFormat.TRANSPARENT;
-
-    //添加到window中
-    windowManager.addView(textView, layoutParams);
+  private String getDisplayText() {
+    if (isSingleLine || currentExtendedLyrics.isEmpty() || maxLineNum <= 1) return currentLyric;
+    StringBuilder text = new StringBuilder(currentLyric);
+    int remaining = maxLineNum - 1;
+    for (String line : currentExtendedLyrics) {
+      text.append("\n").append(line);
+      if (--remaining == 0) break;
+    }
+    return text.toString();
   }
 
   public void setLyric(String text, ArrayList<String> extendedLyrics) {
-    if (text.equals("") && text.equals(currentLyric) && extendedLyrics.size() == 0) return;
     currentLyric = text;
     currentExtendedLyrics = extendedLyrics;
-    if (textView == null) return;
-    if (extendedLyrics.size() > 0 && maxLineNum > 1 && !isSingleLine) {
-      int num = maxLineNum - 1;
-      StringBuilder textBuilder = new StringBuilder(text);
-      for (String lrc : extendedLyrics) {
-        textBuilder.append("\n").append(lrc);
-        if (--num < 1) break;
-      }
-      text = textBuilder.toString();
+    // 暂停、切歌或没有歌词时卸载整个窗口，设置仍留在此对象供下一次播放使用。
+    if (text.isEmpty()) {
+      destroyView();
+    } else if (textView == null) {
+      showLyricView();
+    } else {
+      String displayText = getDisplayText();
+      if (!displayText.contentEquals(textView.getText())) textView.setText(displayText);
     }
-    if (textView == null) return;
-    textView.setText(text);
   }
 
   public void setMaxLineNum(int maxLineNum) {
     this.maxLineNum = maxLineNum;
-    if (textView == null) return;
-    if (!isSingleLine) textView.setMaxLines(maxLineNum);
-    setLayoutParamsHeight();
-
-    int maxY = maxHeight - layoutParams.height;
-    int y = layoutParams.y;
-    if (y < 0) y = 0;
-    else if (y > maxY) y = maxY;
-    if (layoutParams.y != y) layoutParams.y = y;
-
-    windowManager.updateViewLayout(textView, layoutParams);
+    if (textView == null || isSingleLine) return;
+    textView.setMaxLines(maxLineNum);
+    textView.setCurrentText(getDisplayText());
+    updateViewPosition();
   }
 
   public void setWidth(int width) {
-    if (textView == null) return;
     widthPercentage = width / 100f;
-    layoutParams.width = (int)(maxWidth * widthPercentage);
-    textView.setWidth(layoutParams.width);
-
-    int maxX = maxWidth - layoutParams.width;
-    int x = layoutParams.x;
-    if (x < 0) x = 0;
-    else if (x > maxX) x = maxX;
-    if (layoutParams.x != x) layoutParams.x = x;
-
-    windowManager.updateViewLayout(textView, layoutParams);
+    if (!isSingleLine) updateViewPosition();
   }
 
   @Override
@@ -564,7 +501,7 @@ public class LyricView extends Activity implements View.OnTouchListener {
 
   public void lockView() {
     isLock = true;
-    if (windowManager == null || textView == null) return;
+    if (textView == null || isSingleLine) return;
     layoutParams.flags = getLayoutParamsFlags();
 
     if (Build.VERSION.SDK_INT > Build.VERSION_CODES.R) {
@@ -577,7 +514,7 @@ public class LyricView extends Activity implements View.OnTouchListener {
 
   public void unlockView() {
     isLock = false;
-    if (windowManager == null || textView == null) return;
+    if (textView == null || isSingleLine) return;
     layoutParams.flags = getLayoutParamsFlags();
 
     if (Build.VERSION.SDK_INT > Build.VERSION_CODES.R) {
@@ -593,7 +530,7 @@ public class LyricView extends Activity implements View.OnTouchListener {
     this.unplayColor = unplayColor;
     this.playedColor = playedColor;
     this.shadowColor = shadowColor;
-    if (textView == null) return;
+    if (textView == null || isSingleLine) return;
     textView.setTextColor(parseColor(playedColor));
     textView.setShadowColor(parseColor(shadowColor));
     // windowManager.updateViewLayout(textView, layoutParams);
@@ -602,7 +539,11 @@ public class LyricView extends Activity implements View.OnTouchListener {
   public void setLyricTextPosition(String textX, String textY) {
     this.textX = textX;
     this.textY = textY;
-    if (windowManager == null || textView == null) return;
+    if (textView == null || isSingleLine) return;
+    applyTextGravity();
+  }
+
+  private void applyTextGravity() {
     int textPositionX;
     int textPositionY;
     // Log.d("Lyric", "textX: " + textX + "  textY: " + textY);
@@ -631,28 +572,20 @@ public class LyricView extends Activity implements View.OnTouchListener {
         break;
     }
     textView.setGravity(textPositionX | textPositionY);
-    windowManager.updateViewLayout(textView, layoutParams);
   }
 
   public void setAlpha(float alpha) {
     this.alpha = alpha;
-    if (textView == null) return;
+    if (textView == null || isSingleLine) return;
     textView.setAlpha(alpha);
   }
 
   public void setSingleLine(boolean isSingleLine) {
+    if (this.isSingleLine == isSingleLine) return;
     this.isSingleLine = isSingleLine;
     if (textView == null) return;
-    windowManager.removeView(textView);
-    createTextView();
-    textView.setWidth(layoutParams.width);
-    textView.setHeight(layoutParams.height);
-    windowManager.addView(textView, layoutParams);
-
-    if (isLock) lockView();
-    else unlockView();
-
-    setLyric(currentLyric, currentExtendedLyrics);
+    destroyView();
+    showLyricView();
   }
 
   public void setShowToggleAnima(boolean showToggleAnima) {
@@ -663,14 +596,15 @@ public class LyricView extends Activity implements View.OnTouchListener {
 
   public void setTextSize(float size) {
     this.textSize = size;
-    if (windowManager == null || textView == null) return;
+    if (textView == null || isSingleLine) return;
     textView.setTextSize(size);
-    setLayoutParamsHeight();
-    windowManager.updateViewLayout(textView, layoutParams);
+    updateViewPosition();
   }
 
   public void destroyView() {
     if (textView == null || windowManager == null) return;
+    fixViewPositionHandler.removeCallbacks(fixViewPositionRunnable);
+    lockIconHandler.removeCallbacks(hideLockIconRunnable);
     windowManager.removeView(textView);
     textView = null;
     hideLockIcon();

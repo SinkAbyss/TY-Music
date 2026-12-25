@@ -1,5 +1,6 @@
 package com.lxnetease.music.mobile.lyric;
 
+import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Build;
@@ -67,6 +68,10 @@ public class LyricModule extends ReactContextBaseJavaModule {
 
   @ReactMethod
   public void showDesktopLyric(ReadableMap data, Promise promise) {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(reactContext)) {
+      promise.reject("OVERLAY_PERMISSION", "Permission denied");
+      return;
+    }
     if (lyric == null) lyric = new Lyric(reactContext, isShowTranslation, isShowRoma, playbackRate);
     lyric.showDesktopLyric(Arguments.toBundle(data), promise);
   }
@@ -171,6 +176,12 @@ public class LyricModule extends ReactContextBaseJavaModule {
   }
 
   @ReactMethod
+  public void setStatusBarOptions(ReadableMap options, Promise promise) {
+    if (lyric != null) lyric.setStatusBarOptions(Arguments.toBundle(options));
+    promise.resolve(null);
+  }
+
+  @ReactMethod
   public void setShowToggleAnima(boolean showToggleAnima, Promise promise) {
     if (lyric != null) lyric.setShowToggleAnima(showToggleAnima);
     promise.resolve(null);
@@ -189,20 +200,23 @@ public class LyricModule extends ReactContextBaseJavaModule {
   }
 
   @ReactMethod
-  public void checkOverlayPermission(Promise promise) {
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(reactContext)) {
-      promise.reject(new Exception("Permission denied"));
-    }
-    promise.resolve(null);
-  }
-
-  @ReactMethod
   public void openOverlayPermissionActivity(Promise promise) {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(reactContext)) {
       Intent intent = new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + reactContext.getApplicationContext().getPackageName()));
-      reactContext.startActivityForResult(intent, 1, null);
+      try {
+        if (!reactContext.startActivityForResult(intent, 1, null)) {
+          promise.reject("OVERLAY_SETTINGS", "Activity unavailable");
+          return;
+        }
+      } catch (ActivityNotFoundException error) {
+        promise.reject(error);
+        return;
+      }
+      promise.resolve(true);
+      return;
     }
-    promise.resolve(null);
+    // 权限可能已在提示弹窗显示期间授予，此时不会收到返回前台的事件。
+    promise.resolve(false);
   }
 
 }

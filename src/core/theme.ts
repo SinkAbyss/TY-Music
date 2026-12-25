@@ -1,32 +1,20 @@
-import themeActions from '@/store/theme/action'
-import { getAllThemes, getTheme } from '@/theme/themes'
-import { updateSetting } from './common'
-import themeState from '@/store/theme/state'
 import settingState from '@/store/setting/state'
+import themeActions from '@/store/theme/action'
+import { buildAccentTheme } from '@/theme/themes'
+import { getSystemAccent } from '@/utils/nativeModules/utils'
+import { getAppearance } from '@/utils/tools'
 
-export const setShouldUseDarkColors = (shouldUseDarkColors: boolean) => {
-  themeActions.setShouldUseDarkColors(shouldUseDarkColors)
-}
+let revision = 0
 
-export const applyTheme = (theme: LX.Theme) => {
-  themeActions.setTheme(theme)
-}
-
-export const setTheme = (id: string) => {
-  void getAllThemes().then(async ({ themes, userThemes }) => {
-    const picked = themes.find((t) => t.id == id) ?? userThemes.find((t) => t.id == id)
-    if (settingState.setting['common.isAutoTheme'] && themeState.shouldUseDarkColors) {
-      if (picked?.isDark) {
-        updateSetting({ 'theme.darkId': id })
-      } else {
-        // 系统处于深色模式但用户主动选择了浅色主题：关闭自动切换让用户选择立即生效。
-        updateSetting({ 'common.isAutoTheme': false, 'theme.id': id })
-      }
-    } else {
-      updateSetting({ 'theme.id': id })
-    }
-    const theme = await getTheme()
-    if (theme.id == themeState.theme.id) return
-    applyTheme(theme)
-  })
+export const refreshTheme = async () => {
+  const current = ++revision
+  const settings = settingState.setting
+  const mode = settings['theme.mode']
+  const dark = mode === 'dark' || (mode === 'system' && getAppearance() === 'dark')
+  const systemColor = settings['theme.colorSource'] === 'system'
+    ? await getSystemAccent(dark)
+    : null
+  // 原生取色返回时，用户可能已切回自选色或另一个明暗模式。
+  if (current !== revision) return
+  themeActions.setTheme(buildAccentTheme(systemColor ?? settings['theme.accentColor'], dark))
 }

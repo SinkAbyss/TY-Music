@@ -1,26 +1,20 @@
-import { memo } from 'react'
-
-// import Section from '../../components/Section'
-import Theme from './Theme'
-import IsAutoTheme from './IsAutoTheme'
-import IsHideBgDark from './IsHideBgDark'
-import IsDynamicBg from './IsDynamicBg'
+import { useI18n } from '@/lang'
+import SubTitle from '../../components/SubTitle'
+import CustomBg from './CustomBg'
 import IsFontShadow from './IsFontShadow'
-import Blur from "@/screens/Home/Views/Setting/settings/Theme/Blur.tsx";
-import CustomBg from "@/screens/Home/Views/Setting/settings/Theme/CustomBg.tsx";
-import PicOpacity from "@/screens/Home/Views/Setting/settings/Theme/PicOpacity.tsx";
-// import { useI18n } from '@/lang/i18n'
+import { ThemeMode } from './Segments'
+import Theme from './Theme'
 
-export default memo(() => {
+export default function ThemeSettings() {
+  const t = useI18n()
   return (
     <>
+      <SubTitle title={t('setting_theme_mode')}>
+        <ThemeMode />
+      </SubTitle>
       <Theme />
-      <IsAutoTheme />
-      <IsDynamicBg />
       <CustomBg />
-      <PicOpacity />
-      <Blur />
       <IsFontShadow />
     </>
   )
-})
+}

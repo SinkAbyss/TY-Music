@@ -51,7 +51,7 @@ export default async () => {
 
   // 将没有相互依赖的初始化任务并行化
   await Promise.all([
-    initTheme(setting),
+    initTheme(),
     initI18n(setting),
     initUserApi(setting),
     initUiMode(),
@@ -67,7 +67,7 @@ export default async () => {
   bootLog('Player inited.')
   await dataInit(setting)
   bootLog('Data inited.')
-  await initCommonState(setting)
+  await initCommonState()
   bootLog('Common State inited.')
 
   isInited ||= true

@@ -14,11 +14,11 @@ import {
   setTextSize,
   setShowToggleAnima,
   setSingleLine,
-  setPosition,
+  setStatusBarOptions,
+  type StatusBarLyricOptions,
   setMaxLineNum,
   setWidth,
   setLyricTextPosition,
-  checkOverlayPermission,
   openOverlayPermissionActivity,
   onPositionChange,
   onLockChange,
@@ -27,42 +27,38 @@ import settingState from '@/store/setting/state'
 import playerState from '@/store/player/state'
 import { tranditionalize } from '@/utils/simplify-chinese-main'
 import { getPosition } from '@/plugins/player'
-import { windowSizeTools } from "@/utils/windowSizeTools.ts";
-import { updateSetting } from "@/core/common.ts";
 export { onLyricLinePlay } from '@/utils/nativeModules/lyricDesktop'
+
+const getStatusBarOptions = (): StatusBarLyricOptions => {
+  const setting = settingState.setting
+  return {
+    xPercent: setting['desktopLyric.statusBar.xPercent'],
+    yPx: setting['desktopLyric.statusBar.yPx'],
+    widthDp: setting['desktopLyric.statusBar.widthDp'],
+    fontSize: setting['desktopLyric.statusBar.fontSize'],
+    textColor: setting['desktopLyric.statusBar.textColor'],
+    align: setting['desktopLyric.statusBar.align'],
+    strokeDp: setting['desktopLyric.statusBar.strokeDp'],
+    strokeColor: setting['desktopLyric.statusBar.strokeColor'],
+  }
+}
+
+export const previewStatusBarLyric = (changes: Partial<StatusBarLyricOptions>) =>
+  setStatusBarOptions({ ...getStatusBarOptions(), ...changes })
 
 export const showDesktopLyric = async () => {
   const setting = settingState.setting
-
-  let positionX = setting['desktopLyric.position.x'];
-  let positionY = setting['desktopLyric.position.y'];
-
-  // 如果歌词位置是初始的 (0,0)，则自动计算并设置为顶部居中
-  if (positionX === 0 && positionY === 0) {
-    const { width: screenWidth, height: screenHeight } = windowSizeTools.getSize();
-    const lyricWidthPercent = 100;
-    const lyricWidth = screenWidth;
-
-    // 计算居中的 x 坐标
-    positionX = (screenWidth - lyricWidth) / 2;
-    positionY = screenHeight * 0.15;
-
-    updateSetting({
-      'desktopLyric.position.x': positionX,
-      'desktopLyric.position.y': positionY,
-    });
-  }
-
   await showDesktopLyricView({
     isShowToggleAnima: setting['desktopLyric.showToggleAnima'],
     isSingleLine: setting['desktopLyric.isSingleLine'],
+    statusBar: getStatusBarOptions(),
     isLock: setting['desktopLyric.isLock'],
     unplayColor: setting['desktopLyric.style.lyricUnplayColor'],
     playedColor: setting['desktopLyric.style.lyricPlayedColor'],
     shadowColor: setting['desktopLyric.style.lyricShadowColor'],
     opacity: setting['desktopLyric.style.opacity'],
     textSize: setting['desktopLyric.style.fontSize'],
-    width: 100,
+    width: setting['desktopLyric.width'],
     maxLineNum: setting['desktopLyric.maxLineNum'],
     positionX: setting['desktopLyric.position.x'],
     positionY: setting['desktopLyric.position.y'],
@@ -78,9 +74,7 @@ export const showDesktopLyric = async () => {
   }
   await setLyric(lrc, tlrc, rlrc)
   if (playerState.isPlay && !global.lx.gettingUrlId) {
-    void getPosition().then((position) => {
-      void play(position * 1000)
-    })
+    void getPosition().then((position) => playDesktopLyric(position * 1000))
   }
 }
 
@@ -88,7 +82,10 @@ export const hideDesktopLyric = async () => {
   return hideDesktopLyricView()
 }
 
-export const playDesktopLyric = play
+// 异步读取播放位置期间可能已暂停，避免迟到的进度重新点亮悬浮窗。
+export const playDesktopLyric = async (time: number) => {
+  if (playerState.isPlay) await play(time)
+}
 export const pauseDesktopLyric = pause
 export const setDesktopLyric = setLyric
 export const setDesktopLyricPlaybackRate = setPlaybackRate
@@ -110,7 +107,6 @@ export const setDesktopLyricAlpha = setAlpha
 export const setDesktopLyricTextSize = setTextSize
 export const setShowDesktopLyricToggleAnima = setShowToggleAnima
 export const setDesktopLyricSingleLine = setSingleLine
-export const setDesktopLyricPosition = setPosition
 export const setDesktopLyricMaxLineNum = setMaxLineNum
 export const setDesktopLyricWidth = setWidth
 export const setDesktopLyricTextPosition = async (
@@ -122,7 +118,6 @@ export const setDesktopLyricTextPosition = async (
     y ?? settingState.setting['desktopLyric.textPosition.y']
   )
 }
-export const checkDesktopLyricOverlayPermission = checkOverlayPermission
 export const openDesktopLyricOverlayPermissionActivity = openOverlayPermissionActivity
 export const onDesktopLyricPositionChange = onPositionChange
 export const onDesktopLyricLockChange = onLockChange
@@ -139,9 +134,7 @@ export const showRemoteLyric = async (isSend: boolean) => {
     }
     await setLyric(lrc, tlrc, rlrc)
     if (playerState.isPlay && !global.lx.gettingUrlId) {
-      void getPosition().then((position) => {
-        void play(position * 1000)
-      })
+      void getPosition().then((position) => playDesktopLyric(position * 1000))
     }
   }
 }

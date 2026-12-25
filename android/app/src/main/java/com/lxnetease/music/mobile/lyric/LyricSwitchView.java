@@ -155,6 +155,11 @@ public final class LyricSwitchView extends TextSwitcher {
     for (TextView v : viewArray) v.setTextColor(i);
   }
 
+  public void setStroke(float width, int color) {
+    if (!isSingleLine) return;
+    for (TextView v : viewArray) ((LyricTextView) v).setStroke(width, color);
+  }
+
   public void setShadowColor(int i) {
     // float radius;
     // if (isSingleLine) {

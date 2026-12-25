@@ -121,7 +121,7 @@ export function pushPlayDetailScreen(componentId: string, skipAnimation = false)
     const theme = themeState.theme
     const hasPic = !!playerState.musicInfo.pic
     const isImmersiveDark =
-      Boolean(settingState.setting['theme.dynamicBg'] && !settingState.setting['theme.customBgPicPath']) ||
+      settingState.setting['theme.playerBackground'] === 'flow' ||
       theme.isDark
     const playDetailBg = isImmersiveDark ? '#0c111a' : theme['c-content-background']
 

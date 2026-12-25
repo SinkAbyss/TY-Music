@@ -5,6 +5,7 @@ import migrateSetting from './migrateSetting'
 import settingState from '@/store/setting/state'
 import { migrateMetaData, migrateListData } from './migrate'
 import { exitApp, tipDialog } from '@/utils/tools'
+import { getUserTheme } from '@/utils/data'
 
 // 业务相关工具方法
 
@@ -90,7 +91,7 @@ export const initSetting = async () => {
   if (!setting) {
     const config = await getData<{ setting?: any }>(storageDataPrefixOld.setting)
     if (config != null) {
-      setting = migrateSetting(config)
+      setting = migrateSetting(config, await getUserTheme())
       try {
         await migrateListData()
         await migrateMetaData()
@@ -108,7 +109,7 @@ export const initSetting = async () => {
       await removeData(storageDataPrefixOld.setting)
     }
   } else if (setting.version !== defaultSetting.version) {
-    setting = migrateSetting(setting)
+    setting = migrateSetting(setting, await getUserTheme())
   }
 
   // console.log(setting)

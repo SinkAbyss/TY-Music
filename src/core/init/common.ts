@@ -2,6 +2,7 @@ import { resetScrobble } from '@/core/player/scrobble'
 // import musicSdk from '@/utils/musicSdk'
 // import commonActions from '@/store/common/action'
 import playerState from '@/store/player/state'
+import settingState from '@/store/setting/state'
 import { prefetch } from '@/components/common/ImageBackground'
 import { setBgPic } from '@/core/common'
 import { reloadWyAccount } from '../wyAccount'
@@ -24,51 +25,25 @@ import { toast } from '@/utils/tools';
 //   }
 //   commonActions.setSourceNames(sourceNames)
 // }
-const formatUri = <T extends string | null>(url: T) => {
-  return typeof url == 'string' && url.startsWith('/') ? `file://${url}` : url
-}
-
-export default async (setting: LX.AppSetting) => {
-  // const handleConfigUpdated = (keys: Array<keyof LX.AppSetting>, setting: Partial<LX.AppSetting>) => {
-  //   // if (keys.includes('common.sourceNameType')) handleUpdateSourceNmaes()
-  //   handleConfigUpdate(keys, setting)
-  // }
-
-  let pic = playerState.musicInfo.pic
-  let isDynamicBg = setting['theme.dynamicBg']
-  const handleUpdatePic = (pic: string) => {
-    if (!pic) return
-    const picUrl = formatUri(pic)
-    void prefetch(picUrl).then(() => {
-      if (pic != playerState.musicInfo.pic || !isDynamicBg) return
-      setBgPic(picUrl)
+export default async () => {
+  const handlePicUpdate = () => {
+    const { pic } = playerState.musicInfo
+    if (settingState.setting['theme.background'] !== 'cover') return
+    if (!pic || pic === playerState.loadErrorPicUrl) {
+      setBgPic(null)
+      return
+    }
+    const uri = pic.startsWith('/') ? `file://${pic}` : pic
+    void prefetch(uri).catch(() => false).then(ok => {
+      if (settingState.setting['theme.background'] !== 'cover' || pic !== playerState.musicInfo.pic) return
+      setBgPic(ok && pic !== playerState.loadErrorPicUrl ? uri : null)
     })
   }
-  const handlePicUpdate = () => {
-    if (playerState.musicInfo.pic && playerState.musicInfo.pic != playerState.loadErrorPicUrl) {
-      // if (playerState.musicInfo.pic != playerState.loadErrorPicUrl) {
-      pic = playerState.musicInfo.pic
-      if (!isDynamicBg) return
-      handleUpdatePic(pic)
-      // .catch(() => {
-      //   if (pic != playerState.musicInfo.pic) return
-      //   setBgPic(null)
-      // })
-    }
-    // } else {
-    //   if (!isDynamicBg) return
-    //   setPic(null)
-    // }
-  }
-  const handleConfigUpdate = (
-    keys: Array<keyof LX.AppSetting>,
-    setting: Partial<LX.AppSetting>
-  ) => {
-    if (!keys.includes('theme.dynamicBg')) return
-    isDynamicBg = setting['theme.dynamicBg']!
-    if (isDynamicBg) {
-      if (pic) handleUpdatePic(pic)
-    } else setBgPic(null)
+  const syncBackground = () => {
+    const settings = settingState.setting
+    const mode = settings['theme.background']
+    setBgPic(mode === 'custom' ? settings['theme.customBgPicPath'] || null : null)
+    if (mode === 'cover') handlePicUpdate()
   }
 
   const handleWyCookieUpdate = (keys: Array<keyof LX.AppSetting>, setting: Partial<LX.AppSetting>) => {
@@ -77,8 +52,10 @@ export default async (setting: LX.AppSetting) => {
     const cookie = setting['common.wy_cookie'];
     void reloadWyAccount(cookie).catch(() => toast('网易云账号加载失败，请检查登录状态'))
   }
-  handlePicUpdate()
+  syncBackground()
   global.state_event.on('playerMusicInfoChanged', handlePicUpdate)
-  global.state_event.on('configUpdated', handleConfigUpdate)
+  global.state_event.on('configUpdated', keys => {
+    if (keys.includes('theme.background') || keys.includes('theme.customBgPicPath')) syncBackground()
+  })
   global.state_event.on('configUpdated', handleWyCookieUpdate);
 }

@@ -1,4 +1,5 @@
-import { forwardRef, useImperativeHandle, useRef, useState } from 'react'
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react'
+import { AppState } from 'react-native'
 
 import ConfirmAlert, { type ConfirmAlertType } from '@/components/common/ConfirmAlert'
 
@@ -6,7 +7,6 @@ import { toast } from '@/utils/tools'
 
 import { useI18n } from '@/lang'
 import {
-  checkDesktopLyricOverlayPermission,
   hideDesktopLyric,
   openDesktopLyricOverlayPermissionActivity,
   showDesktopLyric,
@@ -20,8 +20,25 @@ export interface DesktopLyricEnableType {
 export default forwardRef<DesktopLyricEnableType, {}>((props, ref) => {
   const t = useI18n()
   const [visible, setVisible] = useState(false)
-  // const setIsShowDesktopLyric = useDispatch('common', 'setIsShowDesktopLyric')
   const confirmAlertRef = useRef<ConfirmAlertType>(null)
+  const requestingPermission = useRef(false)
+
+  const finishPermissionRequest = useCallback(() => {
+    if (!requestingPermission.current) return
+    requestingPermission.current = false
+    setVisible(false)
+    void showDesktopLyric()
+      .then(() => updateSetting({ 'desktopLyric.enable': true }))
+      .catch(() => toast(t('setting_lyric_desktop_permission_missing'), 'long'))
+  }, [t])
+
+  useEffect(() => {
+    if (!visible) return
+    const listener = AppState.addEventListener('change', (state) => {
+      if (state === 'active') finishPermissionRequest()
+    })
+    return () => listener.remove()
+  }, [finishPermissionRequest, visible])
 
   useImperativeHandle(ref, () => ({
     setEnabled(enabled) {
@@ -41,32 +58,34 @@ export default forwardRef<DesktopLyricEnableType, {}>((props, ref) => {
   const handleChangeEnableDesktopLyric = async (isEnable: boolean) => {
     if (isEnable) {
       try {
-        await checkDesktopLyricOverlayPermission()
         await showDesktopLyric()
       } catch (err) {
-        console.log(err)
         handleShowModal()
-        // return false
+        return
       }
     } else await hideDesktopLyric()
-    // return true
     updateSetting({ 'desktopLyric.enable': isEnable })
   }
 
-  const handleTipsCancel = () => {
-    updateSetting({ 'desktopLyric.enable': false })
-    toast(t('disagree_tip'), 'long')
-  }
-  const handleTipsConfirm = () => {
+  const handleTipsConfirm = async () => {
+    requestingPermission.current = true
     confirmAlertRef.current?.setVisible(false)
-    void openDesktopLyricOverlayPermissionActivity()
+    try {
+      if (!(await openDesktopLyricOverlayPermissionActivity())) finishPermissionRequest()
+    } catch {
+      requestingPermission.current = false
+      setVisible(false)
+      toast(t('setting_lyric_desktop_permission_missing'), 'long')
+    }
   }
 
   return visible ? (
     <ConfirmAlert
       ref={confirmAlertRef}
-      onCancel={handleTipsCancel}
-      onConfirm={handleTipsConfirm}
+      onHide={() => {
+        if (!requestingPermission.current) setVisible(false)
+      }}
+      onConfirm={() => void handleTipsConfirm()}
       bgHide={false}
       closeBtn={false}
       cancelText={t('disagree')}

@@ -1,12 +1,16 @@
 import { updateSetting } from '@/core/common'
 import { setDesktopLyricColor } from '@/core/desktopLyric'
 import { useI18n } from '@/lang'
+import { useSettingValue } from '@/store/setting/hook'
+import { useTheme } from '@/store/theme/hook'
 import { memo } from 'react'
 import { StyleSheet, View, TouchableOpacity } from 'react-native'
 
 import SubTitle from '../../components/SubTitle'
 
 const themes = [
+  ['#66ccff', 'rgba(0,0,0,0.6)'],
+  ['#111827', '#ffffff'],
   ['#08e664', 'rgba(0,0,0,0.6)'],
   ['#fffa12', 'rgba(0,0,0,0.6)'],
   ['#019ce4', 'rgba(0,0,0,0.6)'],
@@ -19,27 +23,39 @@ const themes = [
 ] as const
 type Theme = (typeof themes)[number]
 
-const ThemeItem = ({ color, change }: { color: Theme; change: (color: Theme) => void }) => {
+export const LyricColors = ({ value, change }: { value: string; change: (color: Theme) => void }) => {
+  const theme = useTheme()
   return (
-    <TouchableOpacity
-      style={styles.item}
-      activeOpacity={0.5}
-      onPress={() => {
-        change(color)
-      }}
-    >
-      <View style={styles.colorContent}>
-        <View style={{ ...styles.image, backgroundColor: color[0] }}></View>
-      </View>
-    </TouchableOpacity>
+    <View style={styles.list}>
+      {themes.map((color) => (
+        <TouchableOpacity
+          key={color[0]}
+          style={styles.item}
+          activeOpacity={0.5}
+          accessibilityRole="radio"
+          accessibilityLabel={color[0]}
+          accessibilityState={{ checked: value === color[0] }}
+          onPress={() => change(color)}
+        >
+          <View
+            style={[
+              styles.colorContent,
+              { borderColor: value === color[0] ? theme['c-primary'] : 'transparent' },
+            ]}
+          >
+            <View style={[styles.image, { backgroundColor: color[0] }]} />
+          </View>
+        </TouchableOpacity>
+      ))}
+    </View>
   )
 }
 
 export default memo(() => {
   const t = useI18n()
+  const value = useSettingValue('desktopLyric.style.lyricPlayedColor')
 
   const setThemeDesktopLyric = (color: Theme) => {
-    // const shadowColor = 'rgba(0,0,0,0.6)'
     void setDesktopLyricColor(null, color[0], color[1]).then(() => {
       updateSetting({
         'desktopLyric.style.lyricPlayedColor': color[0],
@@ -50,11 +66,7 @@ export default memo(() => {
 
   return (
     <SubTitle title={t('setting_lyric_desktop_theme')}>
-      <View style={styles.list}>
-        {themes.map((c, i) => (
-          <ThemeItem key={i.toString()} color={c} change={setThemeDesktopLyric} />
-        ))}
-      </View>
+      <LyricColors value={value} change={setThemeDesktopLyric} />
     </SubTitle>
   )
 })
@@ -69,13 +81,12 @@ const styles = StyleSheet.create({
     marginTop: 5,
     alignItems: 'center',
     width: 26,
-    // backgroundColor: 'rgba(0,0,0,0.2)',
   },
   colorContent: {
     width: 26,
     height: 26,
     borderRadius: 4,
-    // borderWidth: 1.6,
+    borderWidth: 1.5,
     alignItems: 'center',
     justifyContent: 'center',
   },

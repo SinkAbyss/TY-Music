@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useState } from 'react'
+import { memo, useCallback } from 'react'
 import { ScrollView, TouchableOpacity, View } from 'react-native'
 import { useTheme } from '@/store/theme/hook'
 import { useI18n } from '@/lang'
@@ -6,29 +6,11 @@ import { useSettingValue } from '@/store/setting/hook'
 import { useWySubscribedPlaylists, useWyUid } from '@/store/user/hook'
 import { setNavActiveId } from '@/core/common'
 import { setPendingSettingScreen } from '@/screens/Home/Views/Setting'
-import { getListeningOverview } from '@/core/player/listeningLog'
+import ListeningArchive from './ListeningArchive'
 import Text from '@/components/common/Text'
 import { SvgIcon } from '@/components/common/SvgIcon'
 import TyMark from '../TyMark'
 import { createStyle } from '@/utils/tools'
-
-interface HistoryStats {
-  uniqueSongs: number
-  totalMinutes: number
-  activeDays: number
-}
-
-const emptyStats: HistoryStats = {
-  uniqueSongs: 0,
-  totalMinutes: 0,
-  activeDays: 0,
-}
-
-const formatDuration = (minutes: number) => {
-  if (minutes < 60) return `${minutes} 分钟`
-  const hours = (minutes / 60).toFixed(1)
-  return `${hours} 小时`
-}
 
 export default memo(() => {
   const theme = useTheme()
@@ -36,28 +18,6 @@ export default memo(() => {
   const cookie = useSettingValue('common.wy_cookie')
   const uid = useWyUid()
   const playlists = useWySubscribedPlaylists()
-  const [stats, setStats] = useState<HistoryStats>(emptyStats)
-
-  const loadStats = useCallback(() => {
-    void getListeningOverview()
-      .then(overview => {
-        setStats({
-          uniqueSongs: overview.uniqueSongs,
-          totalMinutes: Math.round(overview.totalSeconds / 60),
-          activeDays: overview.activeDays,
-        })
-      })
-      .catch(() => {})
-  }, [])
-
-  useEffect(() => {
-    loadStats()
-    global.app_event.on('listeningLogUpdated', loadStats)
-    return () => {
-      global.app_event.off('listeningLogUpdated', loadStats)
-    }
-  }, [loadStats])
-
   const openNeteaseSetting = useCallback(() => {
     setPendingSettingScreen('netease')
     setNavActiveId('nav_setting')
@@ -97,40 +57,7 @@ export default memo(() => {
         <SvgIcon name="chevron-right" size={18} color={theme['c-font-label']} />
       </TouchableOpacity>
 
-      <View
-        style={[
-          styles.statsCard,
-          {
-            backgroundColor: theme['c-button-background'],
-            borderColor: theme['c-border-background'],
-          },
-        ]}
-      >
-        <View style={styles.statsHeader}>
-          <Text size={14} style={styles.sectionTitle}>{t('mine_listening_archive_title')}</Text>
-          <Text size={11} color={theme['c-font-label']}>{t('mine_listening_archive_subtitle')}</Text>
-        </View>
-        <View style={styles.statsRow}>
-          <View style={styles.statItem}>
-            <Text size={18} color={theme['c-primary-font']} style={styles.statNum}>
-              {formatDuration(stats.totalMinutes)}
-            </Text>
-            <Text size={11} color={theme['c-font-label']}>听歌时长</Text>
-          </View>
-          <View style={styles.statItem}>
-            <Text size={18} color={theme['c-primary-font']} style={styles.statNum}>
-              {stats.uniqueSongs}
-            </Text>
-            <Text size={11} color={theme['c-font-label']}>听过歌曲</Text>
-          </View>
-          <View style={styles.statItem}>
-            <Text size={18} color={theme['c-primary-font']} style={styles.statNum}>
-              {stats.activeDays}
-            </Text>
-            <Text size={11} color={theme['c-font-label']}>听歌天数</Text>
-          </View>
-        </View>
-      </View>
+      <ListeningArchive />
 
       <View
         style={[
@@ -224,32 +151,6 @@ const styles = createStyle({
     gap: 3,
   },
   profileTitle: {
-    fontWeight: '700',
-  },
-  statsCard: {
-    padding: 16,
-    borderRadius: 16,
-    borderWidth: 1,
-    gap: 14,
-  },
-  statsHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  sectionTitle: {
-    fontWeight: '600',
-  },
-  statsRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-  },
-  statItem: {
-    flex: 1,
-    alignItems: 'center',
-    gap: 4,
-  },
-  statNum: {
     fontWeight: '700',
   },
   menuGroup: {

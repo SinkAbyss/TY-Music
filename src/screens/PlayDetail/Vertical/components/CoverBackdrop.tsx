@@ -122,12 +122,10 @@ const hexToRgba = (hex: string, alpha: number, fallback = 'rgba(20, 26, 38, 1)')
 
 export const usePlayDetailPalette = (): PlayDetailPalette => {
   const theme = useTheme()
-  const dynamicBg = useSettingValue('theme.dynamicBg')
-  const customBgPicPath = useSettingValue('theme.customBgPicPath')
+  const useAdaptiveFlow = useSettingValue('theme.playerBackground') === 'flow'
   const coverColors = useContext(CoverColorsContext)
 
   return useMemo<PlayDetailPalette>(() => {
-    const useAdaptiveFlow = dynamicBg && !customBgPicPath
     if (useAdaptiveFlow) {
       const isLightCover = Boolean(coverColors?.isLight)
       if (isLightCover) {
@@ -212,7 +210,7 @@ export const usePlayDetailPalette = (): PlayDetailPalette => {
       heartColor: '#D6336C',
       starColor: '#D97706',
     }
-  }, [dynamicBg, customBgPicPath, theme, coverColors])
+  }, [useAdaptiveFlow, theme, coverColors])
 }
 
 export default memo(
@@ -226,8 +224,9 @@ export default memo(
     backdropOpacity?: Animated.AnimatedInterpolation<number> | Animated.Value
   }) => {
   const theme = useTheme()
-  const dynamicBg = useSettingValue('theme.dynamicBg')
-  const customBgPicPath = useSettingValue('theme.customBgPicPath')
+  const background = useSettingValue('theme.playerBackground')
+  const playerBgPath = useSettingValue('theme.playerBgPicPath')
+  const customBgPicPath = background === 'custom' ? playerBgPath : ''
   const picOpacity = useSettingValue('theme.picOpacity')
   const blur = useSettingValue('theme.blur')
   const playMusicInfo = usePlayMusicInfo()
@@ -256,7 +255,7 @@ export default memo(
     ? ('progress' in playMusicInfo.musicInfo ? playMusicInfo.musicInfo.metadata.musicInfo : playMusicInfo.musicInfo)
     : null
   const coverUrl = playerMusicInfo.pic || musicInfo?.meta?.picUrl || ''
-  const useAmbientCover = dynamicBg && !customBgPicPath
+  const useAmbientCover = background === 'flow'
   const fallbackPalette = useMemo(
     () => pickFallbackPalette(musicInfo?.id || musicInfo?.name || ''),
     [musicInfo?.id, musicInfo?.name],

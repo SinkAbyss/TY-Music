@@ -1,6 +1,8 @@
 import { compareVer } from '@/utils'
+import { themeAccent } from '@/theme/themes/presets'
+import themes from '@/theme/themes/themes'
 
-export default (setting: any): Partial<LX.AppSetting> => {
+export default (setting: any, userThemes: LX.Theme[] = []): Partial<LX.AppSetting> => {
   setting = { ...setting }
 
   // 迁移 v1 之前的配置
@@ -51,5 +53,22 @@ export default (setting: any): Partial<LX.AppSetting> => {
     setting['playDetail.isCoverSpin'] = false
   }
 
+  // 旧版的 theme.id 是日常选色，darkId 是系统入夜时的替代主题。
+  if (!setting['theme.mode'] && ('theme.id' in setting || 'common.isAutoTheme' in setting)) {
+    const id = setting['theme.id'] === 'auto' ? setting['theme.lightId'] : setting['theme.id']
+    const previous = themes.find(theme => theme.id === id) ?? userThemes.find(theme => theme.id === id)
+    const auto = setting['common.isAutoTheme'] ?? setting['theme.id'] === 'auto'
+    // 旧版在系统为浅色时手动选择深色，只改 theme.id，自动开关仍可能为真。
+    setting['theme.mode'] = previous?.isDark ? 'dark' : auto ? 'system' : 'light'
+    setting['theme.colorSource'] = 'custom'
+    setting['theme.accentColor'] = themeAccent(previous)
+  }
+  if (!setting['theme.background'] && ('theme.dynamicBg' in setting || 'theme.customBgPicPath' in setting)) {
+    const custom = setting['theme.customBgPicPath']
+    const dynamic = setting['theme.dynamicBg']
+    setting['theme.background'] = custom ? 'custom' : dynamic ? 'cover' : 'default'
+    setting['theme.playerBackground'] = custom ? 'custom' : dynamic ? 'flow' : 'theme'
+    setting['theme.playerBgPicPath'] = custom || ''
+  }
   return setting
 }

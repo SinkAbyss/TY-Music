@@ -1,4 +1,4 @@
-import { memo, useMemo } from 'react'
+import { memo } from 'react'
 
 import { View } from 'react-native'
 
@@ -14,49 +14,41 @@ type X_TYPE = LX.AppSetting['desktopLyric.textPosition.x']
 
 const X_LIST = ['left', 'center', 'right'] as const
 
-const useActive = (id: X_TYPE) => {
-  const x = useSettingValue('desktopLyric.textPosition.x')
-  const isActive = useMemo(() => x == id, [x, id])
-  return isActive
-}
-
-const Item = ({ id, name, change }: { id: X_TYPE; name: string; change: (id: X_TYPE) => void }) => {
-  const isActive = useActive(id)
-  // const [toggleCheckBox, setToggleCheckBox] = useState(false)
+export const HorizontalAlignment = ({
+  value,
+  change,
+}: {
+  value: X_TYPE
+  change: (id: X_TYPE) => void
+}) => {
+  const t = useI18n()
   return (
-    <CheckBox
-      marginBottom={3}
-      check={isActive}
-      label={name}
-      onChange={() => {
-        change(id)
-      }}
-      need
-    />
+    <SubTitle title={t('setting_lyric_desktop_text_x')}>
+      <View style={styles.list}>
+        {X_LIST.map((id) => (
+          <CheckBox
+            key={id}
+            marginBottom={3}
+            check={value === id}
+            label={t(`setting_lyric_desktop_text_x_${id}`)}
+            onChange={() => change(id)}
+            need
+          />
+        ))}
+      </View>
+    </SubTitle>
   )
 }
 
 export default memo(() => {
-  const t = useI18n()
-  const list = useMemo(() => {
-    return X_LIST.map((id) => ({ id, name: t(`setting_lyric_desktop_text_x_${id}`) }))
-  }, [t])
-
+  const value = useSettingValue('desktopLyric.textPosition.x')
   const setPosition = (id: X_TYPE) => {
     void setDesktopLyricTextPosition(id, null).then(() => {
       updateSetting({ 'desktopLyric.textPosition.x': id })
     })
   }
 
-  return (
-    <SubTitle title={t('setting_lyric_desktop_text_x')}>
-      <View style={styles.list}>
-        {list.map(({ id, name }) => (
-          <Item name={name} id={id} key={id} change={setPosition} />
-        ))}
-      </View>
-    </SubTitle>
-  )
+  return <HorizontalAlignment value={value} change={setPosition} />
 })
 
 const styles = createStyle({

@@ -7,7 +7,6 @@ import {
 } from 'react-native'
 // import { getWindowSise } from '@/utils/tools'
 import { usePageVisible, useBgPic } from '@/store/common/hook'
-import { useSettingValue } from '@/store/setting/hook'
 import { type COMPONENT_IDS } from '@/config/constant'
 
 interface Props extends DrawerLayoutAndroidProps {
@@ -30,7 +29,6 @@ const DrawerLayoutFixed = forwardRef<DrawerLayoutFixedType, Props>(
     const changedRef = useRef({ width: 0, changed: false })
 
     const bgPic = useBgPic()
-    const dynamicBg = useSettingValue('theme.dynamicBg')
 
     const fixDrawerWidth = useCallback(() => {
       if (!changedRef.current.width) return
@@ -42,7 +40,7 @@ const DrawerLayoutFixed = forwardRef<DrawerLayoutFixedType, Props>(
     useEffect(() => {
       // 当背景图片或动态背景设置改变时，重新渲染以修复原生 DrawerLayoutAndroid 背景丢失/黑屏的问题
       fixDrawerWidth()
-    }, [bgPic, dynamicBg, fixDrawerWidth])
+    }, [bgPic, fixDrawerWidth])
 
     // 修复 DrawerLayoutAndroid 在导航到其他屏幕再返回后无法打开的问题
     usePageVisible(

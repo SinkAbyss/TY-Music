@@ -5,6 +5,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.os.Bundle;
+import android.os.Handler;
 import android.util.Log;
 
 import com.facebook.react.bridge.Arguments;
@@ -68,7 +69,8 @@ public class Lyric extends LyricPlayer {
       }
     };
 
-    reactAppContext.registerReceiver(screenOnOffReceiver, theFilter);
+    // 和歌词定时器、悬浮窗使用同一个 Looper，避免亮屏回调跨线程操作 View。
+    reactAppContext.registerReceiver(screenOnOffReceiver, theFilter, null, new Handler());
   }
 
   // private void checkA2DPConnection(Context context) {
@@ -103,23 +105,16 @@ public class Lyric extends LyricPlayer {
   //   }
   // }
 
-  private boolean isDisableAutoPause() {
-    return !isRunPlayer || isSendLyricTextEvent;
-  }
   private void handleScreenOff() {
     isScreenOff = true;
-    if (isDisableAutoPause()) return;
-    setTempPause(true);
+    if (lyricView != null) lyricView.destroyView();
+    if (isRunPlayer && !isSendLyricTextEvent) setTempPause(true);
   }
 
   private void handleScreenOn() {
     isScreenOff = false;
-    if (isDisableAutoPause()) return;
-    if (lyricView == null) lyricView = new LyricView(reactAppContext, lyricEvent);
-    lyricView.runOnUiThread(() -> {
-      handleGetCurrentLyric(lastLine);
-      setTempPause(false);
-    });
+    setTempPause(false);
+    if (isShowLyricView) handleGetCurrentLyric(lastLine);
   }
 
   private void pausePlayer() {
@@ -163,17 +158,10 @@ public class Lyric extends LyricPlayer {
   }
 
   public void showDesktopLyric(Bundle options, Promise promise) {
-    if (isShowLyricView) return;
     if (lyricEvent == null) lyricEvent = new LyricEvent(reactAppContext);
-    isShowLyricView = true;
     if (lyricView == null) lyricView = new LyricView(reactAppContext, lyricEvent);
-    try {
-      lyricView.showLyricView(options);
-    } catch (Exception e) {
-      promise.reject(e);
-      Log.e("Lyric", e.getMessage());
-      return;
-    }
+    lyricView.configure(options);
+    isShowLyricView = true;
     isRunPlayer = true;
     promise.resolve(null);
   }
@@ -248,6 +236,10 @@ public class Lyric extends LyricPlayer {
   public void setSingleLine(boolean singleLine) {
     if (lyricView == null) return;
     lyricView.setSingleLine(singleLine);
+  }
+
+  public void setStatusBarOptions(Bundle options) {
+    if (lyricView != null) lyricView.setStatusBarOptions(options);
   }
 
   public void setShowToggleAnima(boolean showToggleAnima) {

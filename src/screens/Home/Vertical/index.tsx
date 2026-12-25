@@ -27,7 +27,6 @@ import {
 } from '@/screens/PlayDetail/coverGeometry'
 import { useTheme } from '@/store/theme/hook'
 import { useBgPic, useNavActiveId, useStatusbarHeight } from '@/store/common/hook'
-import { useSettingValue } from '@/store/setting/hook'
 import { useWindowSize } from '@/utils/hooks'
 import { setNavActiveId } from '@/core/common'
 import { setPendingSettingScreen } from '@/screens/Home/Views/Setting'
@@ -68,9 +67,7 @@ export default memo(({ componentId }: { componentId: string }) => {
   const theme = useTheme()
   const navActiveId = useNavActiveId()
   const statusBarHeight = useStatusbarHeight()
-  const customBgPicPath = useSettingValue('theme.customBgPicPath')
-  const dynamicPic = useBgPic()
-  const hasPageBg = Boolean(customBgPicPath || dynamicPic || theme['bg-image'])
+  const hasPageBg = Boolean(useBgPic() || theme['bg-image'])
   const { width: winWidth, height: winHeight } = useWindowSize()
   const safeHeight = Math.max(winHeight, 1)
   // 对齐椒盐约 48% 屏幕宽度，与主舞台无缝拼接横移

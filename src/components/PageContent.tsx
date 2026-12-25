@@ -41,9 +41,7 @@ function getMaskStyle(color: string, opacity: number) {
 export default ({ children }: Props) => {
   const theme = useTheme()
   const windowSize = useWindowSize()
-  const dynamicPic = useBgPic()
-  const customBgPicPath = useSettingValue('theme.customBgPicPath')
-  const rawPic = customBgPicPath || dynamicPic
+  const rawPic = useBgPic()
   const pic = rawPic
     ? rawPic.startsWith('/')
       ? `file://${rawPic}`

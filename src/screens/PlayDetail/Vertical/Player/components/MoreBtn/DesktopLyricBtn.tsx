@@ -13,6 +13,7 @@ export default memo(() => {
     desktopLyricEnableRef.current?.setEnabled(!enabledLyric)
   }
   const updateLock = () => {
+    if (settingState.setting['desktopLyric.isSingleLine']) return
     const isLock = !settingState.setting['desktopLyric.isLock']
     void toggleDesktopLyricLock(isLock).then(() => {
       updateSetting({ 'desktopLyric.isLock': isLock })

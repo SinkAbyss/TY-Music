@@ -15,7 +15,9 @@
 
 | 任务 | 优先阅读 | 修改时一起核对 |
 | --- | --- | --- |
-| 首页与导航 | `config/constant.ts`、`screens/Home/tabs.ts`、`screens/Home/Vertical/BottomTabBar.tsx`、`screens/Home/Tabs/` | 底部 4 Tab、顶部全局搜索、启动默认页、返回目标与横竖屏；侧边栏与 OneDrive 入口已移除 |
+| 首页与导航 | `config/constant.ts`、`screens/Home/tabs.ts`、`screens/Home/Vertical/PushDrawer.tsx`、`screens/Home/Tabs/` | 竖屏五分类右推抽屉、顶部搜索、启动默认页、返回目标与横竖屏切换 |
+| 外观与主题 | `screens/Home/Views/Setting/settings/Theme/`、`core/init/theme.ts`、`core/theme.ts`、`theme/themes/index.ts`、`store/theme/` | 抽屉明暗切换、全局背景、播放页 `screens/PlayDetail/Vertical/components/CoverBackdrop.tsx`、旧设置迁移和备份恢复 |
+| 竖屏迷你播放条 | `screens/Home/Vertical/MorphingPlayerSheet.tsx`、`screens/Home/Vertical/playerOverlay.ts`、`screens/PlayDetail/coverGeometry.ts` | 首页展开与收起手势、封面位置、系统手势区和 `screens/Home/Tabs/TabContainer.tsx` 的列表底部留白 |
 | 设置 | `screens/Home/Views/Setting/Main.tsx`、同目录的 `index.tsx` | 分类注册（同步入口已隐藏）、返回行为、`config/defaultSetting.ts` 和 `config/migrateSetting.ts` |
 | 网易云 | `core/wyAccount.ts`、`core/wySession.ts`、`utils/musicSdk/wy/` | 切换账号时的旧请求、登录失效、`screens/Comment/` 中的发送状态 |
 | 播放与听歌档案 | `core/player/`（含 `listeningLog.ts`）、`core/mergeSource/`、`core/userApi.ts` | 切歌、暂停、拖动、倍速、后台播放、单曲循环、长期听歌日志分片及合并失败后的原音源 |
@@ -54,7 +56,7 @@ node node_modules/react-native/cli.js bundle --platform android --dev false --en
 
 ## 推送前审查与 CI 协作
 
-- 代码改动通过离线测试和 Metro 打包后，推送前默认通过本机 Codex（`gpt-6.2-sol`，思考深度 `high`）做推送前代码审查，逐条回代码核实并修复高/中级别问题后再提交推送。
+- 默认由 Codex（GPT）负责开发。代码改动通过离线测试和 Metro 打包后，交付前使用 `agent-cast` 的 `review` 场景请 Gemini（`antigravity`）只读审查本次改动。Codex 逐条核实，修复确认的高、中级别问题并重新验证。提交和推送仍需用户授权。
 - 按授权推送后，用提交 SHA 通过 `gh` 定位 `TY Music ARM64` 运行并持续监测；失败时拉取 `--log-failed` 日志定位修复；成功后核对产物类型与签名属性，汇报提交、构建链接、下载方式及待验证项。
 - 本地下载的产物统一分目录保存至已忽略的 `/artifacts/`（日常测试包）与 `/release/`（长期签名发布包），避免混装或误提交；仅在明确授权真机安装时执行 `adb`。
 
