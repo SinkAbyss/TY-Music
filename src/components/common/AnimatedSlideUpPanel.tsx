@@ -1,5 +1,7 @@
-import React, {forwardRef, useImperativeHandle, useRef, useEffect, useCallback, useState} from 'react';
+import React, {forwardRef, useImperativeHandle, useRef, useContext, useLayoutEffect, useCallback, useState} from 'react';
 import { Animated, View, StyleSheet, TouchableWithoutFeedback, BackHandler } from 'react-native';
+import { HomeInteractionContext } from '@/screens/Home/HomeInteractionContext';
+import { getFocusedScreenId } from '@/navigation/screenRuntime';
 import { useWindowSize } from '@/utils/hooks';
 
 export interface AnimatedSlideUpPanelType {
@@ -13,10 +15,13 @@ interface Props {
 
 const AnimatedSlideUpPanel = forwardRef<AnimatedSlideUpPanelType, Props>(({ children, onHide }, ref) => {
   const { height: windowHeight } = useWindowSize();
+  const home = useContext(HomeInteractionContext);
+  const owner = useRef<string>();
   const [isVisible, setIsVisible] = useState(false);
   const animatedValue = useRef(new Animated.Value(windowHeight)).current;
 
   const show = useCallback(() => {
+    owner.current = getFocusedScreenId();
     setIsVisible(true);
     Animated.timing(animatedValue, {
       toValue: 0,
@@ -46,17 +51,16 @@ const AnimatedSlideUpPanel = forwardRef<AnimatedSlideUpPanelType, Props>(({ chil
     },
   }));
 
-  useEffect(() => {
+  useLayoutEffect(() => {
+    if (!isVisible) return;
+    if (home) return home.registerQueue(hide);
     const backHandler = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (isVisible) {
-        hide();
-        return true; // 阻止事件冒泡
-      }
-      return false;
+      if (!owner.current || getFocusedScreenId() !== owner.current) return false;
+      hide();
+      return true;
     });
-
     return () => backHandler.remove();
-  }, [isVisible, hide]);
+  }, [home, isVisible, hide]);
 
   if (!isVisible) {
     return null;

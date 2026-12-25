@@ -1,4 +1,4 @@
-import { memo, useCallback } from 'react'
+import { memo, useCallback, useContext } from 'react'
 import { TouchableOpacity, View } from 'react-native'
 import { useTheme } from '@/store/theme/hook'
 import { useNavActiveId, useStatusbarHeight } from '@/store/common/hook'
@@ -6,15 +6,13 @@ import { useI18n } from '@/lang'
 import { createStyle } from '@/utils/tools'
 import { SvgIcon } from '@/components/common/SvgIcon'
 import Text from '@/components/common/Text'
-import StatusBar from '@/components/common/StatusBar'
 import { scaleSizeH } from '@/utils/pixelRatio'
 import { HEADER_HEIGHT as _HEADER_HEIGHT } from '@/config/constant'
-import commonState from '@/store/common/state'
+import { HomeInteractionContext } from '../HomeInteractionContext'
 import { setNavActiveId } from '@/core/common'
 import SearchTypeSelector from '@/screens/Home/Views/Search/SearchTypeSelector'
 import {
   PRIMARY_TABS,
-  getBackTargetNavId,
   getPrimaryTabForNavId,
   isOverlayNavId,
 } from '../tabs'
@@ -40,14 +38,10 @@ export default memo(() => {
     setNavActiveId('nav_search')
   }, [])
 
-  const handleBack = useCallback(() => {
-    const target = getBackTargetNavId(navId, commonState.lastNavActiveId)
-    if (target) setNavActiveId(target)
-  }, [navId])
+  const handleBack = useContext(HomeInteractionContext)?.back
 
   return (
     <>
-      <StatusBar />
       <View
         style={{
           ...styles.container,

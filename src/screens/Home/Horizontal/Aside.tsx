@@ -27,8 +27,8 @@ export default memo(() => {
   const activeCat = getDrawerCategoryForNavId(navActiveId)
 
   const handleSelect = (catId: DrawerCategoryId) => {
+    setPendingSettingScreen(null)
     if (catId === 'setting') {
-      setPendingSettingScreen(null)
       setNavActiveId('nav_setting')
       return
     }

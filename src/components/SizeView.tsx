@@ -6,8 +6,13 @@ import { setStatusbarHeight } from '@/core/common'
 import { windowSizeTools, getWindowSize } from '@/utils/windowSizeTools'
 
 const getStatusbarHeight = (winHeight: number, layoutHeight: number) => {
+  if (
+    settingState.setting['common.alwaysKeepStatusbarHeight'] ||
+    settingState.setting['common.hideStatusBar']
+  ) {
+    return StatusBar.currentHeight ?? 0
+  }
   const height =
-    !settingState.setting['common.alwaysKeepStatusbarHeight'] &&
     parseFloat(winHeight.toFixed(2)) >= parseFloat(layoutHeight.toFixed(2))
       ? 0
       : (StatusBar.currentHeight ?? 0)
@@ -20,14 +25,18 @@ export default memo(
     const currentHeightRef = useRef(commonState.statusbarHeight)
     const sizeRef = useRef([0, 0])
     const dimensionsChangedRef = useRef(true)
+    const mountedRef = useRef(true)
+    const reqSeqRef = useRef(0)
     const handleLayout = useCallback(
       ({
         nativeEvent: { layout },
       }: LayoutChangeEvent | { nativeEvent: { layout: { width: number; height: number } } }) => {
         // console.log('handleLayout')
         if (!dimensionsChangedRef.current) return
+        dimensionsChangedRef.current = false
+        const seq = ++reqSeqRef.current
         void getWindowSize().then((size) => {
-          dimensionsChangedRef.current = false
+          if (!mountedRef.current || seq !== reqSeqRef.current) return
           // console.log(layout, size)
           sizeRef.current = [size.height, layout.height]
           const height = getStatusbarHeight(size.height, layout.height)
@@ -46,6 +55,7 @@ export default memo(
       []
     )
     useEffect(() => {
+      mountedRef.current = true
       // let timeout: NodeJS.Timeout | null = null
       const subscription = Dimensions.addEventListener('change', () => {
         dimensionsChangedRef.current = true
@@ -59,7 +69,13 @@ export default memo(
       })
 
       const handleSettingUpdate = (keys: Array<keyof LX.AppSetting>) => {
-        if (!keys.includes('common.alwaysKeepStatusbarHeight') || !sizeRef.current[1]) return
+        if (
+          (!keys.includes('common.alwaysKeepStatusbarHeight') &&
+            !keys.includes('common.hideStatusBar')) ||
+          !sizeRef.current[1]
+        ) {
+          return
+        }
         const height = getStatusbarHeight(sizeRef.current[0], sizeRef.current[1])
 
         if (currentHeightRef.current != height) {
@@ -70,6 +86,7 @@ export default memo(
       global.state_event.on('configUpdated', handleSettingUpdate)
 
       return () => {
+        mountedRef.current = false
         subscription.remove()
         global.state_event.off('configUpdated', handleSettingUpdate)
       }

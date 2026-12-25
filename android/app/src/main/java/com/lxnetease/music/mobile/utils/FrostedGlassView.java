@@ -54,14 +54,19 @@ import java.util.WeakHashMap;
  *    Hardware Bitmap 做零异常预检跳过；无论成功或失败均更新节流时间戳并带连续失败退避。
  */
 public class FrostedGlassView extends ReactViewGroup {
-  private static final float WINDOW_SNAPSHOT_SCALE = 0.125f; // 1/8 降采样
-  private static final int MAX_SNAPSHOT_DIM = 320;
+  private static final float WINDOW_SNAPSHOT_SCALE = 0.25f; // 1/4 降采样：清晰通透的液态毛玻璃
+  private static final int MAX_SNAPSHOT_DIM = 540;
   private static final long MIN_CAPTURE_INTERVAL_MS = 32L;
   private static final int MAX_TRAVERSE_DEPTH = 48;
 
   private static boolean sIsCapturingBackdrop = false;
   private static final WeakHashMap<ViewTreeObserver, WindowBlurCoordinator> sCoordinators =
     new WeakHashMap<>();
+  private static final WeakHashMap<Bitmap, Bitmap> sHardwareThumbCache =
+    new WeakHashMap<>();
+  private static final Paint sHardwareThumbPaint = new Paint(Paint.FILTER_BITMAP_FLAG);
+  private static final Rect sHardwareSrcRect = new Rect();
+  private static final RectF sHardwareDstRect = new RectF();
 
   private static final class WindowBlurCoordinator implements ViewTreeObserver.OnPreDrawListener {
     private final WeakReference<ViewTreeObserver> vtoRef;
@@ -422,15 +427,25 @@ public class FrostedGlassView extends ReactViewGroup {
       return;
     }
 
-    // 叶子 View：对 ImageView / Drawable 做 Hardware Bitmap 零异常预检
+    // 叶子 View：对 Glide/FastImage 的 Hardware Bitmap 自动回退为轻量软件缩略图，避免列表封面在毛玻璃背后消失
     if (view instanceof ImageView) {
       Drawable d = ((ImageView) view).getDrawable();
       if (hasHardwareBitmap(d)) {
+        Bitmap hwBmp = extractHardwareBitmap(d);
+        Bitmap thumb = getSoftwareThumb(hwBmp);
+        if (thumb != null && !thumb.isRecycled()) {
+          drawCenterCropBitmap(canvas, thumb, vw, vh);
+        }
         return;
       }
     }
     Drawable bg = view.getBackground();
     if (hasHardwareBitmap(bg)) {
+      Bitmap hwBmp = extractHardwareBitmap(bg);
+      Bitmap thumb = getSoftwareThumb(hwBmp);
+      if (thumb != null && !thumb.isRecycled()) {
+        drawCenterCropBitmap(canvas, thumb, vw, vh);
+      }
       return;
     }
 
@@ -438,6 +453,81 @@ public class FrostedGlassView extends ReactViewGroup {
       view.draw(canvas);
     } catch (Throwable ignored) {
       // 静默跳过不兼容软件 Canvas 的特殊叶子 View
+    }
+  }
+
+  private static void drawCenterCropBitmap(Canvas canvas, Bitmap bmp, int vw, int vh) {
+    int bw = bmp.getWidth();
+    int bh = bmp.getHeight();
+    if (bw <= 0 || bh <= 0 || vw <= 0 || vh <= 0) return;
+    float viewRatio = vw / (float) vh;
+    float bmpRatio = bw / (float) bh;
+    if (bmpRatio > viewRatio) {
+      int cropW = Math.max(1, Math.round(bh * viewRatio));
+      int left = Math.max(0, (bw - cropW) / 2);
+      sHardwareSrcRect.set(left, 0, Math.min(bw, left + cropW), bh);
+    } else {
+      int cropH = Math.max(1, Math.round(bw / viewRatio));
+      int top = Math.max(0, (bh - cropH) / 2);
+      sHardwareSrcRect.set(0, top, bw, Math.min(bh, top + cropH));
+    }
+    sHardwareDstRect.set(0f, 0f, (float) vw, (float) vh);
+    try {
+      canvas.drawBitmap(bmp, sHardwareSrcRect, sHardwareDstRect, sHardwareThumbPaint);
+    } catch (Throwable ignored) {}
+  }
+
+  @Nullable
+  private static Bitmap extractHardwareBitmap(@Nullable Drawable drawable) {
+    if (drawable == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return null;
+    if (drawable instanceof BitmapDrawable) {
+      Bitmap bmp = ((BitmapDrawable) drawable).getBitmap();
+      if (bmp != null && !bmp.isRecycled() && bmp.getConfig() == Bitmap.Config.HARDWARE) {
+        return bmp;
+      }
+      return null;
+    }
+    if (drawable instanceof LayerDrawable) {
+      LayerDrawable layer = (LayerDrawable) drawable;
+      int n = layer.getNumberOfLayers();
+      for (int i = n - 1; i >= 0; i--) {
+        Bitmap found = extractHardwareBitmap(layer.getDrawable(i));
+        if (found != null) return found;
+      }
+      return null;
+    }
+    if (drawable instanceof DrawableWrapper) {
+      return extractHardwareBitmap(((DrawableWrapper) drawable).getDrawable());
+    }
+    return null;
+  }
+
+  @Nullable
+  private static Bitmap getSoftwareThumb(@Nullable Bitmap hwBmp) {
+    if (hwBmp == null || hwBmp.isRecycled()) return null;
+    Bitmap cached = sHardwareThumbCache.get(hwBmp);
+    if (cached != null && !cached.isRecycled()) {
+      return cached;
+    }
+    try {
+      Bitmap sw = hwBmp.copy(Bitmap.Config.ARGB_8888, false);
+      if (sw == null) return null;
+      int w = sw.getWidth();
+      int h = sw.getHeight();
+      if (w <= 0 || h <= 0) return null;
+      int maxDim = (w > 400 || h > 400) ? 180 : 48;
+      Bitmap thumb = sw;
+      if (w > maxDim || h > maxDim) {
+        float ratio = Math.min(maxDim / (float) w, maxDim / (float) h);
+        int tw = Math.max(1, Math.round(w * ratio));
+        int th = Math.max(1, Math.round(h * ratio));
+        thumb = Bitmap.createScaledBitmap(sw, tw, th, true);
+      }
+      // 仅缓存轻量缩略图，由 WeakHashMap 随原 Hardware Bitmap GC 自动释放，不手动 recycle
+      sHardwareThumbCache.put(hwBmp, thumb);
+      return thumb;
+    } catch (Throwable ignored) {
+      return null;
     }
   }
 
@@ -473,13 +563,13 @@ public class FrostedGlassView extends ReactViewGroup {
     return coord;
   }
 
-  private float blurRadiusDp = 18f;
+  private float blurRadiusDp = 13f;
   private float cornerRadiusDp = 20f;
   private float borderWidthDp = 1f;
-  private float downsampleFactor = 6f;
+  private float downsampleFactor = 4f;
   private boolean paused = false;
-  private int tintColor = Color.argb(176, 255, 255, 255);
-  private int borderColor = Color.argb(228, 255, 255, 255);
+  private int tintColor = Color.argb(92, 255, 255, 255);
+  private int borderColor = Color.argb(208, 255, 255, 255);
 
   private final Paint tintPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
   private final Paint borderPaint = new Paint(Paint.ANTI_ALIAS_FLAG);

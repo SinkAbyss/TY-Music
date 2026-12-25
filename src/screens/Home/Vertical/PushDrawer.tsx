@@ -20,7 +20,9 @@ import {
 interface PushDrawerProps {
   width: number
   translateX: Animated.AnimatedInterpolation<number> | Animated.Value
+  enabled: boolean
   paused?: boolean
+  transparentBg?: boolean
   onSelectCategory: (id: DrawerCategoryId) => void
   onClose: () => void
 }
@@ -33,7 +35,15 @@ const secondaryCategories = DRAWER_CATEGORIES.filter(item => item.group === 'sec
  * 与主舞台共用同一底色与横向轨道，打开时从左侧 (-width -> 0) 与主舞台 (0 -> +width) 同步滑入，无生硬阴影分割线。
  */
 export default memo(
-  ({ width, translateX, paused = false, onSelectCategory, onClose }: PushDrawerProps) => {
+  ({
+    width,
+    translateX,
+    enabled,
+    paused = false,
+    transparentBg = false,
+    onSelectCategory,
+    onClose,
+  }: PushDrawerProps) => {
     const theme = useTheme()
     const t = useI18n()
     const navActiveId = useNavActiveId()
@@ -54,7 +64,13 @@ export default memo(
       onClose()
     }, [onClose])
 
-    const cardBg = theme.isDark ? 'rgba(255, 255, 255, 0.065)' : 'rgba(255, 255, 255, 0.82)'
+    const cardBg = transparentBg
+      ? theme.isDark
+        ? 'rgba(18, 26, 34, 0.42)'
+        : 'rgba(255, 255, 255, 0.56)'
+      : theme.isDark
+        ? 'rgba(255, 255, 255, 0.065)'
+        : 'rgba(255, 255, 255, 0.82)'
     const activeBg = theme.isDark ? 'rgba(56, 168, 232, 0.22)' : 'rgba(56, 168, 232, 0.14)'
 
     const renderCategoryItem = (cat: (typeof DRAWER_CATEGORIES)[number]) => {
@@ -85,12 +101,13 @@ export default memo(
 
     return (
       <Animated.View
+        pointerEvents={enabled ? 'auto' : 'none'}
         style={[
           styles.container,
           {
             width,
             paddingTop: statusBarHeight + 12,
-            backgroundColor: theme['c-main-background'],
+            backgroundColor: transparentBg ? 'transparent' : theme['c-main-background'],
             transform: [{ translateX }],
           },
         ]}

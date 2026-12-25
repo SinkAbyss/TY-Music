@@ -1,7 +1,6 @@
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import {
   Animated,
-  type GestureResponderHandlers,
   PanResponder,
   StyleSheet,
   TouchableOpacity,
@@ -27,9 +26,11 @@ import FrostedGlass from '@/components/common/FrostedGlass'
 import MorphClip from '@/components/common/MorphClip'
 import Text from '@/components/common/Text'
 import { SvgIcon } from '@/components/common/SvgIcon'
-import PlayDetailVertical, {
-  type PlayDetailVerticalHandle,
-} from '@/screens/PlayDetail/Vertical'
+import PlayDetailVertical from '@/screens/PlayDetail/Vertical'
+import { PAGE_COVER, type PlayerPresentation } from '@/screens/PlayDetail/presentation'
+import {
+  derivePlayerView, type PlayerPhase, type PlayerOverlay, type DragHandle, type DragKind,
+} from './playerOverlay'
 import {
   computeMorphCoverGeometry,
   MINI_CAPSULE_BOTTOM,
@@ -41,6 +42,8 @@ import {
   MINI_COVER_SIZE,
   PLAY_DETAIL_COVER_RADIUS,
 } from '@/screens/PlayDetail/coverGeometry'
+
+const GestureHost = View
 
 const MiniCapsuleProgressBar = memo(() => {
   const theme = useTheme()
@@ -73,11 +76,10 @@ interface MiniPlayerBarProps {
   coverSource: FastImageSource | null
   coverError: boolean
   showSharedCover: boolean
-  playerOpen: boolean
-  keyboardHidden: boolean
+  player: PlayerOverlay
+  pointerEvents: 'auto' | 'none'
   placeholderBg: string
   miniContentOpacity: Animated.AnimatedInterpolation<number>
-  panHandlers: GestureResponderHandlers
   onOpenPlayer: (openQueue?: boolean) => void
   onPicError: () => void
 }
@@ -92,11 +94,10 @@ const MiniPlayerBar = memo(
     coverSource,
     coverError,
     showSharedCover,
-    playerOpen,
-    keyboardHidden,
+    player,
+    pointerEvents,
     placeholderBg,
     miniContentOpacity,
-    panHandlers,
     onOpenPlayer,
     onPicError,
   }: MiniPlayerBarProps) => {
@@ -112,17 +113,16 @@ const MiniPlayerBar = memo(
 
     return (
       <Animated.View
-        pointerEvents={playerOpen || keyboardHidden ? 'none' : 'auto'}
+        pointerEvents={pointerEvents}
         style={[styles.miniAnchored, styles.miniBar, { opacity: miniContentOpacity }]}
-        {...panHandlers}
       >
-        {!playerOpen && !keyboardHidden ? <MiniCapsuleProgressBar /> : null}
+        {pointerEvents === 'auto' ? <MiniCapsuleProgressBar /> : null}
 
         <TouchableOpacity
           style={styles.mainTouch}
           activeOpacity={0.82}
           onPress={() => {
-            if (hasTrack) onOpenPlayer(false)
+            if (player.phase === 'closed' && hasTrack) onOpenPlayer(false)
           }}
         >
           <View
@@ -161,7 +161,9 @@ const MiniPlayerBar = memo(
           <TouchableOpacity
             activeOpacity={0.68}
             style={styles.actionBtn}
-            onPress={togglePlay}
+            onPress={() => {
+              if (player.phase === 'closed') void togglePlay()
+            }}
           >
             <SvgIcon
               name={isPlay ? 'pause-solid' : 'play-solid'}
@@ -173,7 +175,7 @@ const MiniPlayerBar = memo(
             activeOpacity={0.68}
             style={styles.actionBtn}
             onPress={() => {
-              if (hasTrack) onOpenPlayer(true)
+              if (player.phase === 'closed' && hasTrack) onOpenPlayer(true)
             }}
           >
             <SvgIcon name="queue-list" size={20} color={theme['c-font-label']} />
@@ -187,24 +189,11 @@ const MiniPlayerBar = memo(
 export interface MorphingPlayerSheetProps {
   componentId: string
   expandProgress: Animated.Value
-  playerOpen: boolean
-  playerDragging: boolean
-  playerAnimating: boolean
-  playerOverlayDragging: boolean
-  openQueueSignal: number
-  activePlayPage: number
-  playQueueOpen: boolean
-  playerOverlayRef: React.RefObject<PlayDetailVerticalHandle>
+  player: PlayerOverlay
+  phase: PlayerPhase
+  presentation: PlayerPresentation
   onOpenPlayer: (openQueue?: boolean) => void
-  onRequestCloseOverlay: (animated?: boolean) => void
-  onDragStart: () => void
-  onDragMove: (dy: number) => void
-  onDragEnd: (dy: number, vy: number) => void
-  onOverlayDismissDragStart: () => void
-  onOverlayDismissDragMove: (dy: number) => void
-  onOverlayDismissCancel: () => void
-  onPageIndexChange: (page: number) => void
-  onQueueVisibleChange: (visible: boolean) => void
+  onPreparePlayer: (openQueue: boolean) => void
 }
 
 /**
@@ -218,24 +207,11 @@ export default memo(
   ({
     componentId,
     expandProgress,
-    playerOpen,
-    playerDragging,
-    playerAnimating,
-    playerOverlayDragging,
-    openQueueSignal,
-    activePlayPage,
-    playQueueOpen,
-    playerOverlayRef,
+    player,
+    phase,
+    presentation,
     onOpenPlayer,
-    onRequestCloseOverlay,
-    onDragStart,
-    onDragMove,
-    onDragEnd,
-    onOverlayDismissDragStart,
-    onOverlayDismissDragMove,
-    onOverlayDismissCancel,
-    onPageIndexChange,
-    onQueueVisibleChange,
+    onPreparePlayer,
   }: MorphingPlayerSheetProps) => {
     const theme = useTheme()
     const { width: winWidth, height: winHeight } = useWindowSize()
@@ -285,42 +261,78 @@ export default memo(
       }
     }, [playerMusicInfo.pic])
 
-    const hasTrackRef = useRef(hasTrack)
-    hasTrackRef.current = hasTrack
-    const draggingRef = useRef(false)
-    const handlersRef = useRef({ onOpenPlayer, onDragStart, onDragMove, onDragEnd })
-    handlersRef.current = { onOpenPlayer, onDragStart, onDragMove, onDragEnd }
+    const snapshot = useSyncExternalStore(presentation.subscribe, presentation.getSnapshot)
+    const { overlayActive, mountPlayDetail, pointerEvents, showSharedCover } =
+      derivePlayerView(phase, keyboardShown, hasTrack, snapshot)
+    const keyboardHidden = keyboardShown && !overlayActive
+    const canPullMini = useRef(false)
+    canPullMini.current = hasTrack && !keyboardShown
+    const headerBottom = useRef(0)
+    headerBottom.current = statusBarHeight + 64
+    const scrubbing = useRef(false)
+    const onScrubStateChange = useCallback((value: boolean) => {
+      scrubbing.current = value
+    }, [])
 
-    const miniPanResponder = useMemo(
-      () =>
-        PanResponder.create({
-          onStartShouldSetPanResponder: () => false,
-          onMoveShouldSetPanResponder: (_evt, gs) => {
-            if (!hasTrackRef.current) return false
-            return gs.dy < -8 && Math.abs(gs.dy) > Math.abs(gs.dx) * 1.2
-          },
-          onPanResponderTerminationRequest: () => false,
-          onPanResponderGrant: () => {
-            draggingRef.current = true
-            handlersRef.current.onDragStart()
-          },
-          onPanResponderMove: (_evt, gs) => {
-            if (!draggingRef.current) return
-            handlersRef.current.onDragMove(gs.dy)
-          },
-          onPanResponderRelease: (_evt, gs) => {
-            if (!draggingRef.current) return
-            draggingRef.current = false
-            handlersRef.current.onDragEnd(gs.dy, gs.vy)
-          },
-          onPanResponderTerminate: () => {
-            if (!draggingRef.current) return
-            draggingRef.current = false
-            handlersRef.current.onDragEnd(0, 0)
-          },
-        }),
-      [],
-    )
+    // 响应器始终留在裁剪层外。返回键抢占后，后续事件仍携带旧手指的句柄。
+    const gesture = useMemo(() => {
+      let handle: DragHandle | null = null
+      let kind: DragKind
+      let startY = 0
+      let initialDy = 0
+      let multiTouch = false
+      const terminate = () => {
+        if (handle) player.terminateDrag(handle)
+        handle = null
+      }
+      return PanResponder.create({
+        onStartShouldSetPanResponderCapture: evt => {
+          multiTouch = evt.nativeEvent.touches.length !== 1
+          if (multiTouch) return false
+          startY = evt.nativeEvent.pageY
+          initialDy = 0
+          if (!derivePlayerView(player.phase).isAnimating) return false
+          kind = 'interrupt'
+          return true
+        },
+        onMoveShouldSetPanResponderCapture: (evt, gs) => {
+          if (evt.nativeEvent.touches.length !== 1) multiTouch = true
+          if (multiTouch || scrubbing.current) return false
+          const { pageIndex, queuePhase } = presentation.getSnapshot()
+          if (player.phase === 'closed') {
+            if (!canPullMini.current || gs.dy >= -8 || -gs.dy <= Math.abs(gs.dx) * 1.2) return false
+            kind = 'mini'
+          } else if (player.phase === 'open') {
+            if (queuePhase !== 'hidden' || gs.dy < 8 || gs.dy <= Math.abs(gs.dx) * 1.15) return false
+            if (pageIndex !== PAGE_COVER && startY > headerBottom.current) return false
+            kind = 'dismiss'
+          } else return false
+          // RN 在 Grant 时将 dy 归零，保留捕获前的位移。
+          initialDy = gs.dy
+          return true
+        },
+        onPanResponderGrant: () => {
+          if (kind === 'mini' && player.phase === 'closed') onPreparePlayer(false)
+          handle = player.startDrag(kind)
+          if (handle && initialDy) player.moveDrag(handle, initialDy)
+        },
+        onPanResponderStart: evt => {
+          if (evt.nativeEvent.touches.length > 1) terminate()
+        },
+        onPanResponderTerminationRequest: evt => evt.nativeEvent.touches.length > 1,
+        onPanResponderMove: (evt, gs) => {
+          if (!handle || evt.nativeEvent.touches.length !== 1) return
+          player.moveDrag(handle, initialDy + gs.dy)
+        },
+        onPanResponderRelease: (_evt, gs) => {
+          if (!handle) return
+          player.releaseDrag(handle, initialDy + gs.dy, gs.vy)
+          handle = null
+        },
+        onPanResponderTerminate: terminate,
+        onPanResponderReject: terminate,
+      })
+    }, [player, presentation, onPreparePlayer])
 
     const coverGeom = useMemo(
       () => computeMorphCoverGeometry(winWidth, winHeight, statusBarHeight),
@@ -406,143 +418,134 @@ export default memo(
       [expandProgress],
     )
 
-    const overlayActive = playerOpen || playerDragging || playerAnimating
-    const isMorphing = playerDragging || playerAnimating || playerOverlayDragging
-    const keyboardHidden = keyboardShown && !overlayActive
-    const showSharedCover =
-      hasTrack &&
-      overlayActive &&
-      isMorphing &&
-      activePlayPage === 1 &&
-      !playQueueOpen
-
     const placeholderBg = theme.isDark
       ? 'rgba(255,255,255,0.08)'
       : 'rgba(56,168,232,0.12)'
 
     return (
-      <MorphClip
-        morphProgress={expandProgress}
-        collapsedMarginH={MINI_CAPSULE_MARGIN_H}
-        collapsedBottom={MINI_CAPSULE_BOTTOM}
-        collapsedHeight={MINI_CAPSULE_HEIGHT}
-        collapsedRadius={MINI_CAPSULE_RADIUS}
-        pointerEvents={keyboardHidden ? 'none' : 'box-none'}
-        style={keyboardHidden ? MORPH_STYLE_HIDDEN : MORPH_STYLE_VISIBLE}
+      <GestureHost
+        collapsable={false}
+        style={StyleSheet.absoluteFill}
+        pointerEvents={pointerEvents.gestureHost}
+        {...gesture.panHandlers}
       >
-        {/* 1. 胶囊 -> 全屏流光的无缝过渡底色层（消除慢拖 0.02..0.16 期间的胶囊边界台阶） */}
-        {overlayActive ? (
-          <Animated.View
-            pointerEvents="none"
-            style={[
-              StyleSheet.absoluteFill,
-              {
-                backgroundColor: theme.isDark ? '#1A242A' : '#F4F8FA',
-                opacity: morphTintOpacity,
-              },
-            ]}
-          />
-        ) : null}
-
-        {/* 2. 底部常驻实时毛玻璃胶囊底板（变形/拖拽/展开期暂停 CPU 抓拍，定格回 p=0 自动刷新） */}
-        <Animated.View
-          pointerEvents="none"
-          style={[styles.miniAnchored, { opacity: frostedOpacity }]}
+        <MorphClip
+          morphProgress={expandProgress}
+          collapsedMarginH={MINI_CAPSULE_MARGIN_H}
+          collapsedBottom={MINI_CAPSULE_BOTTOM}
+          collapsedHeight={MINI_CAPSULE_HEIGHT}
+          collapsedRadius={MINI_CAPSULE_RADIUS}
+          pointerEvents={pointerEvents.morphClip}
+          style={keyboardHidden ? MORPH_STYLE_HIDDEN : MORPH_STYLE_VISIBLE}
         >
-          <FrostedGlass
-            cornerRadius={MINI_CAPSULE_RADIUS}
-            blurRadius={20}
-            paused={keyboardHidden || overlayActive || playerOverlayDragging}
-            style={styles.frostedFill}
-          />
-        </Animated.View>
-
-        {/* 3. 全屏播放页层（收起定格时彻底卸载，零后台订阅） */}
-        {overlayActive ? (
-          <View
-            style={StyleSheet.absoluteFill}
-            pointerEvents={playerOpen ? 'auto' : 'none'}
-          >
-            <PlayDetailVertical
-              ref={playerOverlayRef}
-              componentId={componentId}
-              overlayMode
-              overlayVisible={playerOpen}
-              overlayActive={overlayActive}
-              expandProgress={expandProgress}
-              morphCoverActive={showSharedCover}
-              openQueueSignal={openQueueSignal}
-              onOverlayDismissDragStart={onOverlayDismissDragStart}
-              onOverlayDismissDragMove={onOverlayDismissDragMove}
-              onOverlayDismissCancel={onOverlayDismissCancel}
-              onRequestCloseOverlay={onRequestCloseOverlay}
-              onPageIndexChange={onPageIndexChange}
-              onQueueVisibleChange={onQueueVisibleChange}
+          {/* 1. 胶囊 -> 全屏流光的无缝过渡底色层（消除慢拖 0.02..0.16 期间的胶囊边界台阶） */}
+          {overlayActive ? (
+            <Animated.View
+              pointerEvents="none"
+              style={[
+                StyleSheet.absoluteFill,
+                {
+                  backgroundColor: theme.isDark ? '#1A242A' : '#F4F8FA',
+                  opacity: morphTintOpacity,
+                },
+              ]}
             />
-          </View>
-        ) : null}
+          ) : null}
 
-        {/* 4. MiniPlayer 交互内容层（独立订阅播放态，0 -> 0.16 率先淡出） */}
-        <MiniPlayerBar
-          hasTrack={hasTrack}
-          coverSource={coverSource}
-          coverError={coverError}
-          showSharedCover={showSharedCover}
-          playerOpen={playerOpen}
-          keyboardHidden={keyboardHidden}
-          placeholderBg={placeholderBg}
-          miniContentOpacity={miniContentOpacity}
-          panHandlers={miniPanResponder.panHandlers}
-          onOpenPlayer={onOpenPlayer}
-          onPicError={handlePicError}
-        />
-
-        {/* 5. 常驻预热的单一共享变形封面层（零重挂闪烁，原生插值位移/缩放/圆角/阴影） */}
-        {hasTrack ? (
+          {/* 2. 底部常驻实时毛玻璃胶囊底板（变形/拖拽/展开期暂停 CPU 抓拍，定格回 p=0 自动刷新） */}
           <Animated.View
             pointerEvents="none"
-            style={[
-              styles.sharedCover,
-              {
-                left: coverGeom.expanded.left,
-                top: coverGeom.expanded.top,
-                width: coverGeom.expanded.size,
-                height: coverGeom.expanded.size,
-                borderRadius: coverBorderRadius,
-                opacity: showSharedCover ? 1 : 0,
-                elevation: showSharedCover ? coverElevation : 0,
-                shadowOpacity: showSharedCover ? 0.36 : 0,
-                transform: [
-                  { translateX: coverTranslateX },
-                  { translateY: coverTranslateY },
-                  { scale: coverScale },
-                ],
-              },
-            ]}
+            style={[styles.miniAnchored, { opacity: frostedOpacity }]}
           >
+            <FrostedGlass
+              cornerRadius={MINI_CAPSULE_RADIUS}
+              blurRadius={13}
+              paused={keyboardHidden || overlayActive}
+              style={styles.frostedFill}
+            />
+          </Animated.View>
+
+          {/* 3. 全屏播放页层（收起定格时彻底卸载，零后台订阅） */}
+          {mountPlayDetail ? (
+            <View
+              style={StyleSheet.absoluteFill}
+              pointerEvents={pointerEvents.playDetail}
+            >
+              <PlayDetailVertical
+                componentId={componentId}
+                overlayMode
+                overlayPhase={phase}
+                overlayOwnsStatusBar={player.ownsStatusBar}
+                presentation={presentation}
+                expandProgress={expandProgress}
+                morphCoverActive={showSharedCover}
+                onRequestCloseOverlay={player.close}
+                onOverlayScrubChange={onScrubStateChange}
+              />
+            </View>
+          ) : null}
+
+          {/* 4. MiniPlayer 交互内容层（独立订阅播放态，0 -> 0.16 率先淡出） */}
+          <MiniPlayerBar
+            hasTrack={hasTrack}
+            coverSource={coverSource}
+            coverError={coverError}
+            showSharedCover={showSharedCover}
+            player={player}
+            pointerEvents={pointerEvents.mini}
+            placeholderBg={placeholderBg}
+            miniContentOpacity={miniContentOpacity}
+            onOpenPlayer={onOpenPlayer}
+            onPicError={handlePicError}
+          />
+
+          {/* 5. 常驻预热的单一共享变形封面层（零重挂闪烁，原生插值位移/缩放/圆角/阴影） */}
+          {hasTrack ? (
             <Animated.View
+              pointerEvents="none"
               style={[
-                styles.sharedCoverClip,
+                styles.sharedCover,
                 {
+                  left: coverGeom.expanded.left,
+                  top: coverGeom.expanded.top,
+                  width: coverGeom.expanded.size,
+                  height: coverGeom.expanded.size,
                   borderRadius: coverBorderRadius,
-                  backgroundColor: placeholderBg,
+                  opacity: showSharedCover ? 1 : 0,
+                  elevation: showSharedCover ? coverElevation : 0,
+                  shadowOpacity: showSharedCover ? 0.36 : 0,
+                  transform: [
+                    { translateX: coverTranslateX },
+                    { translateY: coverTranslateY },
+                    { scale: coverScale },
+                  ],
                 },
               ]}
             >
-              {coverSource && !coverError ? (
-                <FastImage
-                  source={coverSource}
-                  transition="none"
-                  resizeMode={FastImage.resizeMode.cover}
-                  style={styles.sharedCoverImg}
-                />
-              ) : (
-                <SvgIcon name="album-disc" size={56} color={theme['c-primary-font']} />
-              )}
+              <Animated.View
+                style={[
+                  styles.sharedCoverClip,
+                  {
+                    borderRadius: coverBorderRadius,
+                    backgroundColor: placeholderBg,
+                  },
+                ]}
+              >
+                {coverSource && !coverError ? (
+                  <FastImage
+                    source={coverSource}
+                    transition="none"
+                    resizeMode={FastImage.resizeMode.cover}
+                    style={styles.sharedCoverImg}
+                  />
+                ) : (
+                  <SvgIcon name="album-disc" size={56} color={theme['c-primary-font']} />
+                )}
+              </Animated.View>
             </Animated.View>
-          </Animated.View>
-        ) : null}
-      </MorphClip>
+          ) : null}
+        </MorphClip>
+      </GestureHost>
     )
   },
 )

@@ -1,10 +1,9 @@
-import { useCallback, useState } from 'react'
+import { useHomeBack } from '@/screens/Home/HomeInteractionContext'
+import { useCallback, useLayoutEffect, useState } from 'react'
 import { useHorizontalMode } from '@/utils/hooks'
-import { useBackHandler } from '@/utils/hooks/useBackHandler'
 import commonState from '@/store/common/state'
 import { setNavActiveId } from '@/core/common'
 import { getBackTargetNavId } from '@/screens/Home/tabs'
-import { handleHomeOverlayBackPress } from '@/screens/Home/Vertical/homeOverlayBridge'
 import Vertical from './Vertical'
 import Horizontal from './Horizontal'
 import { pages, type SettingScreenIds } from './Main'
@@ -12,8 +11,14 @@ import { pages, type SettingScreenIds } from './Main'
 export type { SettingScreenIds } from './Main'
 
 let pendingSettingScreen: SettingScreenIds | null = null
+let selectMountedScreen: ((id: SettingScreenIds) => void) | null = null
 
 export const setPendingSettingScreen = (id: SettingScreenIds | null) => {
+  if (id && commonState.navActiveId === 'nav_setting' && selectMountedScreen) {
+    pendingSettingScreen = null
+    selectMountedScreen(id)
+    return
+  }
   pendingSettingScreen = id
 }
 
@@ -21,9 +26,16 @@ export default function Settings() {
   const wide = useHorizontalMode()
   const [selected, select] = useState<SettingScreenIds | null>(() => {
     const preset = pendingSettingScreen
-    pendingSettingScreen = null
-    return preset && pages[preset] ? preset : null
+    return commonState.navActiveId === 'nav_setting' && preset && pages[preset] ? preset : null
   })
+  useLayoutEffect(() => {
+    pendingSettingScreen = null
+    selectMountedScreen = select
+    return () => {
+      selectMountedScreen = null
+    }
+  }, [])
+
   const open = (id: SettingScreenIds) => {
     global.lx.settingActiveId = id
     select(id)
@@ -37,12 +49,7 @@ export default function Settings() {
     }
   }, [wide, selected])
 
-  useBackHandler(useCallback(() => {
-    if (commonState.componentIds.length !== 1 || commonState.navActiveId !== 'nav_setting') return false
-    if (handleHomeOverlayBackPress()) return true
-    back()
-    return true
-  }, [back]))
+  useHomeBack(true, back)
 
   const Layout = wide ? Horizontal : Vertical
   return <Layout selected={selected} onSelect={open} onBack={back} />

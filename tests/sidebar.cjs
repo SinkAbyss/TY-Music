@@ -240,6 +240,8 @@ const requiredKeys = [
   'drawer_theme_dark',
   'drawer_theme_light',
   'mini_player_idle_tip',
+  'setting_basic_hide_statusbar',
+  'setting_basic_hide_statusbar_tip',
 ]
 for (const langFile of ['src/lang/zh-cn.json', 'src/lang/zh-tw.json', 'src/lang/en-us.json']) {
   const dict = JSON.parse(fs.readFileSync(langFile, 'utf8'))
@@ -323,15 +325,20 @@ assert.equal(geomStd.collapsed.size, 40)
 assert.equal(geomStd.collapsed.left, 24)
 assert.equal(geomStd.collapsed.radius, 9)
 assert.equal(geomStd.expanded.radius, 20)
-assert.ok(geomStd.expanded.size >= 240 && geomStd.expanded.size <= 336)
+assert.equal(geomStd.expanded.size, 336)
 assert.equal(geomStd.expanded.left, Math.round((390 - geomStd.expanded.size) / 2))
 assert.equal(geomStd.deltaX, geomStd.collapsed.cx - geomStd.expanded.cx)
 assert.equal(geomStd.deltaY, geomStd.collapsed.cy - geomStd.expanded.cy)
 assert.ok(geomStd.minScale > 0.1 && geomStd.minScale < 0.25)
 
 const geomSmall = coverGeomMod.computeMorphCoverGeometry(320, 540, 24)
-assert.ok(geomSmall.expanded.size >= 160 && geomSmall.expanded.size <= 268)
-assert.ok(geomSmall.coverAreaHeight >= 180)
+assert.equal(geomSmall.expanded.size, 156)
+assert.equal(geomSmall.coverAreaHeight, 172)
+
+const geomCompact = coverGeomMod.computeMorphCoverGeometry(360, 460, 24)
+assert.equal(geomCompact.collapsed.top, 460 - 14 - 58 + (58 - 40) / 2)
+assert.equal(geomCompact.expanded.size, 76)
+assert.deepEqual([479, 480].map(h => coverGeomMod.computeMorphCoverGeometry(360, h, 24).expanded.size), [95, 96])
 
 // Stage 1 TSX/TS syntax & architecture checks.
 for (const file of [
@@ -347,7 +354,14 @@ for (const file of [
   'src/screens/Home/Vertical/index.tsx',
   'src/screens/Home/Horizontal/Aside.tsx',
   'src/screens/Home/Views/LocalMusic/index.tsx',
+  'src/screens/Home/Views/DailyRec/index.tsx',
+  'src/screens/Home/Views/Setting/settings/Basic/IsHideStatusBar.tsx',
+  'src/screens/Home/Views/Setting/settings/Basic/index.tsx',
+  'src/screens/Home/Views/Setting/settings/Theme/CustomBg.tsx',
   'src/screens/Home/Views/Setting/settings/Player/PlayDetailShortcuts.tsx',
+  'src/components/PageContent.tsx',
+  'src/components/SizeView.tsx',
+  'src/components/common/StatusBar.tsx',
   'src/components/player/PlayerBar/index.tsx',
   'src/screens/PlayDetail/shortcuts.ts',
   'src/screens/PlayDetail/coverGeometry.ts',
@@ -368,6 +382,16 @@ for (const file of [
   assert.equal((out.diagnostics || []).length, 0, `TSX diagnostics in ${file}`)
 }
 const queueSheetSrc = fs.readFileSync('src/screens/PlayDetail/Vertical/QueueSheet.tsx', 'utf8')
+assert.match(queueSheetSrc, /row: \{\s*height: 56,[^}]*marginBottom: 4,/)
+assert.match(queueSheetSrc, /listContent: \{\s*paddingTop: 4,/)
+// 390×844 @3x，字号倍率 1.2。每个尺寸分别取整后再乘倍率。
+const { getItemLayout } = load(
+  'const styles = { row: { height: 57 * 1.2, marginBottom: 4.8 }, listContent: { paddingTop: 4.8 } }\n' +
+    'export ' + queueSheetSrc.match(/function getItemLayout[\s\S]*?\n\}/)[0],
+)
+const step = 57 * 1.2 + 4.8
+assert.deepEqual(getItemLayout(null, 100), { length: step, offset: 4.8 + step * 100, index: 100 })
+
 assert.ok(queueSheetSrc.includes('listId === LIST_IDS.TEMP'))
 assert.ok(queueSheetSrc.includes('myListMusicUpdate'))
 assert.ok(queueSheetSrc.includes('clearTempPlayeList()'))
@@ -390,15 +414,19 @@ assert.ok(homeVerticalSrc.includes('registerHomeOverlayHandlers'))
 const morphSheetSrc = fs.readFileSync('src/screens/Home/Vertical/MorphingPlayerSheet.tsx', 'utf8')
 assert.ok(morphSheetSrc.includes('<MorphClip'))
 assert.ok(morphSheetSrc.includes('overlayMode'))
+assert.ok(morphSheetSrc.includes('overlayOwnsStatusBar={player.ownsStatusBar}'))
 assert.ok(morphSheetSrc.includes('computeMorphCoverGeometry'))
 assert.ok(morphSheetSrc.includes('transition="none"'))
-assert.ok(morphSheetSrc.includes("pointerEvents={keyboardHidden ? 'none' : 'box-none'}"))
+assert.match(morphSheetSrc, /<GestureHost\s+collapsable=\{false\}/)
+for (const layer of ['gestureHost', 'morphClip', 'playDetail', 'mini']) {
+  assert.ok(morphSheetSrc.includes(`pointerEvents={pointerEvents.${layer}}`))
+}
 assert.ok(morphSheetSrc.includes('StyleSheet.create('))
 assert.equal(morphSheetSrc.includes('createStyle('), false, 'MorphingPlayerSheet must use raw dp StyleSheet.create to match MorphClipView')
 assert.ok(morphSheetSrc.includes('coverBorderRadius'))
 assert.ok(morphSheetSrc.includes('coverElevation'))
 assert.ok(morphSheetSrc.includes('MiniPlayerBar'))
-assert.ok(morphSheetSrc.includes('{!playerOpen && !keyboardHidden ? <MiniCapsuleProgressBar /> : null}'))
+assert.ok(morphSheetSrc.includes("pointerEvents === 'auto' ? <MiniCapsuleProgressBar /> : null"))
 
 const pushDrawerSrc = fs.readFileSync('src/screens/Home/Vertical/PushDrawer.tsx', 'utf8')
 assert.ok(pushDrawerSrc.includes('translateX'))
@@ -411,8 +439,10 @@ assert.ok(playDetailVerticalSrc.includes('onMoveShouldSetPanResponderCapture'))
 assert.ok(playDetailVerticalSrc.includes("gestureModeRef.current = 'queue'"))
 assert.ok(playDetailVerticalSrc.includes("gestureModeRef.current = 'dismiss'"))
 assert.ok(playDetailVerticalSrc.includes('queueTrackY'))
-assert.ok(playDetailVerticalSrc.includes('Navigation.mergeOptions(componentId'))
-assert.ok(playDetailVerticalSrc.includes('registerComponentDidAppearListener'))
+const runtimeSrc = fs.readFileSync('src/navigation/screenRuntime.ts', 'utf8')
+assert.ok(fs.readFileSync('src/components/common/StatusBar.tsx', 'utf8').includes('Navigation.mergeOptions(componentId'))
+assert.ok(runtimeSrc.includes('registerComponentDidAppearListener'))
+assert.ok(playDetailVerticalSrc.includes('usePlayerWindow(componentId'))
 assert.ok(playDetailVerticalSrc.includes('resolveVisiblePlayDetailShortcuts'))
 assert.ok(playDetailVerticalSrc.includes('styles.purePlayBtn'))
 assert.equal(playDetailVerticalSrc.includes('borderRadius: cardRadius'), false)
@@ -421,6 +451,27 @@ assert.equal(playDetailVerticalSrc.includes('componentIds.comment'), false)
 assert.equal(playDetailVerticalSrc.includes('<RNStatusBar'), false)
 
 const lyricSrc = fs.readFileSync('src/screens/PlayDetail/Vertical/Lyric.tsx', 'utf8')
+const sliderSrc = fs.readFileSync(
+  'src/screens/PlayDetail/components/SettingPopup/settings/SettingLrcFontSize.tsx', 'utf8',
+)
+assert.ok(sliderSrc.includes("minimumValue={direction === 'vertical' ? 120 : 100}"))
+assert.ok(lyricSrc.includes('Math.max(120, Math.min(newSize, 300))'))
+assert.ok(lyricSrc.includes('Math.max(lrcFontSize / 10, 12)'))
+
+const { getScrollTarget } = load('export ' + lyricSrc.match(/function getScrollTarget[\s\S]*?\n\}/)[0])
+assert.equal(getScrollTarget([40, 60, 80], 1, 100, 300), 50)
+assert.equal(getScrollTarget([40, , 80], 2, 100, 300), null)
+assert.equal(getScrollTarget([40, NaN], 1, 100, 300), null)
+assert.equal(getScrollTarget([40], 0, 100, NaN), null)
+
+const pageSrc = fs.readFileSync('src/components/PageContent.tsx', 'utf8')
+const { getMaskStyle } = load('export ' + pageSrc.match(/function getMaskStyle[\s\S]*?\n\}/)[0])
+for (const color of ['#abc', '#aabbcc', 'rgb(170, 187, 204)']) {
+  assert.deepEqual(getMaskStyle(color, 0.5), { backgroundColor: 'rgba(170, 187, 204, 0.5)' })
+}
+assert.deepEqual(getMaskStyle('rgba(1, 2, 3, 0.5)', 0.5), { backgroundColor: 'rgba(1, 2, 3, 0.25)' })
+assert.deepEqual(getMaskStyle('white', 0.5), { backgroundColor: 'white', opacity: 0.5 })
+
 assert.ok(lyricSrc.includes('OpticalBlur'))
 assert.equal(lyricSrc.includes('textShadowRadius'), false)
 
@@ -498,6 +549,34 @@ assert.ok(frostedJava.includes('RenderEffect.createBlurEffect'))
 assert.ok(frostedJava.includes('if (sIsCapturingBackdrop) return;'))
 assert.ok(frostedJava.includes('public void setPaused('))
 assert.ok(frostedJava.includes('view instanceof MorphClipView'))
+assert.ok(frostedJava.includes('getSoftwareThumb('))
+assert.ok(frostedJava.includes('sHardwareThumbCache'))
+
+const mainActivityJava = fs.readFileSync('android/app/src/main/java/com/lxnetease/music/mobile/MainActivity.java', 'utf8')
+assert.ok(mainActivityJava.includes('applyStatusBarHidden('))
+assert.doesNotMatch(mainActivityJava, /setDecorFitsSystemWindows/)
+assert.match(mainActivityJava, /if \(hidden && Build\.VERSION[\s\S]*?LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES/)
+assert.match(mainActivityJava, /if \(hidden\) \{\s*controller\.setSystemBarsBehavior\(\s*WindowInsetsControllerCompat\.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE[\s\S]*?controller\.hide\([^;]+;\s*\} else \{\s*controller\.show\(WindowInsetsCompat\.Type\.statusBars\(\)\);/)
+assert.ok(mainActivityJava.includes('onWindowFocusChanged('))
+
+const utilsModuleJava = fs.readFileSync('android/app/src/main/java/com/lxnetease/music/mobile/utils/UtilsModule.java', 'utf8')
+assert.ok(utilsModuleJava.includes('setImmersiveStatusBar('))
+assert.ok(utilsModuleJava.includes('pickBackgroundImage('))
+assert.ok(utilsModuleJava.includes('MediaStore.ACTION_PICK_IMAGES'))
+const copyBg = utilsModuleJava.slice(utilsModuleJava.indexOf('private void copyPickedBackground'))
+const beforeRename = copyBg.slice(0, copyBg.indexOf('tempFile.renameTo(targetFile)'))
+assert.match(beforeRename, /out\.flush\(\)[\s\S]*?options\.inJustDecodeBounds = true;\s*BitmapFactory\.decodeFile\(tempFile\.getAbsolutePath\(\), options\)/)
+assert.match(beforeRename, /if \(options\.outWidth <= 0 \|\| options\.outHeight <= 0\) \{\s*promise\.reject\("INVALID_IMAGE", "所选文件不是有效的图片格式"\);\s*return;/)
+assert.doesNotMatch(beforeRename, /promise\.resolve/)
+assert.match(copyBg, /finally \{[\s\S]*?tempFile\.delete\(\)/)
+
+const customBgSrc = fs.readFileSync('src/screens/Home/Views/Setting/settings/Theme/CustomBg.tsx', 'utf8')
+assert.ok(customBgSrc.includes('pickBackgroundImage'))
+
+// 批次 A 的歌单右划保护已扩大到整个日推，两个子页及详情都不允许拉出抽屉。
+assert.ok(homeVerticalSrc.includes('canStartDrawerGesture('))
+assert.ok(homeVerticalSrc.includes("hasPageBg ? 'transparent' : theme['c-main-background']"))
+assert.ok(pushDrawerSrc.includes('transparentBg'))
 
 const frostedManagerJava = fs.readFileSync('android/app/src/main/java/com/lxnetease/music/mobile/utils/FrostedGlassViewManager.java', 'utf8')
 assert.ok(frostedManagerJava.includes('setCustomPointerEvents('))
@@ -517,20 +596,19 @@ assert.equal(opticalBlurManagerJava.includes('view.setPointerEvents('), false, '
 
 // Review regression checks (H3, H4, M1, M2, M4, M5, M6, R-H2, R-M1).
 const settingIndexSrc = fs.readFileSync('src/screens/Home/Views/Setting/index.tsx', 'utf8')
-assert.ok(settingIndexSrc.includes('handleHomeOverlayBackPress()'))
+assert.ok(settingIndexSrc.includes('useHomeBack('))
 const localMusicSrc = fs.readFileSync('src/screens/Home/Views/LocalMusic/index.tsx', 'utf8')
-assert.ok(localMusicSrc.includes('handleHomeOverlayBackPress()'))
+assert.ok(localMusicSrc.includes('useHomeBack('))
 assert.ok(localMusicSrc.indexOf('styles.groupHeader') < localMusicSrc.indexOf('styles.listStage'))
-assert.ok(homeVerticalSrc.includes('if (!finished || token !== expandAnimTokenRef.current) return'))
 assert.ok(homeVerticalSrc.includes('componentId={componentId}'))
-assert.ok(homeVerticalSrc.includes('suppressStatusBar={playerOpen}'))
-assert.ok(homeVerticalSrc.includes('paused={(!drawerOpen && !drawerDragging) || pauseHomeGlass}'))
-assert.ok(homeVerticalSrc.includes('setOpenQueueSignal(0)'))
-assert.ok(homeVerticalSrc.includes('onOverlayDismissCancel={handleOverlayDismissCancel}'))
-assert.ok(homeVerticalSrc.includes('if (overlayActiveRef.current) return false'))
-assert.ok(homeVerticalSrc.includes("if (navId === 'nav_setting') return false"))
-assert.ok(homeVerticalSrc.includes("BackHandler.addEventListener('hardwareBackPress'"))
-assert.ok(queueSheetSrc.includes('scaleSizeH(60)'))
+assert.ok(homeVerticalSrc.includes('paused={pauseDrawerGlass}'))
+assert.ok(homeVerticalSrc.includes('presentation={presentation}'))
+assert.ok(morphSheetSrc.includes('player.terminateDrag(handle)'))
+assert.ok(playDetailVerticalSrc.includes('!overlayMode && gs.dy > 0'))
+assert.equal(homeVerticalSrc.includes('BackHandler.addEventListener'), false)
+const homeRootSrc = fs.readFileSync('src/screens/Home/index.tsx', 'utf8')
+assert.ok(homeRootSrc.includes("BackHandler.addEventListener('hardwareBackPress'"))
+assert.ok(homeRootSrc.includes('useLayoutEffect(() => registerHomeRoot(componentId)'))
 assert.ok(queueSheetSrc.includes('removingRef'))
 
 assert.ok(playDetailVerticalSrc.includes('useRef(0)'))
@@ -555,4 +633,550 @@ const coreThemeSrc = fs.readFileSync('src/core/theme.ts', 'utf8')
 assert.ok(coreThemeSrc.includes("'theme.darkId': id"))
 assert.ok(coreThemeSrc.includes("'common.isAutoTheme': false"))
 
-console.log('Stage 1 navigation, frosted glass, shortcuts & PlayDetail tests passed')
+// 批次 B：直接驱动生产控制器，原生读取与动画完成可独立、乱序送达。
+const presentationMod = load(fs.readFileSync('src/screens/PlayDetail/presentation.ts', 'utf8'))
+const { createPresentation, PAGE_COVER, PAGE_LYRIC } = presentationMod
+const { createPlayerOverlay, derivePlayerView } = load(
+  fs.readFileSync('src/screens/Home/Vertical/playerOverlay.ts', 'utf8'),
+  { '../../PlayDetail/presentation': presentationMod },
+)
+const { createDrawerMotion, deriveDrawerView } = load(
+  fs.readFileSync('src/screens/Home/Vertical/drawerMotion.ts', 'utf8'),
+)
+const { canStartDrawerGesture } = load(fs.readFileSync('src/screens/Home/homeGesture.ts', 'utf8'), {
+  './tabs': tabs,
+  '../PlayDetail/coverGeometry': coverGeomMod,
+})
+const { createHomeBack } = load(fs.readFileSync('src/screens/Home/homeBack.ts', 'utf8'), {
+  './tabs': tabs,
+})
+const windowPolicy = load(
+  fs.readFileSync('src/navigation/windowPolicy.ts', 'utf8'),
+  { '../screens/PlayDetail/presentation': presentationMod },
+)
+
+const { shouldKeepScreenAwake, createStatusBarScheduler } = windowPolicy
+
+function motion() {
+  const reads = []
+  const writes = []
+  const animations = []
+  let running
+  const driver = {
+    stopAnimation(read) {
+      running?.(false)
+      running = null
+      if (read) reads.push(read)
+    },
+    setValue(value) { writes.push(value) },
+    animate(to, ...args) {
+      running = args.pop()
+      animations.push({ to, done: running })
+    },
+  }
+  return { reads, writes, animations, driver }
+}
+function playerCase() {
+  const m = motion()
+  return { ...m, player: createPlayerOverlay(m.driver, () => 500, () => {}) }
+}
+
+{
+  const { player, animations, writes } = playerCase()
+  player.open()
+  animations[0].done(true)
+  const hand = player.startDrag('dismiss')
+  player.moveDrag(hand, 100)
+  assert.equal(writes.at(-1), 0.8)
+  player.close()
+  const ids = [player.animToken, player.dragSession]
+  player.moveDrag(hand, 0)
+  player.cancelDrag(hand)
+  player.releaseDrag(hand, 0, -1)
+  player.terminateDrag(hand)
+  assert.deepEqual([player.animToken, player.dragSession], ids)
+  assert.deepEqual(writes, [0.8])
+  assert.equal(animations.length, 2)
+  animations[1].done(true)
+  assert.equal(player.phase, 'closed')
+  assert.equal(player.lastProgress, 0)
+}
+
+{
+  const { player, animations, writes } = playerCase()
+  player.open()
+  animations[0].done(false)
+  assert.equal(player.phase, 'open')
+  assert.equal(player.lastProgress, 1)
+  assert.deepEqual(writes, [1])
+
+  const m = motion()
+  const drawer = createDrawerMotion(200, m.driver, () => {})
+  drawer.open()
+  m.animations[0].done(false)
+  assert.equal(drawer.phase, 'open')
+  assert.deepEqual(m.writes, [200])
+}
+
+for (const [opening, progress, dy] of [[true, 0.2, 2], [false, 0.75, -2]]) {
+  const { player, animations, reads } = playerCase()
+  player.open()
+  if (!opening) {
+    animations[0].done(true)
+    player.close()
+  }
+  const hand = player.startDrag('interrupt')
+  player.releaseDrag(hand, dy, 0)
+  reads[0](progress)
+  assert.equal(animations.at(-1).to, opening ? 1 : 0)
+}
+
+for (const opening of [true, false]) {
+  const { player, animations, reads, writes } = playerCase()
+  player.open()
+  if (!opening) {
+    animations[0].done(true)
+    player.close()
+  }
+  const old = animations.at(-1)
+  const hand = player.startDrag('interrupt')
+  assert.ok(hand)
+  old.done(true)
+  assert.equal(player.phase, opening ? 'dragOpening' : 'dragClosing')
+  const dy = opening ? 125 : -125
+  player.moveDrag(hand, dy)
+  assert.deepEqual(writes, [])
+  reads[0](opening ? 0.625 : 0.375)
+  assert.deepEqual(writes, [opening ? 0.375 : 0.625])
+  player.releaseDrag(hand, dy, 0)
+  assert.equal(animations.at(-1).to, opening ? 0 : 1)
+  animations.at(-1).done(true)
+  assert.equal(player.phase, opening ? 'closed' : 'open')
+}
+
+{
+  const { player, animations, reads, writes } = playerCase()
+  player.open()
+  player.observe(0.75)
+  const hand = player.startDrag('interrupt')
+  player.moveDrag(hand, 10)
+  player.releaseDrag(hand, 125, 0.5)
+  assert.equal(player.animToken, hand.token + 1)
+  assert.equal(player.dragSession, hand.session + 1)
+  player.terminateDrag(hand)
+  player.moveDrag(hand, 300)
+  assert.deepEqual(writes, [])
+  reads[0](NaN)
+  assert.deepEqual(writes, [0.5])
+  assert.equal(player.phase, 'closing')
+  const next = player.startDrag('interrupt')
+  player.releaseDrag(next, 30, -0.5)
+  player.close()
+  reads[1](0.8)
+  assert.deepEqual(writes, [0.5])
+  reads[2](0.4)
+  assert.equal(player.phase, 'closing')
+  const last = player.startDrag('interrupt')
+  player.dispose()
+  reads[3](0.2)
+  animations.forEach(animation => animation.done(true))
+  player.releaseDrag(last, -300, -1)
+  player.open()
+  assert.equal(player.phase, 'disposed')
+  assert.deepEqual(writes, [0.5])
+}
+{
+  const { player, animations } = playerCase()
+  const mini = player.startDrag('mini')
+  player.moveDrag(mini, -300)
+  player.terminateDrag(mini)
+  assert.equal(player.phase, 'closing')
+  animations.at(-1).done(true)
+  player.releaseDrag(player.startDrag('mini'), -71, 0)
+  assert.equal(player.phase, 'opening')
+  animations.at(-1).done(true)
+  player.releaseDrag(player.startDrag('dismiss'), 80, 0.42)
+  assert.equal(player.phase, 'opening')
+  animations.at(-1).done(true)
+  player.releaseDrag(player.startDrag('dismiss'), 81, 0)
+  assert.equal(player.phase, 'closing')
+}
+
+for (const [phase, keyboard, gestureHost, morphClip, playDetail, mini] of [
+  ['closed', false, 'box-none', 'box-none', 'none', 'auto'],
+  ['closed', true, 'box-none', 'none', 'none', 'none'],
+  ...['dragOpening', 'opening', 'dragClosing', 'closing'].map(phase =>
+    [phase, false, 'auto', 'none', 'none', 'none']),
+  ['open', false, 'box-none', 'auto', 'auto', 'none'],
+  ['disposed', false, 'none', 'none', 'none', 'none'],
+]) {
+  const view = derivePlayerView(phase, keyboard, true, { pageIndex: PAGE_COVER, queuePhase: 'hidden' })
+  assert.deepEqual(view.pointerEvents, { gestureHost, morphClip, playDetail, mini }, phase)
+  assert.equal(view.mountPlayDetail, phase !== 'closed' && phase !== 'disposed')
+  assert.equal(view.pauseHomeGlass, view.mountPlayDetail)
+  assert.equal(view.showSharedCover, gestureHost === 'auto')
+  assert.equal(view.allowDrawerGesture, phase === 'closed')
+}
+
+for (const [x, dx, expected] of [[86, -20, 66], [122, 15, 137]]) {
+  const { driver, reads, writes, animations } = motion()
+  const drawer = createDrawerMotion(200, driver, () => {})
+  drawer.open()
+  if (dx > 0) {
+    animations[0].done(true)
+    drawer.close()
+  }
+  const session = drawer.startDrag()
+  drawer.moveDrag(session, dx)
+  assert.deepEqual(writes, [])
+  if (dx < 0) drawer.releaseDrag(session, dx, 0)
+  reads[0](x)
+  assert.deepEqual(writes, [expected])
+  if (dx > 0) drawer.releaseDrag(session, dx, 0)
+  animations.at(-1).done(true)
+  assert.equal(drawer.phase, dx > 0 ? 'open' : 'closed')
+}
+
+for (const action of ['terminate', 'close', 'resize', 'dispose']) {
+  const { driver, reads, writes, animations } = motion()
+  const drawer = createDrawerMotion(200, driver, () => {})
+  drawer.open()
+  const session = drawer.startDrag()
+  drawer.moveDrag(session, -20)
+  if (action === 'terminate') drawer.terminateDrag(session)
+  if (action === 'close') drawer.close()
+  if (action === 'resize') drawer.resize(180)
+  if (action === 'dispose') drawer.dispose()
+  reads[0](86)
+  drawer.releaseDrag(session, -50, -1)
+  animations.forEach(animation => animation.done(true))
+  assert.deepEqual(writes, action === 'resize' ? [180] : [])
+  assert.equal(drawer.phase, { terminate: 'open', close: 'closed', resize: 'open', dispose: 'disposed' }[action])
+}
+for (const phase of ['closed', 'opening', 'dragging', 'open', 'closing', 'disposed']) {
+  const view = deriveDrawerView(phase, false)
+  assert.equal(view.mountMask, !['closed', 'disposed'].includes(phase))
+  assert.equal(view.dismissible, ['open', 'opening'].includes(phase))
+  assert.equal(view.menuEnabled, phase === 'open')
+  assert.equal(view.pauseDrawerGlass, phase === 'closed')
+  assert.equal(deriveDrawerView(phase, true).pauseDrawerGlass, true)
+}
+
+const dailySrc = fs.readFileSync('src/screens/Home/Views/DailyRec/index.tsx', 'utf8')
+assert.match(dailySrc, /<PagerView[\s\S]*?scrollEnabled=\{true\}/)
+assert.doesNotMatch(dailySrc, /[Pp]anResponder|visibleNavs|common\.homePageScroll|setNavActiveId/)
+const swipe = {
+  playerPhase: 'closed', drawerPhase: 'closed', navId: 'nav_songlist', touches: 1,
+  x: 40, y: 300, dx: 25, dy: 3, height: 800, headerBottom: 78,
+}
+assert.equal(canStartDrawerGesture(swipe), true)
+for (const changes of [
+  { x: 24 }, { y: 180 }, { y: 740 }, { touches: 2 }, { dx: -15 }, { dy: 30 },
+  { navId: 'nav_search' }, { navId: 'nav_setting' }, { playerPhase: 'closing' },
+  ...[25, 48, 72, 220].map(x => ({ navId: 'nav_daily_rec', x })),
+]) assert.equal(canStartDrawerGesture({ ...swipe, ...changes }), false)
+for (const drawerPhase of ['open', 'opening']) {
+  const close = { ...swipe, drawerPhase, dx: -25 }
+  for (const changes of [
+    { navId: 'nav_daily_rec' }, { navId: 'nav_setting' }, { navId: 'nav_search' }, { y: 30 }, { y: 770 },
+  ]) assert.equal(canStartDrawerGesture({ ...close, ...changes }), true)
+  for (const changes of [{ touches: 2 }, { dx: -12 }, { dy: 30 }, { dx: 25 }, { playerPhase: 'open' }]) {
+    assert.equal(canStartDrawerGesture({ ...close, ...changes }), false)
+  }
+}
+assert.equal(canStartDrawerGesture({ ...swipe, drawerPhase: 'closing' }), true)
+
+for (const file of [
+  'Views/DailyRec/index', 'Views/MyPlaylist/index', 'Views/SongList/Content', 'Views/Search/index',
+  'Tabs/LikedSongsView', 'Views/LocalMusic/index', 'Tabs/DownloadPanel', 'Views/Setting/index',
+]) {
+  const source = fs.readFileSync('src/screens/Home/' + file + '.tsx', 'utf8')
+  assert.match(source, /useHomeBack\(/)
+  assert.doesNotMatch(source, /BackHandler/)
+}
+assert.doesNotMatch(fs.readFileSync('src/screens/SonglistDetail/index.tsx', 'utf8'), /BackHandler/)
+
+{
+  const router = createHomeBack()
+  const calls = []
+  const presentation = createPresentation(PAGE_LYRIC)
+  const player = { phase: 'open', close: () => calls.push('player') }
+  const drawer = { phase: 'open', close: () => calls.push('drawer') }
+  const request = {
+    homeFocused: true, navId: 'nav_search', lastNavId: 'nav_top',
+    layers: { player, drawer, presentation }, navigate: id => calls.push(id),
+    prompt: () => calls.push('prompt'), exit: () => calls.push('exit'),
+  }
+  const hidden = ['nav_daily_rec', 'nav_my_playlist', 'nav_liked_songs', 'nav_download']
+  const unregister = router.register('nav_search', true, () => calls.push('detail'))
+  for (const id of hidden.reverse()) router.register(id, false, () => calls.push(id))
+  const closeQueue = router.registerQueue(() => calls.push('horizontal queue'))
+  router.dispatch({ ...request, layers: null })
+  assert.deepEqual(calls.splice(0), ['horizontal queue'])
+  closeQueue()
+  presentation.reset(PAGE_LYRIC, true)
+  assert.equal(router.dispatch({ ...request, homeFocused: false }), false)
+  assert.equal(presentation.getSnapshot().queuePhase, 'shown')
+  router.dispatch(request)
+  assert.equal(presentation.getSnapshot().queuePhase, 'hiding')
+  router.dispatch(request)
+  presentation.finishQueueAnimation(presentation.getSnapshot())
+  presentation.startQueueDrag(true)
+  router.dispatch(request)
+  assert.equal(presentation.getSnapshot().queuePhase, 'hiding')
+  presentation.setQueue(true)
+  router.dispatch(request)
+  assert.equal(presentation.getSnapshot().queuePhase, 'hiding')
+  presentation.reset(PAGE_COVER, true)
+  presentation.startQueueDrag(false)
+  router.dispatch(request)
+  const hiding = presentation.getSnapshot()
+  assert.equal(hiding.queuePhase, 'hiding')
+  router.dispatch(request)
+  assert.equal(presentation.getSnapshot(), hiding)
+  assert.deepEqual(calls, [])
+  presentation.reset(PAGE_COVER, false)
+  for (player.phase of ['open', 'opening', 'dragOpening', 'dragClosing', 'closing']) router.dispatch(request)
+  assert.deepEqual(calls.splice(0), Array(4).fill('player'))
+  player.phase = 'closed'
+  for (drawer.phase of ['open', 'opening', 'dragging', 'closing']) router.dispatch(request)
+  assert.deepEqual(calls.splice(0), Array(3).fill('drawer'))
+  drawer.phase = 'closed'
+  router.dispatch(request)
+  unregister()
+  router.dispatch(request)
+  assert.deepEqual(calls.splice(0), ['detail', 'nav_top'])
+  for (const id of hidden) {
+    const back = createHomeBack()
+    back.register('nav_top', true, () => calls.push('top'))
+    back.register(id, false, () => calls.push(id))
+    back.dispatch({ ...request, navId: id })
+    const remove = back.register(id, true, () => calls.push(id))
+    back.dispatch({ ...request, navId: id })
+    remove()
+    back.dispatch({ ...request, navId: 'nav_top' })
+    assert.deepEqual(calls.splice(0), ['prompt', id, 'top'])
+  }
+  const primary = { ...request, navId: 'nav_top' }
+  router.dispatch(primary, 100)
+  router.dispatch(primary, 2100)
+  router.dispatch(primary, 4099)
+  assert.deepEqual(calls, ['prompt', 'prompt', 'exit'])
+}
+
+// 运行队列动画的完成回调，旧快照不得覆盖新手势。
+{
+  const presentation = createPresentation(PAGE_COVER)
+  const writes = []
+  const queueTrackY = { setValue: y => writes.push(y) }
+  const callback = playDetailVerticalSrc.match(/animation\.start\((\(\{ finished \}\) => \{[^}]*finishQueueAnimation\(snapshot\)\s*\})\)/)[1]
+  const done = new Function('presentation', 'snapshot', 'queueTrackY', 'toValue', 'return ' + callback)
+  presentation.setQueue(true)
+  const showing = done(presentation, presentation.getSnapshot(), queueTrackY, -800)
+  presentation.handleQueueBack()
+  showing({ finished: false })
+  assert.deepEqual(writes, [])
+  const hiding = done(presentation, presentation.getSnapshot(), queueTrackY, 0)
+  hiding({ finished: false })
+  assert.deepEqual(writes, [0])
+  assert.equal(presentation.getSnapshot().queuePhase, 'hidden')
+}
+
+{
+  const names = load(fs.readFileSync('src/navigation/screenNames.ts', 'utf8'))
+  const subscription = { remove() {} }
+  let appear, disappear, appState, current, owner
+  const events = {
+    registerComponentDidAppearListener(fn) { appear = fn; return subscription },
+    registerComponentDidDisappearListener(fn) { disappear = fn; return subscription },
+  }
+  const runtime = load("const global = require('appGlobal')\n" + runtimeSrc, {
+    appGlobal: { state_event: new (require('node:events').EventEmitter)() },
+    react: { useMemo: fn => owner ??= fn(), useLayoutEffect: fn => fn() },
+    'react-native': { AppState: {
+      currentState: 'active',
+      addEventListener(_, fn) { appState = fn; return subscription },
+    } },
+    'react-native-navigation': { Navigation: { events: () => events } },
+    '@/components/common/StatusBar': {},
+    '@/store/setting/state': { default: { setting: {} } },
+    '@/store/theme/state': { default: { theme: { isDark: false } } },
+    './screenNames': names,
+    './windowPolicy': {
+      ...windowPolicy,
+      createStatusBarScheduler: () => ({ update(next) { current = next }, dispose() {} }),
+    },
+  })
+  const stop = runtime.initScreenRuntime()
+  const unmount = runtime.registerHomeRoot('home')
+  assert.equal(runtime.isScreenFocused('home'), true)
+  const home = { componentType: 'Component', componentId: 'home', componentName: names.HOME_SCREEN }
+  const modal = { ...home, componentId: 'modal', componentName: names.PACT_MODAL }
+  appear(home)
+  appear(modal)
+  appState('background')
+  disappear(home)
+  disappear(modal)
+  appState('active')
+  appear(modal)
+  appear(home)
+  assert.equal(runtime.isScreenFocused('home'), false)
+  assert.equal(current.owner.componentId, 'modal')
+  disappear(modal)
+  assert.equal(runtime.isScreenFocused('home'), true)
+
+  const { player, animations } = playerCase()
+  function checkWindow(surface, dark) {
+    runtime.usePlayerWindow('home', {
+      mode: 'overlay', overlayPhase: player.phase, overlayOwnsStatusBar: player.ownsStatusBar,
+      pageIndex: PAGE_COVER, queuePhase: 'hidden', standaloneDismissing: false,
+    }, true)
+    assert.equal(current.owner.surface, surface, player.phase)
+    assert.equal(current.isDark, dark, player.phase)
+  }
+  const hand = player.startDrag('mini')
+  checkWindow('home', false)
+  player.releaseDrag(hand, -100, 0)
+  checkWindow('home', false)
+  animations.at(-1).done(true)
+  checkWindow('player', true)
+  player.close()
+  checkWindow('player', true)
+  animations.at(-1).done(true)
+  checkWindow('home', false)
+  unmount()
+  assert.equal(runtime.isScreenFocused('home'), false)
+  stop()
+}
+
+{
+  const presentation = createPresentation(PAGE_LYRIC)
+  const awake = (extra = {}) => shouldKeepScreenAwake({
+    appActive: true, screenFocused: true, isCurrentOwner: true, mode: 'overlay',
+    overlayPhase: 'open', standaloneDismissing: false, ...presentation.getSnapshot(), ...extra,
+  })
+  assert.equal(awake(), true)
+  presentation.reset(PAGE_LYRIC, true)
+  assert.equal(awake(), false)
+  assert.equal(awake({ appActive: false }), false)
+  assert.equal(awake({ appActive: true }), false)
+  presentation.setQueue(false)
+  const old = presentation.getSnapshot()
+  assert.equal(awake(), false)
+  presentation.setQueue(true)
+  presentation.finishQueueAnimation(old)
+  assert.equal(presentation.getSnapshot().queuePhase, 'showing')
+  assert.equal(awake(), false)
+  presentation.setQueue(false)
+  presentation.finishQueueAnimation(presentation.getSnapshot())
+  assert.equal(awake(), true)
+  for (const changes of [
+    { pageIndex: PAGE_COVER }, { overlayPhase: 'opening' }, { screenFocused: false },
+    { appActive: false }, { isCurrentOwner: false }, { standaloneDismissing: true },
+    { queuePhase: 'dragShowing' }, { queuePhase: 'dragHiding' },
+  ]) assert.equal(awake(changes), false)
+  assert.equal(awake({ mode: 'standalone', overlayPhase: undefined }), true)
+  assert.equal(awake({ mode: 'horizontal', pageIndex: PAGE_COVER }), true)
+}
+
+{
+  const frames = []
+  const cancelled = []
+  const native = []
+  const policies = []
+  const status = createStatusBarScheduler({
+    apply: (id, policy) => policies.push(policy),
+    setImmersiveStatusBar: hidden => native.push(hidden),
+    requestFrame: fn => frames.push(fn) - 1,
+    cancelFrame: id => cancelled.push(id),
+  })
+  const owner = { componentId: 'same', surface: 'home', instance: 1 }
+  const initial = { owner, appActive: true, focused: true, hide: true, isDark: false }
+  status.update(initial)
+  status.update({ ...initial, hide: false })
+  frames[0]()
+  assert.deepEqual(native, [true, false])
+  assert.deepEqual(cancelled, [0])
+  assert.equal(policies.at(-1).visible, true)
+  status.update(initial)
+  status.update({ ...initial, owner: { ...owner, surface: 'player' }, isDark: true })
+  frames[1]()
+  assert.deepEqual(native, [true, false, true, true])
+  assert.equal(policies.at(-1).style, 'light')
+  frames[2]()
+  assert.equal(native.length, 5)
+  for (const change of [{ appActive: false }, { focused: false }, { owner: null }]) {
+    status.update(initial)
+    const stale = frames.at(-1)
+    status.update({ ...initial, ...change })
+    const count = native.length
+    stale()
+    assert.equal(native.length, count)
+  }
+  status.update(initial)
+  status.dispose()
+  const count = native.length
+  frames.at(-1)()
+  assert.equal(native.length, count)
+}
+
+async function checkBufferResume() {
+  const State = { Paused: 'paused', Playing: 'playing', Buffering: 'buffering' }
+  let buffered = 20
+  let onState, progress, cleanup
+  const timers = new Set()
+  const source = fs.readFileSync('src/plugins/player/hook.ts', 'utf8')
+  const { useBufferProgress } = load("const { setInterval, clearInterval } = require('timers')\n" + source, {
+    timers: {
+      setInterval(fn, ms) {
+        assert.equal(ms, 1000)
+        const timer = { tick: fn }
+        timers.add(timer)
+        return timer
+      },
+      clearInterval: timer => timers.delete(timer),
+    },
+    react: {
+      useState: value => [value, next => { progress = next }],
+      useEffect: fn => { cleanup = fn() },
+    },
+    'react-native-track-player': {
+      State, Event: { PlaybackState: 'state' },
+      default: {
+        getBufferedPosition: async () => buffered,
+        getDuration: async () => 100,
+        getState: async () => State.Paused,
+        addEventListener(_, fn) { onState = fn; return { remove() {} } },
+      },
+    },
+  })
+  useBufferProgress()
+  const flush = () => new Promise(resolve => setImmediate(resolve))
+  await flush()
+  assert.equal(progress, 0.2)
+  onState({ state: State.Buffering })
+  await flush()
+  assert.equal(timers.size, 1)
+  onState({ state: State.Paused })
+  assert.equal(timers.size, 0)
+  buffered = 60
+  onState({ state: State.Playing })
+  await flush()
+  assert.equal(progress, 0.6)
+  onState({ state: State.Playing })
+  await flush()
+  assert.equal(timers.size, 1)
+  buffered = 101
+  await [...timers][0].tick()
+  assert.equal(timers.size, 0)
+  onState({ state: State.Playing })
+  assert.equal(timers.size, 0)
+  cleanup()
+}
+
+checkBufferResume().then(() => {
+  console.log('Navigation, frosted glass, player gestures, back dispatch, window policy & buffer tests passed')
+}).catch(error => {
+  console.error(error)
+  process.exitCode = 1
+})

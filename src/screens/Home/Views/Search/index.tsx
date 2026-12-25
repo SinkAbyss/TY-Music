@@ -1,5 +1,6 @@
+import { useHomeBack } from '@/screens/Home/HomeInteractionContext'
 import { useRef, useEffect, useState, useCallback } from 'react'
-import { type LayoutChangeEvent, View, BackHandler } from 'react-native'
+import { type LayoutChangeEvent, View } from 'react-native'
 import HeaderBar, { type HeaderBarProps, type HeaderBarType } from './HeaderBar'
 import searchState, { type SearchType } from '@/store/search/state'
 import commonState from '@/store/common/state'
@@ -11,7 +12,6 @@ import TipList, { type TipListType } from './TipList'
 import List, { type ListType } from './List'
 import { addHistoryWord, setSearchText as setSearchState } from '@/core/search/search'
 import SonglistDetail from '../../../SonglistDetail'
-import {COMPONENT_IDS} from "@/config/constant.ts"
 
 interface SearchInfo {
   temp_source: LX.OnlineSource
@@ -29,35 +29,12 @@ export default () => {
   const tipSearchTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const wasSearchRef = useRef(commonState.navActiveId === 'nav_search')
   const [selectedList, setSelectedList] = useState<ListInfoItem | null>(null)
-  const selectedListRef = useRef(selectedList)
   const hasOpenedDetailRef = useRef(false)
-  selectedListRef.current = selectedList
 
   const [headerKey, setHeaderKey] = useState(Date.now())
 
-  useEffect(() => {
-    const onBackPress = () => {
-      if (selectedListRef.current) {
-        // 获取状态管理中记录的最后一个（即最顶层）屏幕信息
-        const lastScreen = commonState.componentIds[commonState.componentIds.length - 1]
-
-        // 如果最顶层的屏幕不是 Home 屏幕，则意味着有其他屏幕（如歌手详情页）被 push 到栈顶
-        // 此时不应处理返回事件，应交由 react-native-navigation 默认处理（即 pop 顶层屏幕）
-        if (lastScreen && lastScreen.name !== COMPONENT_IDS.home) {
-          return false
-        }
-
-        // 否则，处理返回事件，关闭当前的歌单详情浮层
-        setSelectedList(null)
-        return true // 消费事件，防止退出应用
-      }
-      return false
-    }
-
-    const subscription = BackHandler.addEventListener('hardwareBackPress', onBackPress)
-
-    return () => subscription.remove()
-  }, [])
+  const closeDetail = useCallback(() => setSelectedList(null), [])
+  useHomeBack(Boolean(selectedList), closeDetail)
 
   useEffect(() => {
     if (selectedList) {
@@ -212,8 +189,7 @@ export default () => {
       <View style={styles.content} onLayout={handleLayout}>
         { selectedList
           ? <SonglistDetail
-            componentId={commonState.componentIds.find(c => c.name === COMPONENT_IDS.home)?.id}
-            info={selectedList} onBack={() => setSelectedList(null)}
+            info={selectedList} onBack={closeDetail} initialScrollToInfo={null}
           />
           : (
             <>

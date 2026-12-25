@@ -1,27 +1,28 @@
 import {
-  forwardRef,
   memo,
   useCallback,
   useEffect,
-  useImperativeHandle,
+  useLayoutEffect,
+  useSyncExternalStore,
   useMemo,
   useRef,
   useState,
 } from 'react'
 import {
   Animated,
-  AppState,
   BackHandler,
   Easing,
   type GestureResponderHandlers,
   PanResponder,
-  StatusBar as RNStatusBar,
   TouchableOpacity,
   View,
 } from 'react-native'
-import { Navigation } from 'react-native-navigation'
+import { isScreenFocused, usePlayerWindow, useScreenActive } from '@/navigation/screenRuntime'
+import { type PlayerPhase } from '@/screens/Home/Vertical/playerOverlay'
+import {
+  createPresentation, PAGE_COVER, PAGE_INFO, PAGE_LYRIC, type PlayerPresentation, type QueuePhase,
+} from '../presentation'
 import { pop, navigations } from '@/navigation'
-import { screenkeepAwake, screenUnkeepAwake } from '@/utils/nativeModules/utils'
 import { useStatusbarHeight } from '@/store/common/hook'
 import { useIsPlay, usePlayMusicInfo, useProgress, useStatusText } from '@/store/player/hook'
 import { useIsWyLiked } from '@/store/user/hook'
@@ -31,7 +32,6 @@ import { useWindowSize } from '@/utils/hooks'
 import { useBufferProgress } from '@/plugins/player'
 import settingState from '@/store/setting/state'
 import playerState from '@/store/player/state'
-import themeState from '@/store/theme/state'
 import commonState from '@/store/common/state'
 import { updateSetting } from '@/core/common'
 import { addListMusics, removeListMusics } from '@/core/list'
@@ -89,30 +89,18 @@ import Lyric from './Lyric'
 import SongInfoPage from './SongInfoPage'
 import QueueSheet from './QueueSheet'
 
-const PAGE_INFO = 0
-const PAGE_COVER = 1
-const PAGE_LYRIC = 2
 const SALT_EASING = Easing.bezier(0.22, 1, 0.36, 1)
-
-export interface PlayDetailVerticalHandle {
-  handleBackPress: () => boolean
-  closeQueue: () => void
-}
 
 export interface PlayDetailVerticalProps {
   componentId: string
   overlayMode?: boolean
-  overlayVisible?: boolean
-  overlayActive?: boolean
+  overlayPhase?: PlayerPhase
+  overlayOwnsStatusBar?: boolean
+  presentation?: PlayerPresentation
   expandProgress?: Animated.Value
   morphCoverActive?: boolean
-  openQueueSignal?: number
-  onOverlayDismissDragStart?: () => void
-  onOverlayDismissDragMove?: (dy: number) => void
-  onOverlayDismissCancel?: () => void
   onRequestCloseOverlay?: (animated?: boolean) => void
-  onPageIndexChange?: (page: number) => void
-  onQueueVisibleChange?: (visible: boolean) => void
+  onOverlayScrubChange?: (dragging: boolean) => void
 }
 
 const LyricPage = memo(({ activeIndex }: { activeIndex: number }) => {
@@ -131,11 +119,16 @@ const InfoPageWrapper = memo(
 )
 
 const CompactLyricPlayer = memo(
-  ({ onScrubStateChange }: { onScrubStateChange: (dragging: boolean) => void }) => {
+  ({
+    buffered,
+    onScrubStateChange,
+  }: {
+    buffered: number
+    onScrubStateChange: (dragging: boolean) => void
+  }) => {
     const palette = usePlayDetailPalette()
     const isPlay = useIsPlay()
     const { maxPlayTimeStr, nowPlayTimeStr, progress, maxPlayTime } = useProgress()
-    const buffered = useBufferProgress()
 
     return (
       <View style={styles.lyricFooter}>
@@ -196,6 +189,7 @@ const CompactLyricPlayer = memo(
 
 const CoverPlayerControls = memo(
   ({
+    buffered,
     componentId,
     musicInfo,
     onOpenQueue,
@@ -204,6 +198,7 @@ const CoverPlayerControls = memo(
     onRunShortcut,
     moreBtnRef,
   }: {
+    buffered: number
     componentId: string
     musicInfo: LX.Music.MusicInfo | null
     onOpenQueue: () => void
@@ -217,7 +212,6 @@ const CoverPlayerControls = memo(
     const isPlay = useIsPlay()
     const statusText = useStatusText()
     const { maxPlayTimeStr, nowPlayTimeStr, progress, maxPlayTime } = useProgress()
-    const buffered = useBufferProgress()
     const { iconName: playModeIcon } = usePlayMode()
     const downloadEnable = useSettingValue('download.enable')
     const desktopLyricEnabled = useSettingValue('desktopLyric.enable')
@@ -471,15 +465,16 @@ const CoverPlayerControls = memo(
 interface StageInternalProps {
   componentId: string
   overlayMode: boolean
-  overlayVisible: boolean
-  isScreenFocused: boolean
+  overlayPhase?: PlayerPhase
+  overlayOwnsStatusBar?: boolean
+  standaloneDismissing: boolean
   expandProgress?: Animated.Value
   morphCoverActive: boolean
   musicInfo: LX.Music.MusicInfo | null
   safeWidth: number
   safeHeight: number
   pageIndex: number
-  queueVisible: boolean
+  queuePhase: QueuePhase
   pagerX: Animated.Value
   queueTrackY: Animated.Value
   rootPanHandlers: GestureResponderHandlers
@@ -500,15 +495,16 @@ const PlayDetailStage = memo(
   ({
     componentId,
     overlayMode,
-    overlayVisible,
-    isScreenFocused,
+    overlayPhase,
+    overlayOwnsStatusBar,
+    standaloneDismissing,
     expandProgress,
     morphCoverActive,
     musicInfo,
     safeWidth,
     safeHeight,
     pageIndex,
-    queueVisible,
+    queuePhase,
     pagerX,
     queueTrackY,
     rootPanHandlers,
@@ -526,6 +522,8 @@ const PlayDetailStage = memo(
   }: StageInternalProps) => {
     const palette = usePlayDetailPalette()
     const statusBarHeight = useStatusbarHeight()
+    const queueVisible = queuePhase !== 'hidden'
+    const buffered = useBufferProgress()
     const coverGeom = useMemo(
       () => computeMorphCoverGeometry(safeWidth, safeHeight, statusBarHeight),
       [safeWidth, safeHeight, statusBarHeight],
@@ -566,21 +564,10 @@ const PlayDetailStage = memo(
       [overlayMode, expandProgress],
     )
 
-    // 在 CoverBackdrop 内部同步状态栏，确保浅色封面自动切深色图标、深色封面自动切浅色图标
-    useEffect(() => {
-      if (overlayMode && !overlayVisible) return
-      if (!isScreenFocused) return
-      const barStyle = palette.immersiveDark ? 'light' : 'dark'
-      Navigation.mergeOptions(componentId, {
-        statusBar: {
-          drawBehind: true,
-          visible: true,
-          style: barStyle,
-          backgroundColor: 'transparent',
-        },
-      })
-      RNStatusBar.setBarStyle(palette.immersiveDark ? 'light-content' : 'dark-content')
-    }, [componentId, overlayMode, overlayVisible, isScreenFocused, palette.immersiveDark])
+    usePlayerWindow(componentId, {
+      mode: overlayMode ? 'overlay' : 'standalone',
+      overlayPhase, overlayOwnsStatusBar, standaloneDismissing, pageIndex, queuePhase,
+    }, palette.immersiveDark)
 
     return (
       <View style={styles.stageViewport}>
@@ -684,6 +671,7 @@ const PlayDetailStage = memo(
                     ]}
                   >
                     <CoverPlayerControls
+                      buffered={buffered}
                       componentId={componentId}
                       musicInfo={musicInfo}
                       onOpenQueue={onOpenQueue}
@@ -697,7 +685,7 @@ const PlayDetailStage = memo(
 
                 <Animated.View style={[styles.page, { width: safeWidth, opacity: uiOpacity }]}>
                   <LyricPage activeIndex={pageIndex} />
-                  <CompactLyricPlayer onScrubStateChange={onScrubStateChange} />
+                  <CompactLyricPlayer buffered={buffered} onScrubStateChange={onScrubStateChange} />
                 </Animated.View>
               </Animated.View>
             </View>
@@ -705,6 +693,7 @@ const PlayDetailStage = memo(
 
           {/* 下屏：同画布连续上推极简播放队列 */}
           <Animated.View
+            pointerEvents={queuePhase === 'shown' || queuePhase === 'dragHiding' ? 'auto' : 'none'}
             style={[
               styles.vScreen,
               { width: safeWidth, height: safeHeight, opacity: queueOpacity },
@@ -725,741 +714,555 @@ const PlayDetailStage = memo(
 )
 
 export default memo(
-  forwardRef<PlayDetailVerticalHandle, PlayDetailVerticalProps>(
-    (
-      {
-        componentId,
-        overlayMode = false,
-        overlayVisible = true,
-        overlayActive = true,
-        expandProgress,
-        morphCoverActive = false,
-        openQueueSignal = 0,
-        onOverlayDismissDragStart,
-        onOverlayDismissDragMove,
-        onOverlayDismissCancel,
-        onRequestCloseOverlay,
-        onPageIndexChange,
-        onQueueVisibleChange,
+  ({
+    componentId,
+    overlayMode = false,
+    overlayPhase,
+    overlayOwnsStatusBar,
+    presentation: suppliedPresentation,
+    expandProgress,
+    morphCoverActive = false,
+    onRequestCloseOverlay,
+    onOverlayScrubChange,
+  }: PlayDetailVerticalProps) => {
+    const statusBarHeight = useStatusbarHeight()
+    const { width: winWidth, height: winHeight } = useWindowSize()
+    const playMusicInfo = usePlayMusicInfo()
+    const downloadEnable = useSettingValue('download.enable')
+    const desktopLyricEnabled = useSettingValue('desktopLyric.enable')
+    const { cyclePlayMode } = usePlayMode()
+    const timeInfo = useTimeInfo()
+
+    const musicInfo = useMemo<LX.Music.MusicInfo | null>(() => {
+      const raw = playMusicInfo.musicInfo
+      if (!raw) return null
+      return 'progress' in raw ? raw.metadata.musicInfo : raw
+    }, [playMusicInfo.musicInfo])
+
+    const safeWidth = Math.max(winWidth, 1)
+    const safeHeight = Math.max(winHeight, 1)
+
+    const [presentation] = useState(() => suppliedPresentation ?? createPresentation(
+      settingState.setting['playDetail.lastPage'] === 1 ? PAGE_LYRIC : PAGE_COVER,
+    ))
+    const snapshot = useSyncExternalStore(presentation.subscribe, presentation.getSnapshot)
+    const { pageIndex, queuePhase } = snapshot
+    const screenActive = useScreenActive(componentId)
+    const isScrubbingRef = useRef(false)
+
+    const settingPopupRef = useRef<SettingPopupType>(null)
+    const menuRef = useRef<PlayDetailMenuType>(null)
+    const moreBtnRef = useRef<TouchableOpacity>(null)
+    const musicAddModalRef = useRef<MusicAddModalType>(null)
+    const musicDownloadModalRef = useRef<MusicDownloadModalType>(null)
+    const similarSongsModalRef = useRef<SimilarSongsModalType>(null)
+    const songInfoModalRef = useRef<SongInfoModalType>(null)
+    const desktopLyricRef = useRef<DesktopLyricEnableType>(null)
+    const timeoutModalRef = useRef<TimeoutExitEditModalType>(null)
+
+    const pagerX = useRef(new Animated.Value(-pageIndex * safeWidth)).current
+    const queueTrackY = useRef(new Animated.Value(queuePhase === 'shown' ? -safeHeight : 0)).current
+    const internalDismissY = useRef(new Animated.Value(0)).current
+
+    const dismissingRef = useRef(false)
+    const [isDraggingDismiss, updateDraggingDismiss] = useState(false)
+    const gestureModeRef = useRef<'horizontal' | 'dismiss' | 'queue' | null>(null)
+    const touchStartYRef = useRef(0)
+    const statusBarHeightRef = useRef(statusBarHeight)
+    statusBarHeightRef.current = statusBarHeight
+    const winWidthRef = useRef(safeWidth)
+    winWidthRef.current = safeWidth
+    const winHeightRef = useRef(safeHeight)
+    winHeightRef.current = safeHeight
+
+    useLayoutEffect(() => {
+      pagerX.setValue(-presentation.getSnapshot().pageIndex * safeWidth)
+    }, [safeWidth, pagerX, presentation])
+
+    useLayoutEffect(() => {
+      if (queuePhase === 'hidden' || queuePhase === 'shown') {
+        queueTrackY.setValue(queuePhase === 'shown' ? -safeHeight : 0)
+        return
+      }
+      if (queuePhase !== 'showing' && queuePhase !== 'hiding') return
+      const toValue = queuePhase === 'showing' ? -safeHeight : 0
+      const animation = Animated.timing(queueTrackY, {
+        toValue,
+        duration: 280,
+        easing: SALT_EASING,
+        useNativeDriver: true,
+      })
+      animation.start(({ finished }) => {
+        if (presentation.getSnapshot() !== snapshot) return
+        if (!finished) queueTrackY.setValue(toValue)
+        presentation.finishQueueAnimation(snapshot)
+      })
+      return () => animation.stop()
+    }, [safeHeight, queueTrackY, queuePhase, presentation, snapshot])
+
+    const setQueueState = presentation.setQueue
+    const handleOpenQueue = useCallback(() => setQueueState(true), [setQueueState])
+    const handleCloseQueue = useCallback(() => setQueueState(false), [setQueueState])
+
+    useEffect(() => {
+      if (overlayMode) return
+      const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+        if (!isScreenFocused(componentId)) return false
+        return presentation.handleQueueBack()
+      })
+      return () => sub.remove()
+    }, [componentId, overlayMode, presentation])
+
+    const resetDismissVisual = useCallback(() => {
+      dismissingRef.current = false
+      updateDraggingDismiss(false)
+      internalDismissY.setValue(0)
+    }, [internalDismissY, updateDraggingDismiss])
+
+    const handleDismiss = useCallback(
+      (animatedSlide = true) => {
+        if (overlayMode) {
+          onRequestCloseOverlay?.(animatedSlide)
+          return
+        }
+        if (dismissingRef.current) return
+        dismissingRef.current = true
+        updateDraggingDismiss(true)
+        if (!animatedSlide) {
+          void pop(componentId).catch(resetDismissVisual)
+          return
+        }
+        Animated.timing(internalDismissY, {
+          toValue: winHeightRef.current,
+          duration: 240,
+          easing: SALT_EASING,
+          useNativeDriver: true,
+        }).start(() => {
+          void pop(componentId, { animations: { pop: { enabled: false } } }).catch(
+            resetDismissVisual,
+          )
+        })
       },
-      ref,
-    ) => {
-      const statusBarHeight = useStatusbarHeight()
-      const { width: winWidth, height: winHeight } = useWindowSize()
-      const playMusicInfo = usePlayMusicInfo()
-      const downloadEnable = useSettingValue('download.enable')
-      const desktopLyricEnabled = useSettingValue('desktopLyric.enable')
-      const { cyclePlayMode } = usePlayMode()
-      const timeInfo = useTimeInfo()
+      [componentId, internalDismissY, resetDismissVisual, overlayMode, onRequestCloseOverlay, updateDraggingDismiss],
+    )
 
-      const musicInfo = useMemo<LX.Music.MusicInfo | null>(() => {
-        const raw = playMusicInfo.musicInfo
-        if (!raw) return null
-        return 'progress' in raw ? raw.metadata.musicInfo : raw
-      }, [playMusicInfo.musicInfo])
+    const handleOpenSetting = useCallback(() => {
+      settingPopupRef.current?.show()
+    }, [])
 
-      const safeWidth = Math.max(winWidth, 1)
-      const safeHeight = Math.max(winHeight, 1)
+    const handleScrubStateChange = useCallback((dragging: boolean) => {
+      isScrubbingRef.current = dragging
+      onOverlayScrubChange?.(dragging)
+    }, [onOverlayScrubChange])
 
-      const initialPage = useRef(
-        settingState.setting['playDetail.lastPage'] === 1 ? PAGE_LYRIC : PAGE_COVER,
-      )
-      const initialQueueOpen = openQueueSignal > 0
-      const [pageIndex, setPageIndex] = useState(initialPage.current)
-      const pageIndexRef = useRef(initialPage.current)
-      const [queueVisible, setQueueVisible] = useState(initialQueueOpen)
-      const queueVisibleRef = useRef(initialQueueOpen)
-      queueVisibleRef.current = queueVisible
-      const isScrubbingRef = useRef(false)
-
-      const settingPopupRef = useRef<SettingPopupType>(null)
-      const menuRef = useRef<PlayDetailMenuType>(null)
-      const moreBtnRef = useRef<TouchableOpacity>(null)
-      const musicAddModalRef = useRef<MusicAddModalType>(null)
-      const musicDownloadModalRef = useRef<MusicDownloadModalType>(null)
-      const similarSongsModalRef = useRef<SimilarSongsModalType>(null)
-      const songInfoModalRef = useRef<SongInfoModalType>(null)
-      const desktopLyricRef = useRef<DesktopLyricEnableType>(null)
-      const timeoutModalRef = useRef<TimeoutExitEditModalType>(null)
-
-      const pagerX = useRef(new Animated.Value(-initialPage.current * safeWidth)).current
-      const queueTrackY = useRef(new Animated.Value(initialQueueOpen ? -safeHeight : 0)).current
-      const internalDismissY = useRef(new Animated.Value(0)).current
-
-      const dismissingRef = useRef(false)
-      const [isDraggingDismiss, setIsDraggingDismiss] = useState(false)
-      const gestureModeRef = useRef<'horizontal' | 'dismiss' | 'queue' | null>(null)
-      const touchStartYRef = useRef(0)
-      const showLyricRef = useRef(initialPage.current === PAGE_LYRIC)
-      const isScreenFocusedRef = useRef(true)
-      const [isScreenFocused, setIsScreenFocused] = useState(true)
-      const [isAppActive, setIsAppActive] = useState(AppState.currentState === 'active')
-
-      const statusBarHeightRef = useRef(statusBarHeight)
-      statusBarHeightRef.current = statusBarHeight
-      const winWidthRef = useRef(safeWidth)
-      winWidthRef.current = safeWidth
-      const winHeightRef = useRef(safeHeight)
-      winHeightRef.current = safeHeight
-      const overlayModeRef = useRef(overlayMode)
-      overlayModeRef.current = overlayMode
-      const onOverlayDismissDragStartRef = useRef(onOverlayDismissDragStart)
-      onOverlayDismissDragStartRef.current = onOverlayDismissDragStart
-      const onOverlayDismissDragMoveRef = useRef(onOverlayDismissDragMove)
-      onOverlayDismissDragMoveRef.current = onOverlayDismissDragMove
-      const onOverlayDismissCancelRef = useRef(onOverlayDismissCancel)
-      onOverlayDismissCancelRef.current = onOverlayDismissCancel
-      const onRequestCloseOverlayRef = useRef(onRequestCloseOverlay)
-      onRequestCloseOverlayRef.current = onRequestCloseOverlay
-      const onPageIndexChangeRef = useRef(onPageIndexChange)
-      onPageIndexChangeRef.current = onPageIndexChange
-      const onQueueVisibleChangeRef = useRef(onQueueVisibleChange)
-      onQueueVisibleChangeRef.current = onQueueVisibleChange
-
-      useEffect(() => {
-        onPageIndexChangeRef.current?.(pageIndexRef.current)
-        onQueueVisibleChangeRef.current?.(queueVisibleRef.current)
-      }, [])
-
-      const updateDraggingDismiss = useCallback((dragging: boolean) => {
-        setIsDraggingDismiss(dragging)
-      }, [])
-
-      useEffect(() => {
-        pagerX.setValue(-pageIndexRef.current * safeWidth)
-      }, [safeWidth, pagerX])
-
-      useEffect(() => {
-        queueTrackY.setValue(queueVisibleRef.current ? -safeHeight : 0)
-      }, [safeHeight, queueTrackY])
-
-      const setQueueState = useCallback(
-        (open: boolean) => {
-          queueVisibleRef.current = open
-          setQueueVisible(open)
-          onQueueVisibleChangeRef.current?.(open)
-          Animated.timing(queueTrackY, {
-            toValue: open ? -winHeightRef.current : 0,
-            duration: 280,
-            easing: SALT_EASING,
-            useNativeDriver: true,
-          }).start()
-        },
-        [queueTrackY],
-      )
-
-      const handleOpenQueue = useCallback(() => {
-        setQueueState(true)
-      }, [setQueueState])
-
-      const handleCloseQueue = useCallback(() => {
-        setQueueState(false)
-      }, [setQueueState])
-
-      // MiniPlayer 点击队列按钮时，展开后立即推至队列屏（支持中断动画后复用）
-      const prevOpenQueueSignalRef = useRef(openQueueSignal)
-      useEffect(() => {
-        if (openQueueSignal > prevOpenQueueSignalRef.current) {
-          setQueueState(true)
-        }
-        prevOpenQueueSignalRef.current = openQueueSignal
-      }, [openQueueSignal, setQueueState])
-
-      // 同层播放页重新打开时确保清除残留拖拽标记
-      useEffect(() => {
-        if (overlayMode && overlayVisible) {
-          dismissingRef.current = false
-          updateDraggingDismiss(false)
-        }
-      }, [overlayMode, overlayVisible, updateDraggingDismiss])
-
-      // 每次关闭同层播放页时重置队列位置，避免下次从 MiniPlayer 打开时停留在队列
-      useEffect(() => {
-        if (overlayMode && !overlayVisible && !overlayActive) {
-          dismissingRef.current = false
-          updateDraggingDismiss(false)
-          if (queueVisibleRef.current) {
-            queueVisibleRef.current = false
-            setQueueVisible(false)
-            onQueueVisibleChangeRef.current?.(false)
-            queueTrackY.setValue(0)
+    const commitPage = useCallback(
+      (pos: number) => {
+        const clamped = Math.max(PAGE_INFO, Math.min(PAGE_LYRIC, pos))
+        Animated.timing(pagerX, {
+          toValue: -clamped * winWidthRef.current,
+          duration: 260,
+          easing: SALT_EASING,
+          useNativeDriver: true,
+        }).start()
+        if (clamped !== presentation.getSnapshot().pageIndex) {
+          presentation.setPage(clamped)
+          if (clamped === PAGE_COVER) {
+            updateSetting({ 'playDetail.lastPage': 0 })
+          } else if (clamped === PAGE_LYRIC) {
+            updateSetting({ 'playDetail.lastPage': 1 })
           }
         }
-      }, [overlayMode, overlayVisible, overlayActive, queueTrackY, updateDraggingDismiss])
+      },
+      [pagerX, presentation],
+    )
 
-      useImperativeHandle(
-        ref,
-        () => ({
-          handleBackPress() {
-            if (queueVisibleRef.current) {
-              setQueueState(false)
+    const handleRunShortcut = useCallback(
+      (id: PlayDetailShortcutId) => {
+        const raw = playerState.playMusicInfo.musicInfo
+        const current = raw ? ('progress' in raw ? raw.metadata.musicInfo : raw) : null
+        switch (id) {
+          case 'mode':
+            void cyclePlayMode()
+            break
+          case 'comment': {
+            const pushTargetId =
+              commonState.componentIds[commonState.componentIds.length - 1]?.id ?? componentId
+            navigations.pushCommentScreen(pushTargetId)
+            break
+          }
+          case 'queue':
+            setQueueState(true)
+            break
+          case 'timer':
+            timeoutModalRef.current?.show()
+            break
+          case 'info':
+            commitPage(PAGE_INFO)
+            break
+          case 'lyric':
+            commitPage(PAGE_LYRIC)
+            break
+          case 'download':
+            if (current && settingState.setting['download.enable']) {
+              musicDownloadModalRef.current?.show(current)
+            }
+            break
+          case 'add':
+            if (current && playerState.playMusicInfo.listId) {
+              musicAddModalRef.current?.show({
+                musicInfo: current,
+                isMove: false,
+                listId: playerState.playMusicInfo.listId,
+              })
+            }
+            break
+          case 'desktop_lyric':
+            desktopLyricRef.current?.setEnabled(!desktopLyricEnabled)
+            break
+        }
+      },
+      [componentId, cyclePlayMode, setQueueState, commitPage, desktopLyricEnabled],
+    )
+
+    // 队列顶部区域下拉：连续把 vTrack 从 -safeHeight 拉回 0
+    const handleQueueDragStart = useCallback(() => {
+      presentation.startQueueDrag(false)
+    }, [presentation])
+
+    const handleQueueDragMove = useCallback(
+      (dy: number) => {
+        if (presentation.getSnapshot().queuePhase !== 'dragHiding') return
+        const h = winHeightRef.current
+        const next = Math.max(-h, Math.min(0, -h + Math.max(0, dy)))
+        queueTrackY.setValue(next)
+      },
+      [presentation, queueTrackY],
+    )
+
+    const handleQueueDragEnd = useCallback(
+      (dy: number, vy: number) => {
+        if (presentation.getSnapshot().queuePhase !== 'dragHiding') return
+        setQueueState(!(dy > 75 || vy > 0.42))
+      },
+      [presentation, setQueueState],
+    )
+
+    // 统一四向跟手手势调度器（无 react-native-pager-view，不吞纵向手势）：
+    // - 左右划：跟手切换「歌曲信息 / 02a-02b 封面主屏 / 原生光学模糊歌词」；
+    // - 仅独立导航页在这里下拉关闭，同层模式交由常驻 GestureHost 处理；
+    // - 上划（封面全屏任意位置）：同画布连续向上推出播放队列。
+    const rootGesturePanResponder = useMemo(
+      () =>
+        PanResponder.create({
+          onStartShouldSetPanResponder: () => false,
+          onStartShouldSetPanResponderCapture: evt => {
+            touchStartYRef.current = evt.nativeEvent.pageY
+            return false
+          },
+          onMoveShouldSetPanResponderCapture: (evt, gs) => {
+            if (evt.nativeEvent.touches.length > 1) return false
+            if (presentation.getSnapshot().queuePhase !== 'hidden' || dismissingRef.current || isScrubbingRef.current) {
+              return false
+            }
+            const absDx = Math.abs(gs.dx)
+            const absDy = Math.abs(gs.dy)
+            if (Math.max(absDx, absDy) < 8) return false
+
+            if (absDx > absDy * 1.15) {
+              gestureModeRef.current = 'horizontal'
               return true
+            }
+            if (absDy > absDx * 1.15) {
+              const isCoverPage = presentation.getSnapshot().pageIndex === PAGE_COVER
+              const inHeaderZone = touchStartYRef.current <= statusBarHeightRef.current + 64
+              if (!overlayMode && gs.dy > 0 && (isCoverPage || inHeaderZone)) {
+                gestureModeRef.current = 'dismiss'
+                return true
+              }
+              if (gs.dy < 0 && isCoverPage) {
+                gestureModeRef.current = 'queue'
+                return true
+              }
             }
             return false
           },
-          closeQueue() {
-            if (queueVisibleRef.current) {
+          onPanResponderTerminationRequest: evt =>
+            presentation.getSnapshot().pageIndex === PAGE_LYRIC && evt.nativeEvent.touches.length > 1,
+          onPanResponderGrant: () => {
+            const mode = gestureModeRef.current
+            if (mode === 'horizontal') {
+              pagerX.stopAnimation()
+            } else if (mode === 'dismiss') {
+              internalDismissY.stopAnimation()
+              updateDraggingDismiss(true)
+            } else if (mode === 'queue') {
+              presentation.startQueueDrag(true)
+            }
+          },
+          onPanResponderReject: () => {
+            const mode = gestureModeRef.current
+            gestureModeRef.current = null
+            if (mode === 'dismiss') updateDraggingDismiss(false)
+            if (mode === 'queue' && presentation.getSnapshot().queuePhase === 'dragShowing') {
               setQueueState(false)
             }
           },
-        }),
-        [setQueueState],
-      )
-
-      // 独立页面模式下的队列返回键拦截
-      useEffect(() => {
-        if (overlayMode || !queueVisible) return
-        const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-          setQueueState(false)
-          return true
-        })
-        return () => sub.remove()
-      }, [overlayMode, queueVisible, setQueueState])
-
-      const resetDismissVisual = useCallback(() => {
-        dismissingRef.current = false
-        updateDraggingDismiss(false)
-        internalDismissY.setValue(0)
-      }, [internalDismissY, updateDraggingDismiss])
-
-      const handleDismiss = useCallback(
-        (animatedSlide = true) => {
-          if (overlayModeRef.current) {
-            if (queueVisibleRef.current) {
-              setQueueState(false)
-            }
-            updateDraggingDismiss(false)
-            onRequestCloseOverlayRef.current?.(animatedSlide)
-            return
-          }
-          if (dismissingRef.current) return
-          dismissingRef.current = true
-          if (!animatedSlide) {
-            void pop(componentId).catch(resetDismissVisual)
-            return
-          }
-          updateDraggingDismiss(true)
-          Animated.timing(internalDismissY, {
-            toValue: winHeightRef.current,
-            duration: 240,
-            easing: SALT_EASING,
-            useNativeDriver: true,
-          }).start(() => {
-            void pop(componentId, { animations: { pop: { enabled: false } } }).catch(
-              resetDismissVisual,
-            )
-          })
-        },
-        [componentId, internalDismissY, resetDismissVisual, setQueueState, updateDraggingDismiss],
-      )
-
-      const handleOpenSetting = useCallback(() => {
-        settingPopupRef.current?.show()
-      }, [])
-
-      const handleScrubStateChange = useCallback((dragging: boolean) => {
-        isScrubbingRef.current = dragging
-      }, [])
-
-      const commitPage = useCallback(
-        (pos: number) => {
-          const clamped = Math.max(PAGE_INFO, Math.min(PAGE_LYRIC, pos))
-          Animated.timing(pagerX, {
-            toValue: -clamped * winWidthRef.current,
-            duration: 260,
-            easing: SALT_EASING,
-            useNativeDriver: true,
-          }).start()
-          if (clamped !== pageIndexRef.current) {
-            pageIndexRef.current = clamped
-            setPageIndex(clamped)
-            onPageIndexChangeRef.current?.(clamped)
-            if (clamped === PAGE_COVER) {
-              updateSetting({ 'playDetail.lastPage': 0 })
-            } else if (clamped === PAGE_LYRIC) {
-              updateSetting({ 'playDetail.lastPage': 1 })
-            }
-            showLyricRef.current = clamped === PAGE_LYRIC
-            if (
-              showLyricRef.current &&
-              isScreenFocusedRef.current &&
-              (!overlayModeRef.current || overlayVisible)
-            ) {
-              screenkeepAwake()
-            } else {
-              screenUnkeepAwake()
-            }
-          }
-        },
-        [pagerX, overlayVisible],
-      )
-
-      const handleRunShortcut = useCallback(
-        (id: PlayDetailShortcutId) => {
-          const raw = playerState.playMusicInfo.musicInfo
-          const current = raw ? ('progress' in raw ? raw.metadata.musicInfo : raw) : null
-          switch (id) {
-            case 'mode':
-              void cyclePlayMode()
-              break
-            case 'comment': {
-              const pushTargetId =
-                commonState.componentIds[commonState.componentIds.length - 1]?.id ?? componentId
-              navigations.pushCommentScreen(pushTargetId)
-              break
-            }
-            case 'queue':
-              setQueueState(true)
-              break
-            case 'timer':
-              timeoutModalRef.current?.show()
-              break
-            case 'info':
-              commitPage(PAGE_INFO)
-              break
-            case 'lyric':
-              commitPage(PAGE_LYRIC)
-              break
-            case 'download':
-              if (current && settingState.setting['download.enable']) {
-                musicDownloadModalRef.current?.show(current)
+          onPanResponderMove: (evt, gs) => {
+            if (evt.nativeEvent.touches.length > 1) return
+            const mode = gestureModeRef.current
+            if (mode === 'horizontal') {
+              const w = winWidthRef.current
+              const cur = presentation.getSnapshot().pageIndex
+              let dx = gs.dx
+              if ((cur === PAGE_INFO && dx > 0) || (cur === PAGE_LYRIC && dx < 0)) {
+                dx *= 0.25
               }
-              break
-            case 'add':
-              if (current && playerState.playMusicInfo.listId) {
-                musicAddModalRef.current?.show({
-                  musicInfo: current,
-                  isMove: false,
-                  listId: playerState.playMusicInfo.listId,
+              pagerX.setValue(-cur * w + dx)
+            } else if (mode === 'dismiss') {
+              internalDismissY.setValue(Math.max(0, gs.dy))
+            } else if (mode === 'queue' && presentation.getSnapshot().queuePhase === 'dragShowing') {
+              const h = winHeightRef.current
+              queueTrackY.setValue(Math.max(-h, Math.min(0, gs.dy)))
+            }
+          },
+          onPanResponderRelease: (_evt, gs) => {
+            const mode = gestureModeRef.current
+            gestureModeRef.current = null
+            if (mode === 'horizontal') {
+              const w = winWidthRef.current
+              let target = presentation.getSnapshot().pageIndex
+              if ((gs.dx < -w * 0.18 || (gs.vx < -0.38 && gs.dx < -16)) && target < PAGE_LYRIC) {
+                target += 1
+              } else if (
+                (gs.dx > w * 0.18 || (gs.vx > 0.38 && gs.dx > 16)) &&
+                target > PAGE_INFO
+              ) {
+                target -= 1
+              }
+              commitPage(target)
+            } else if (mode === 'dismiss') {
+              if (gs.dy > 80 || gs.vy > 0.42) {
+                handleDismiss(true)
+              } else {
+                Animated.timing(internalDismissY, {
+                  toValue: 0,
+                  duration: 240,
+                  easing: SALT_EASING,
+                  useNativeDriver: true,
+                }).start(({ finished }) => {
+                  if (finished && !dismissingRef.current) updateDraggingDismiss(false)
                 })
               }
-              break
-            case 'desktop_lyric':
-              desktopLyricRef.current?.setEnabled(!desktopLyricEnabled)
-              break
-          }
-        },
-        [componentId, cyclePlayMode, setQueueState, commitPage, desktopLyricEnabled],
-      )
-
-      // 屏幕常亮与前后台焦点生命周期
-      useEffect(() => {
-        const shouldKeepAwake =
-          showLyricRef.current &&
-          isScreenFocusedRef.current &&
-          AppState.currentState === 'active' &&
-          (!overlayMode || overlayVisible)
-        if (shouldKeepAwake) screenkeepAwake()
-        else screenUnkeepAwake()
-      }, [overlayMode, overlayVisible])
-
-      useEffect(() => {
-        const appStateSub = AppState.addEventListener('change', state => {
-          const active = state === 'active'
-          setIsAppActive(active)
-          if (active) {
-            if (
-              showLyricRef.current &&
-              isScreenFocusedRef.current &&
-              (!overlayModeRef.current || overlayVisible)
-            ) {
-              screenkeepAwake()
+            } else if (mode === 'queue') {
+              if (presentation.getSnapshot().queuePhase === 'dragShowing') {
+                setQueueState(gs.dy < -72 || gs.vy < -0.42)
+              }
             }
-          } else if (state === 'background') {
-            screenUnkeepAwake()
-          }
-        })
-        const appearSub = Navigation.events().registerComponentDidAppearListener(event => {
-          if (event.componentId !== componentId) return
-          isScreenFocusedRef.current = true
-          setIsScreenFocused(true)
-          if (
-            showLyricRef.current &&
-            AppState.currentState === 'active' &&
-            (!overlayModeRef.current || overlayVisible)
-          ) {
-            screenkeepAwake()
-          }
-        })
-        const disappearSub = Navigation.events().registerComponentDidDisappearListener(event => {
-          if (event.componentId !== componentId) return
-          isScreenFocusedRef.current = false
-          setIsScreenFocused(false)
-          screenUnkeepAwake()
-        })
-        return () => {
-          appearSub.remove()
-          disappearSub.remove()
-          appStateSub.remove()
-          screenUnkeepAwake()
-          if (!overlayModeRef.current) {
-            RNStatusBar.setBarStyle(themeState.theme.isDark ? 'light-content' : 'dark-content')
-          }
-        }
-      }, [componentId, overlayVisible])
-
-      // 队列顶部区域下拉：连续把 vTrack 从 -safeHeight 拉回 0
-      const handleQueueDragStart = useCallback(() => {
-        queueTrackY.stopAnimation()
-      }, [queueTrackY])
-
-      const handleQueueDragMove = useCallback(
-        (dy: number) => {
-          const h = winHeightRef.current
-          const next = Math.max(-h, Math.min(0, -h + Math.max(0, dy)))
-          queueTrackY.setValue(next)
-        },
-        [queueTrackY],
-      )
-
-      const handleQueueDragEnd = useCallback(
-        (dy: number, vy: number) => {
-          if (dy > 75 || vy > 0.42) {
-            setQueueState(false)
-          } else {
-            setQueueState(true)
-          }
-        },
-        [setQueueState],
-      )
-
-      // 统一四向跟手手势调度器（无 react-native-pager-view，不吞纵向手势）：
-      // - 左右划：跟手切换「歌曲信息 / 02a-02b 封面主屏 / 原生光学模糊歌词」；
-      // - 下拉（封面全屏任意位置 / 侧页顶栏）：跟手缩小大圆角并直接露出底下实时首页；
-      // - 上划（封面全屏任意位置）：同画布连续向上推出播放队列。
-      const rootGesturePanResponder = useMemo(
-        () =>
-          PanResponder.create({
-            onStartShouldSetPanResponder: () => false,
-            onStartShouldSetPanResponderCapture: evt => {
-              touchStartYRef.current = evt.nativeEvent.pageY
-              return false
-            },
-            onMoveShouldSetPanResponderCapture: (evt, gs) => {
-              if (evt.nativeEvent.touches.length > 1) return false
-              if (queueVisibleRef.current || dismissingRef.current || isScrubbingRef.current) {
-                return false
-              }
-              const absDx = Math.abs(gs.dx)
-              const absDy = Math.abs(gs.dy)
-              if (Math.max(absDx, absDy) < 8) return false
-
-              if (absDx > absDy * 1.15) {
-                gestureModeRef.current = 'horizontal'
-                return true
-              }
-              if (absDy > absDx * 1.15) {
-                const isCoverPage = pageIndexRef.current === PAGE_COVER
-                const inHeaderZone = touchStartYRef.current <= statusBarHeightRef.current + 64
-                if (gs.dy > 0 && (isCoverPage || inHeaderZone)) {
-                  gestureModeRef.current = 'dismiss'
-                  return true
-                }
-                if (gs.dy < 0 && isCoverPage) {
-                  gestureModeRef.current = 'queue'
-                  return true
-                }
-              }
-              return false
-            },
-            onPanResponderTerminationRequest: evt =>
-              pageIndexRef.current === PAGE_LYRIC && evt.nativeEvent.touches.length > 1,
-            onPanResponderGrant: () => {
-              const mode = gestureModeRef.current
-              if (mode === 'horizontal') {
-                pagerX.stopAnimation()
-              } else if (mode === 'dismiss') {
-                if (overlayModeRef.current) {
-                  onOverlayDismissDragStartRef.current?.()
-                } else {
-                  internalDismissY.stopAnimation()
-                }
-                updateDraggingDismiss(true)
-              } else if (mode === 'queue') {
-                queueTrackY.stopAnimation()
-              }
-            },
-            onPanResponderReject: () => {
-              const mode = gestureModeRef.current
-              gestureModeRef.current = null
-              if (mode === 'dismiss') {
-                updateDraggingDismiss(false)
-                if (overlayModeRef.current) {
-                  onOverlayDismissCancelRef.current?.()
-                }
-              }
-            },
-            onPanResponderMove: (evt, gs) => {
-              if (evt.nativeEvent.touches.length > 1) return
-              const mode = gestureModeRef.current
-              if (mode === 'horizontal') {
-                const w = winWidthRef.current
-                const cur = pageIndexRef.current
-                let dx = gs.dx
-                if ((cur === PAGE_INFO && dx > 0) || (cur === PAGE_LYRIC && dx < 0)) {
-                  dx *= 0.25
-                }
-                pagerX.setValue(-cur * w + dx)
-              } else if (mode === 'dismiss') {
-                if (overlayModeRef.current) {
-                  onOverlayDismissDragMoveRef.current?.(gs.dy)
-                } else {
-                  internalDismissY.setValue(Math.max(0, gs.dy))
-                }
-              } else if (mode === 'queue') {
-                const h = winHeightRef.current
-                queueTrackY.setValue(Math.max(-h, Math.min(0, gs.dy)))
-              }
-            },
-            onPanResponderRelease: (_evt, gs) => {
-              const mode = gestureModeRef.current
-              gestureModeRef.current = null
-              if (mode === 'horizontal') {
-                const w = winWidthRef.current
-                let target = pageIndexRef.current
-                if ((gs.dx < -w * 0.18 || (gs.vx < -0.38 && gs.dx < -16)) && target < PAGE_LYRIC) {
-                  target += 1
-                } else if (
-                  (gs.dx > w * 0.18 || (gs.vx > 0.38 && gs.dx > 16)) &&
-                  target > PAGE_INFO
-                ) {
-                  target -= 1
-                }
-                commitPage(target)
-              } else if (mode === 'dismiss') {
-                if (gs.dy > 80 || gs.vy > 0.42) {
-                  handleDismiss(true)
-                } else if (overlayModeRef.current) {
-                  updateDraggingDismiss(false)
-                  onOverlayDismissCancelRef.current?.()
-                } else {
-                  Animated.timing(internalDismissY, {
-                    toValue: 0,
-                    duration: 240,
-                    easing: SALT_EASING,
-                    useNativeDriver: true,
-                  }).start(({ finished }) => {
-                    if (finished && !dismissingRef.current) updateDraggingDismiss(false)
-                  })
-                }
-              } else if (mode === 'queue') {
-                if (gs.dy < -72 || gs.vy < -0.42) {
-                  setQueueState(true)
-                } else {
-                  setQueueState(false)
-                }
-              }
-            },
-            onPanResponderTerminate: () => {
-              const mode = gestureModeRef.current
-              gestureModeRef.current = null
-              if (mode === 'horizontal') {
-                commitPage(pageIndexRef.current)
-              } else if (mode === 'queue') {
-                setQueueState(queueVisibleRef.current)
-              } else if (mode === 'dismiss') {
-                if (overlayModeRef.current) {
-                  updateDraggingDismiss(false)
-                  onOverlayDismissCancelRef.current?.()
-                } else {
-                  Animated.timing(internalDismissY, {
-                    toValue: 0,
-                    duration: 240,
-                    easing: SALT_EASING,
-                    useNativeDriver: true,
-                  }).start(({ finished }) => {
-                    if (finished && !dismissingRef.current) updateDraggingDismiss(false)
-                  })
-                }
-              }
-            },
-          }),
-        [commitPage, handleDismiss, internalDismissY, pagerX, queueTrackY, setQueueState, updateDraggingDismiss],
-      )
-
-      const handleShowMenu = useCallback(() => {
-        const raw = playerState.playMusicInfo.musicInfo
-        if (!raw) return
-        moreBtnRef.current?.measure((_fx, _fy, width, height, px, py) => {
-          const position: Position = {
-            x: Math.ceil(px),
-            y: Math.ceil(py),
-            w: Math.ceil(width),
-            h: Math.ceil(height),
-          }
-          menuRef.current?.show(
-            { musicInfo: 'progress' in raw ? raw.metadata.musicInfo : raw },
-            position,
-          )
-        })
-      }, [])
-
-      const onSongInfo = useCallback((info: SelectInfo) => {
-        songInfoModalRef.current?.show(info.musicInfo)
-      }, [])
-      const onAdd = useCallback((info: SelectInfo) => {
-        musicAddModalRef.current?.show({
-          musicInfo: info.musicInfo,
-          isMove: false,
-          listId: playerState.playMusicInfo.listId!,
-        })
-      }, [])
-      const onDownload = useCallback((info: SelectInfo) => {
-        if (settingState.setting['download.enable']) {
-          musicDownloadModalRef.current?.show(info.musicInfo)
-        }
-      }, [])
-      const onCopyName = useCallback((info: SelectInfo) => {
-        handleShare(info.musicInfo)
-      }, [])
-      const onArtistDetail = useCallback(
-        (info: SelectInfo) => {
-          if (info.musicInfo.source !== 'local') {
-            const pushTargetId =
-              commonState.componentIds[commonState.componentIds.length - 1]?.id ?? componentId
-            handleShowArtistDetail(pushTargetId, info.musicInfo)
-          }
-        },
-        [componentId],
-      )
-      const onAlbumDetail = useCallback(
-        (info: SelectInfo) => {
-          if (info.musicInfo.source !== 'local') {
-            const pushTargetId =
-              commonState.componentIds[commonState.componentIds.length - 1]?.id ?? componentId
-            handleShowAlbumDetail(pushTargetId, info.musicInfo)
-          }
-        },
-        [componentId],
-      )
-      const onSimilarSongs = useCallback((info: SelectInfo) => {
-        similarSongsModalRef.current?.show(info.musicInfo)
-      }, [])
-      const onMusicSourceDetail = useCallback((info: SelectInfo) => {
-        void handleShowMusicSourceDetail(info.musicInfo)
-      }, [])
-      const onDislikeMusic = useCallback((info: SelectInfo) => {
-        void handleDislikeMusic(info.musicInfo)
-      }, [])
-      const onPlayMv = useCallback((info: SelectInfo) => {
-        const mvId = 'mv' in info.musicInfo.meta ? info.musicInfo.meta.mv : null
-        if (!mvId) return
-        getMvUrl(mvId)
-          .then(data => {
-            global.app_event.showVideoPlayer(data.url)
-          })
-          .catch(err => {
-            toast(err.message || '获取MV失败')
-          })
-      }, [])
-      const onLike = useCallback((info: SelectInfo) => {
-        if (info.musicInfo.source === 'wy') {
-          handleLikeMusic(info.musicInfo as LX.Music.MusicInfoOnline)
-        }
-      }, [])
-
-      const cardScale = useMemo(
-        () =>
-          internalDismissY.interpolate({
-            inputRange: [0, Math.max(safeHeight * 0.72, 1)],
-            outputRange: [1, 0.88],
-            extrapolate: 'clamp',
-          }),
-        [internalDismissY, safeHeight],
-      )
-
-      const backdropOpacity = useMemo(
-        () =>
-          overlayMode && expandProgress
-            ? expandProgress.interpolate({
-                inputRange: [0, 0.18],
-                outputRange: [0, 1],
-                extrapolate: 'clamp',
+          },
+          onPanResponderTerminate: () => {
+            const mode = gestureModeRef.current
+            gestureModeRef.current = null
+            if (mode === 'horizontal') {
+              commitPage(presentation.getSnapshot().pageIndex)
+            } else if (mode === 'queue') {
+              if (presentation.getSnapshot().queuePhase === 'dragShowing') setQueueState(false)
+            } else if (mode === 'dismiss') {
+              Animated.timing(internalDismissY, {
+                toValue: 0,
+                duration: 240,
+                easing: SALT_EASING,
+                useNativeDriver: true,
+              }).start(({ finished }) => {
+                if (finished && !dismissingRef.current) updateDraggingDismiss(false)
               })
-            : undefined,
-        [overlayMode, expandProgress],
-      )
+            }
+          },
+        }),
+      [commitPage, handleDismiss, internalDismissY, pagerX, queueTrackY, setQueueState, updateDraggingDismiss, overlayMode, presentation],
+    )
 
-      const shouldPauseFlow =
-        !isScreenFocused || !isAppActive || (overlayMode && !overlayActive)
+    const handleShowMenu = useCallback(() => {
+      const raw = playerState.playMusicInfo.musicInfo
+      if (!raw) return
+      moreBtnRef.current?.measure((_fx, _fy, width, height, px, py) => {
+        const position: Position = {
+          x: Math.ceil(px),
+          y: Math.ceil(py),
+          w: Math.ceil(width),
+          h: Math.ceil(height),
+        }
+        menuRef.current?.show(
+          { musicInfo: 'progress' in raw ? raw.metadata.musicInfo : raw },
+          position,
+        )
+      })
+    }, [])
 
-      const stageNode = (
-        <CoverBackdrop paused={shouldPauseFlow} backdropOpacity={backdropOpacity}>
-          <PlayDetailStage
-            componentId={componentId}
-            overlayMode={overlayMode}
-            overlayVisible={overlayVisible}
-            isScreenFocused={isScreenFocused}
-            expandProgress={expandProgress}
-            morphCoverActive={morphCoverActive}
-            musicInfo={musicInfo}
-            safeWidth={safeWidth}
-            safeHeight={safeHeight}
-            pageIndex={pageIndex}
-            queueVisible={queueVisible}
-            pagerX={pagerX}
-            queueTrackY={queueTrackY}
-            rootPanHandlers={rootGesturePanResponder.panHandlers}
-            onDismiss={handleDismiss}
-            onOpenQueue={handleOpenQueue}
-            onCloseQueue={handleCloseQueue}
-            onQueueDragStart={handleQueueDragStart}
-            onQueueDragMove={handleQueueDragMove}
-            onQueueDragEnd={handleQueueDragEnd}
-            onOpenSetting={handleOpenSetting}
-            onShowMenu={handleShowMenu}
-            onScrubStateChange={handleScrubStateChange}
-            onRunShortcut={handleRunShortcut}
-            moreBtnRef={moreBtnRef}
-          />
-        </CoverBackdrop>
-      )
+    const onSongInfo = useCallback((info: SelectInfo) => {
+      songInfoModalRef.current?.show(info.musicInfo)
+    }, [])
+    const onAdd = useCallback((info: SelectInfo) => {
+      musicAddModalRef.current?.show({
+        musicInfo: info.musicInfo,
+        isMove: false,
+        listId: playerState.playMusicInfo.listId!,
+      })
+    }, [])
+    const onDownload = useCallback((info: SelectInfo) => {
+      if (settingState.setting['download.enable']) {
+        musicDownloadModalRef.current?.show(info.musicInfo)
+      }
+    }, [])
+    const onCopyName = useCallback((info: SelectInfo) => {
+      handleShare(info.musicInfo)
+    }, [])
+    const onArtistDetail = useCallback(
+      (info: SelectInfo) => {
+        if (info.musicInfo.source !== 'local') {
+          const pushTargetId =
+            commonState.componentIds[commonState.componentIds.length - 1]?.id ?? componentId
+          handleShowArtistDetail(pushTargetId, info.musicInfo)
+        }
+      },
+      [componentId],
+    )
+    const onAlbumDetail = useCallback(
+      (info: SelectInfo) => {
+        if (info.musicInfo.source !== 'local') {
+          const pushTargetId =
+            commonState.componentIds[commonState.componentIds.length - 1]?.id ?? componentId
+          handleShowAlbumDetail(pushTargetId, info.musicInfo)
+        }
+      },
+      [componentId],
+    )
+    const onSimilarSongs = useCallback((info: SelectInfo) => {
+      similarSongsModalRef.current?.show(info.musicInfo)
+    }, [])
+    const onMusicSourceDetail = useCallback((info: SelectInfo) => {
+      void handleShowMusicSourceDetail(info.musicInfo)
+    }, [])
+    const onDislikeMusic = useCallback((info: SelectInfo) => {
+      void handleDislikeMusic(info.musicInfo)
+    }, [])
+    const onPlayMv = useCallback((info: SelectInfo) => {
+      const mvId = 'mv' in info.musicInfo.meta ? info.musicInfo.meta.mv : null
+      if (!mvId) return
+      getMvUrl(mvId)
+        .then(data => {
+          global.app_event.showVideoPlayer(data.url)
+        })
+        .catch(err => {
+          toast(err.message || '获取MV失败')
+        })
+    }, [])
+    const onLike = useCallback((info: SelectInfo) => {
+      if (info.musicInfo.source === 'wy') {
+        handleLikeMusic(info.musicInfo as LX.Music.MusicInfoOnline)
+      }
+    }, [])
 
-      return (
-        <View style={overlayMode ? styles.overlayBackdrop : styles.standaloneBackdrop}>
-          {overlayMode ? (
-            <View style={styles.overlayShell}>{stageNode}</View>
-          ) : (
-            <Animated.View
-              style={[
-                styles.animatedShell,
-                isDraggingDismiss ? styles.animatedShellFloating : null,
-                {
-                  transform: [{ translateY: internalDismissY }, { scale: cardScale }],
-                },
-              ]}
-            >
-              {stageNode}
-            </Animated.View>
-          )}
+    const cardScale = useMemo(
+      () =>
+        internalDismissY.interpolate({
+          inputRange: [0, Math.max(safeHeight * 0.72, 1)],
+          outputRange: [1, 0.88],
+          extrapolate: 'clamp',
+        }),
+      [internalDismissY, safeHeight],
+    )
 
-          <SettingPopup ref={settingPopupRef} direction="vertical" />
-          <PlayDetailMenu
-            ref={menuRef}
-            onSongInfo={onSongInfo}
-            onAdd={onAdd}
-            onLike={onLike}
-            onDownload={onDownload}
-            onCopyName={onCopyName}
-            onArtistDetail={onArtistDetail}
-            onAlbumDetail={onAlbumDetail}
-            onSimilarSongs={onSimilarSongs}
-            onMusicSourceDetail={onMusicSourceDetail}
-            onDislikeMusic={onDislikeMusic}
-            onPlayMv={onPlayMv}
-          />
-          <MusicAddModal ref={musicAddModalRef} />
-          {downloadEnable ? (
-            <MusicDownloadModal ref={musicDownloadModalRef} onDownloadInfo={() => {}} />
-          ) : null}
-          <SimilarSongsModal ref={similarSongsModalRef} />
-          <SongInfoModal ref={songInfoModalRef} />
-          <DesktopLyricEnable ref={desktopLyricRef} />
-          <TimeoutExitEditModal ref={timeoutModalRef} timeInfo={timeInfo} />
-        </View>
-      )
-    },
-  ),
+    const backdropOpacity = useMemo(
+      () =>
+        overlayMode && expandProgress
+          ? expandProgress.interpolate({
+              inputRange: [0, 0.18],
+              outputRange: [0, 1],
+              extrapolate: 'clamp',
+            })
+          : undefined,
+      [overlayMode, expandProgress],
+    )
+
+    const shouldPauseFlow = !screenActive
+
+    const stageNode = (
+      <CoverBackdrop paused={shouldPauseFlow} backdropOpacity={backdropOpacity}>
+        <PlayDetailStage
+          componentId={componentId}
+          overlayMode={overlayMode}
+          overlayPhase={overlayPhase}
+          overlayOwnsStatusBar={overlayOwnsStatusBar}
+          standaloneDismissing={isDraggingDismiss}
+          expandProgress={expandProgress}
+          morphCoverActive={morphCoverActive}
+          musicInfo={musicInfo}
+          safeWidth={safeWidth}
+          safeHeight={safeHeight}
+          pageIndex={pageIndex}
+          queuePhase={queuePhase}
+          pagerX={pagerX}
+          queueTrackY={queueTrackY}
+          rootPanHandlers={rootGesturePanResponder.panHandlers}
+          onDismiss={handleDismiss}
+          onOpenQueue={handleOpenQueue}
+          onCloseQueue={handleCloseQueue}
+          onQueueDragStart={handleQueueDragStart}
+          onQueueDragMove={handleQueueDragMove}
+          onQueueDragEnd={handleQueueDragEnd}
+          onOpenSetting={handleOpenSetting}
+          onShowMenu={handleShowMenu}
+          onScrubStateChange={handleScrubStateChange}
+          onRunShortcut={handleRunShortcut}
+          moreBtnRef={moreBtnRef}
+        />
+      </CoverBackdrop>
+    )
+
+    return (
+      <View style={overlayMode ? styles.overlayBackdrop : styles.standaloneBackdrop}>
+        {overlayMode ? (
+          <View style={styles.overlayShell}>{stageNode}</View>
+        ) : (
+          <Animated.View
+            style={[
+              styles.animatedShell,
+              isDraggingDismiss ? styles.animatedShellFloating : null,
+              {
+                transform: [{ translateY: internalDismissY }, { scale: cardScale }],
+              },
+            ]}
+          >
+            {stageNode}
+          </Animated.View>
+        )}
+
+        <SettingPopup ref={settingPopupRef} direction="vertical" />
+        <PlayDetailMenu
+          ref={menuRef}
+          onSongInfo={onSongInfo}
+          onAdd={onAdd}
+          onLike={onLike}
+          onDownload={onDownload}
+          onCopyName={onCopyName}
+          onArtistDetail={onArtistDetail}
+          onAlbumDetail={onAlbumDetail}
+          onSimilarSongs={onSimilarSongs}
+          onMusicSourceDetail={onMusicSourceDetail}
+          onDislikeMusic={onDislikeMusic}
+          onPlayMv={onPlayMv}
+        />
+        <MusicAddModal ref={musicAddModalRef} />
+        {downloadEnable ? (
+          <MusicDownloadModal ref={musicDownloadModalRef} onDownloadInfo={() => {}} />
+        ) : null}
+        <SimilarSongsModal ref={similarSongsModalRef} />
+        <SongInfoModal ref={songInfoModalRef} />
+        <DesktopLyricEnable ref={desktopLyricRef} />
+        <TimeoutExitEditModal ref={timeoutModalRef} timeInfo={timeInfo} />
+      </View>
+    )
+  },
 )
 
 const styles = createStyle({

@@ -117,69 +117,65 @@ export function useBufferProgress() {
 
   useEffect(() => {
     let isUnmounted = false
-    let preBuffered = 0
+    // 初始查询返回前可能已收到更新的播放状态。
+    let receivedState = false
     let duration = 0
-    let interval: NodeJS.Timer | null = null
+    let lastBuffered = 0
+    let interval: ReturnType<typeof setInterval> | null = null
 
     const clearItv = () => {
-      if (!interval) return
+      if (interval === null) return
       clearInterval(interval)
       interval = null
     }
     const updateBuffer = async () => {
-      const buffered = await (duration
-        ? TrackPlayer.getBufferedPosition()
-        : Promise.all([TrackPlayer.getBufferedPosition(), TrackPlayer.getDuration()]).then(
-            ([buffered, _duration]) => {
-              duration = _duration
-              return buffered
-            }
-          ))
-      // console.log('updateBuffer', buffered, duration, buffered > 0, buffered == duration)
-      // After the asynchronous code is executed, if the component has been uninstalled, do not update the status
-      if (buffered > 0 && buffered == duration) clearItv()
-      if (buffered == preBuffered || isUnmounted) return
-      preBuffered = buffered
+      if (isUnmounted) return
+      const currentInterval = interval
+      const [buffered, total] = await Promise.all([
+        TrackPlayer.getBufferedPosition(),
+        duration || TrackPlayer.getDuration(),
+      ])
+      if (isUnmounted) return
+      if (currentInterval !== interval) return
+      duration = total
+      lastBuffered = buffered
+      if (buffered > 0 && buffered >= duration) clearItv()
       setProgress(duration ? buffered / duration : 0)
     }
 
     const sub = TrackPlayer.addEventListener(Event.PlaybackState, (data) => {
+      receivedState = true
       switch (data.state) {
         case State.None:
-          // console.log('state', 'None')
-          setProgress(0)
+        case State.Stopped:
+        case State.Paused:
+        case State.Ready:
+          clearItv()
+          if (data.state === State.None) setProgress(0)
           break
-        // case State.Ready:
-        //   console.log('state', 'Ready')
-        //   break
-        // case State.Stopped:
-        //   console.log('state', 'Stopped')
-        //   break
-        // case State.Paused:
-        //   console.log('state', 'Paused')
-        //   break
-        // case State.Playing:
-        //   console.log('state', 'Playing')
-        //   break
+        case State.Playing:
+          if (duration === 0 || lastBuffered < duration) {
+            if (interval === null) interval = setInterval(updateBuffer, 1000)
+            void updateBuffer()
+          }
+          break
         case State.Buffering:
-          // console.log('state', 'Buffering')
           clearItv()
           duration = 0
           interval = setInterval(updateBuffer, 1000)
           void updateBuffer()
           break
-        // case State.Connecting:
-        //   console.log('state', 'Connecting')
-        //   break
-        // default:
-        //   console.log('playback-state', data)
-        //   break
       }
     })
 
     void updateBuffer()
     void TrackPlayer.getState().then((state) => {
-      if (state == State.Buffering) interval = setInterval(updateBuffer, 1000)
+      if (isUnmounted) return
+      if (receivedState) return
+      if (state === State.Buffering) {
+        clearItv()
+        interval = setInterval(updateBuffer, 1000)
+      }
     })
     return () => {
       isUnmounted = true

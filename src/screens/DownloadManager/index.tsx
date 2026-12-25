@@ -5,6 +5,7 @@ import Header from './Header';
 import ListItem from './ListItem';
 import { useDownloadTasks } from '@/store/download/hook';
 import { confirmDialog, createStyle, toast } from '@/utils/tools';
+import { isScreenFocused } from '@/navigation/screenRuntime'
 import { setComponentId } from '@/core/common';
 import { removeTask, retryTasks as retryDownloadTasks } from '@/core/download';
 import Text from '@/components/common/Text';
@@ -50,11 +51,12 @@ export default memo(({ componentId }: { componentId: string }) => {
   useEffect(() => {
     if (!selecting) return;
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (!isScreenFocused(componentId)) return false;
       setSelected(new Set());
       return true;
     });
     return () => subscription.remove();
-  }, [selecting]);
+  }, [selecting, componentId]);
 
   // 长按进入多选；后续点击切换勾选状态。
   const toggleSelection = useCallback((id: string) => {

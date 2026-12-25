@@ -4,7 +4,6 @@ import { View, TouchableOpacity } from 'react-native'
 import { Icon } from '@/components/common/Icon'
 import { pop } from '@/navigation'
 // import { AppColors } from '@/theme'
-import StatusBar from '@/components/common/StatusBar'
 import { useI18n } from '@/lang'
 import { createStyle } from '@/utils/tools'
 import Text from '@/components/common/Text'
@@ -20,12 +19,12 @@ export default memo(({ musicInfo }: { musicInfo: LX.Music.MusicInfo }) => {
   const statusBarHeight = useStatusbarHeight()
 
   const back = () => {
-    void pop(commonState.componentIds.comment!)
+    const top = commonState.componentIds[commonState.componentIds.length - 1]
+    if (top) void pop(top.id)
   }
 
   return (
     <View style={{ height: HEADER_HEIGHT + statusBarHeight, paddingTop: statusBarHeight }}>
-      <StatusBar />
       <View style={{ ...styles.container }}>
         <TouchableOpacity onPress={back} style={{ ...styles.button, width: HEADER_HEIGHT }}>
           <Icon name="chevron-left" size={18} />

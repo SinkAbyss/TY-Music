@@ -1,8 +1,7 @@
 import { Navigation } from 'react-native-navigation'
 import { VERSION_MODAL, PACT_MODAL, SYNC_MODE_MODAL } from './screenNames'
 import themeState from '@/store/theme/state'
-
-export const getStatusBarStyle = (isDark: boolean) => (isDark ? 'light' : 'dark')
+import { initialStatusBar } from './screenRuntime'
 
 export const dismissOverlay = async (compId: string) => Navigation.dismissOverlay(compId)
 
@@ -24,12 +23,7 @@ export const showPactModal = () => {
         overlay: {
           interceptTouchOutside: true,
         },
-        statusBar: {
-          drawBehind: true,
-          visible: true,
-          style: getStatusBarStyle(theme.isDark),
-          backgroundColor: 'transparent',
-        },
+        statusBar: initialStatusBar(theme.isDark),
         navigationBar: {
           // visible: false,
           backgroundColor: theme['c-content-background'],
@@ -73,12 +67,7 @@ export const showVersionModal = () => {
         overlay: {
           interceptTouchOutside: true,
         },
-        statusBar: {
-          drawBehind: true,
-          visible: true,
-          style: getStatusBarStyle(theme.isDark),
-          backgroundColor: 'transparent',
-        },
+        statusBar: initialStatusBar(theme.isDark),
         navigationBar: {
           // visible: false,
           backgroundColor: theme['c-content-background'],
@@ -122,12 +111,7 @@ export const showSyncModeModal = () => {
         overlay: {
           interceptTouchOutside: true,
         },
-        statusBar: {
-          drawBehind: true,
-          visible: true,
-          style: getStatusBarStyle(theme.isDark),
-          backgroundColor: 'transparent',
-        },
+        statusBar: initialStatusBar(theme.isDark),
         navigationBar: {
           // visible: false,
           backgroundColor: theme['c-content-background'],

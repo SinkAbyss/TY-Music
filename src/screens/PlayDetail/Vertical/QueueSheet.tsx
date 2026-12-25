@@ -24,13 +24,14 @@ import playerActions from '@/store/player/action'
 import playerState from '@/store/player/state'
 import settingState from '@/store/setting/state'
 import { LIST_IDS, MUSIC_TOGGLE_MODE } from '@/config/constant'
-import { scaleSizeH } from '@/utils/pixelRatio'
 import { confirmDialog, createStyle, toast } from '@/utils/tools'
 import { usePlayDetailPalette } from './components/CoverBackdrop'
 import { usePlayMode } from './components/usePlayMode'
 
-// 对齐 styles.row 的 height(56) + marginBottom(4) 缩放后真实行高
-const ROW_HEIGHT = scaleSizeH(60)
+function getItemLayout(_data: unknown, index: number) {
+  const length = styles.row.height + styles.row.marginBottom
+  return { length, offset: styles.listContent.paddingTop + length * index, index }
+}
 
 interface QueueSheetProps {
   visible: boolean
@@ -124,7 +125,7 @@ export default memo(
             dragCallbacksRef.current.onDragDownStart?.()
           },
           onPanResponderMove: (_evt, gs) => {
-            if (gs.dy > 0) dragCallbacksRef.current.onDragDownMove?.(gs.dy)
+            dragCallbacksRef.current.onDragDownMove?.(gs.dy)
           },
           onPanResponderRelease: (_evt, gs) => {
             if (dragCallbacksRef.current.onDragDownEnd) {
@@ -254,15 +255,6 @@ export default memo(
 
     const canEditQueue = isEditableQueueList(playerInfo.playerListId)
 
-    const getItemLayout = useCallback(
-      (_data: unknown, index: number) => ({
-        length: ROW_HEIGHT,
-        offset: ROW_HEIGHT * index,
-        index,
-      }),
-      [],
-    )
-
     // 无缩略图极简列表 + 同色系柔和当前曲目高亮 + 右侧 — 移除
     const renderItem = useCallback(
       ({ item, index }: { item: LX.Player.PlayMusic; index: number }) => {
@@ -390,7 +382,7 @@ export default memo(
           }
         />
 
-        {/* 底部左下播放模式胶囊 + 右下返回封面 */}
+        {/* 底部左下播放模式胶囊 + 右下返回播放页 */}
         <View style={styles.footerRow}>
           <TouchableOpacity
             activeOpacity={0.75}
@@ -476,7 +468,7 @@ const styles = createStyle({
     paddingBottom: 16,
   },
   row: {
-    height: ROW_HEIGHT,
+    height: 56,
     flexDirection: 'row',
     alignItems: 'center',
     borderRadius: 16,

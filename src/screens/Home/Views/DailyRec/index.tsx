@@ -1,5 +1,6 @@
-import { memo, useRef, useState, useCallback, useEffect, useMemo } from 'react'
-import { TouchableOpacity, View, BackHandler, StyleSheet, PanResponder } from 'react-native'
+import { useHomeBack } from '@/screens/Home/HomeInteractionContext'
+import { memo, useRef, useState, useCallback, useEffect } from 'react'
+import { TouchableOpacity, View, StyleSheet } from 'react-native'
 import Text from '@/components/common/Text'
 import { createStyle } from '@/utils/tools'
 import { useTheme } from '@/store/theme/hook'
@@ -10,11 +11,6 @@ import StylizedModal, { type StylizedSelection, loadStylizedSelection } from './
 import { BorderWidths } from '@/theme'
 import SonglistDetail from '../../../SonglistDetail'
 import { type ListInfoItem } from '@/store/songlist/state'
-import commonState from '@/store/common/state'
-import { useVisibleMenus } from '../../useVisibleMenus'
-import { useSettingValue } from '@/store/setting/hook'
-import { useNavActiveId } from '@/store/common/hook'
-import { setNavActiveId } from '@/core/common'
 
 const Tabs = ({
   activeTab,
@@ -95,32 +91,7 @@ export default memo(() => {
 
   const pagerViewRef = useRef<PagerView>(null)
   const [selectedPlaylist, setSelectedPlaylist] = useState<ListInfoItem | null>(null)
-  const selectedPlaylistRef = useRef(selectedPlaylist)
-  selectedPlaylistRef.current = selectedPlaylist
   const theme = useTheme()
-  const isHomePageScrollEnabled = useSettingValue('common.homePageScroll')
-  const visibleNavs = useVisibleMenus()
-  const activeNavId = useNavActiveId()
-
-  const panResponder = useMemo(() =>
-    PanResponder.create({
-      onMoveShouldSetPanResponder: (evt, gestureState) => {
-        if (!isHomePageScrollEnabled) return false
-        return Math.abs(gestureState.dx) > Math.abs(gestureState.dy) * 1.5 && Math.abs(gestureState.dx) > 10
-      },
-      onPanResponderRelease: (evt, gestureState) => {
-        const { dx } = gestureState
-        const currentIndex = visibleNavs.findIndex(nav => nav.id === activeNavId)
-        if (activeTab === 'songs' && dx > 50 && currentIndex > 0) {
-          setNavActiveId(visibleNavs[currentIndex - 1].id)
-        }
-        if (activeTab === 'playlists' && dx < -50 && currentIndex < visibleNavs.length - 1) {
-          setNavActiveId(visibleNavs[currentIndex + 1].id)
-        }
-      },
-    }),
-  [activeTab, activeNavId, visibleNavs, isHomePageScrollEnabled])
-
   const handleTabChange = (newTab: 'songs' | 'playlists') => {
     if (activeTab === newTab) return
     setActiveTab(newTab)
@@ -142,25 +113,11 @@ export default memo(() => {
     setSelectedPlaylist(null)
   }, [])
 
-  useEffect(() => {
-    const onBackPress = () => {
-      if (selectedPlaylistRef.current) {
-        if (commonState.componentIds.length > 1) {
-          return false
-        }
-        setSelectedPlaylist(null)
-        return true // 消费事件，防止退出应用
-      }
-      return false
-    }
-
-    const subscription = BackHandler.addEventListener('hardwareBackPress', onBackPress)
-    return () => subscription.remove()
-  }, [])
+  useHomeBack(Boolean(selectedPlaylist), handleCloseDetail)
 
   return (
     <View style={{ flex: 1 }}>
-      <View style={[{ flex: 1 }, selectedPlaylist ? { opacity: 0 } : null]} pointerEvents={selectedPlaylist ? 'none' : 'auto'} {...(isHomePageScrollEnabled ? panResponder.panHandlers : {})}>
+      <View style={[{ flex: 1 }, selectedPlaylist ? { opacity: 0 } : null]} pointerEvents={selectedPlaylist ? 'none' : 'auto'}>
         <Tabs
           activeTab={activeTab}
           onTabChange={handleTabChange}
@@ -171,12 +128,12 @@ export default memo(() => {
         <PagerView
           ref={pagerViewRef}
           style={{ flex: 1 }}
-          initialPage={activeTab === 'songs' ? 0 : 1} // <-- 核心修改在这里
+          initialPage={0}
           onPageSelected={onPageSelected}
-          scrollEnabled={!isHomePageScrollEnabled}
+          scrollEnabled={true}
         >
           <View key="1">
-            {(activeTab === 'songs') && <RecSongs isStylized={isStylized} stylizedSelection={stylizedSelection} />}
+            <RecSongs isStylized={isStylized} stylizedSelection={stylizedSelection} />
           </View>
           <View key="2">
             <RecPlaylists onOpenDetail={handleOpenDetail} />

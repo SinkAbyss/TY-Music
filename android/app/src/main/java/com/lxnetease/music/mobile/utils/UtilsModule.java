@@ -5,9 +5,11 @@ import android.app.Activity;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.content.BroadcastReceiver;
+import android.content.ContentResolver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.graphics.BitmapFactory;
 import android.graphics.Rect;
 import android.net.Uri;
 import android.net.wifi.WifiInfo;
@@ -15,18 +17,23 @@ import android.net.wifi.WifiManager;
 import android.app.UiModeManager;
 import android.media.AudioManager;
 import android.os.Build;
+import android.os.ext.SdkExtensions;
+import android.provider.MediaStore;
 import android.util.Log;
 import android.view.View;
 import android.view.ViewTreeObserver;
 import android.view.Window;
 import android.view.WindowManager;
 
+import androidx.annotation.Nullable;
 import androidx.core.app.LocaleManagerCompat;
 import androidx.core.app.NotificationManagerCompat;
 import androidx.core.content.FileProvider;
 import androidx.core.os.LocaleListCompat;
 
+import com.facebook.react.bridge.ActivityEventListener;
 import com.facebook.react.bridge.Arguments;
+import com.facebook.react.bridge.BaseActivityEventListener;
 import com.facebook.react.bridge.Promise;
 import com.facebook.react.bridge.ReactApplicationContext;
 import com.facebook.react.bridge.ReactContextBaseJavaModule;
@@ -38,28 +45,51 @@ import com.facebook.react.bridge.WritableArray;
 import com.facebook.react.bridge.WritableMap;
 import com.facebook.react.bridge.WritableNativeArray;
 
+import com.lxnetease.music.mobile.MainActivity;
+
 import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 
 public class UtilsModule extends ReactContextBaseJavaModule {
+  private static final int REQUEST_CODE_PICK_BG_IMAGE = 9042;
   private static final String ACTION_VOLUME_CHANGED = "android.media.VOLUME_CHANGED_ACTION";
   private static final String EXTRA_VOLUME_STREAM_TYPE = "android.media.EXTRA_VOLUME_STREAM_TYPE";
   private static final String EXTRA_VOLUME_STREAM_VALUE = "android.media.EXTRA_VOLUME_STREAM_VALUE";
   private static final String EXTRA_PREV_VOLUME_STREAM_VALUE = "android.media.EXTRA_PREV_VOLUME_STREAM_VALUE";
 
   private final ReactApplicationContext reactContext;
+  @Nullable private Promise pendingBgPickPromise = null;
 
   private int listenerCount = 0;
 
   UtilsEvent utilsEvent;
 
+  private final ActivityEventListener bgPickActivityListener = new BaseActivityEventListener() {
+    @Override
+    public void onActivityResult(Activity activity, int requestCode, int resultCode, @Nullable Intent data) {
+      if (requestCode != REQUEST_CODE_PICK_BG_IMAGE) return;
+      Promise promise = pendingBgPickPromise;
+      pendingBgPickPromise = null;
+      if (promise == null) return;
+      if (resultCode != Activity.RESULT_OK || data == null || data.getData() == null) {
+        promise.resolve(null);
+        return;
+      }
+      final Uri uri = data.getData();
+      new Thread(() -> copyPickedBackground(uri, promise), "TYBgImageCopy").start();
+    }
+  };
+
   UtilsModule(ReactApplicationContext reactContext) {
     super(reactContext);
     this.reactContext = reactContext;
     utilsEvent = new UtilsEvent(reactContext);
+    reactContext.addActivityEventListener(bgPickActivityListener);
     registerScreenBroadcastReceiver();
     registerMediaVolumeBroadcastReceiver();
   }
@@ -67,6 +97,16 @@ public class UtilsModule extends ReactContextBaseJavaModule {
   @Override
   public String getName() {
     return "UtilsModule";
+  }
+
+  @Override
+  public void invalidate() {
+    reactContext.removeActivityEventListener(bgPickActivityListener);
+    if (pendingBgPickPromise != null) {
+      pendingBgPickPromise.resolve(null);
+      pendingBgPickPromise = null;
+    }
+    super.invalidate();
   }
 
   // 为本地音乐缓存提供 MediaStore 变化检查，不触发系统重新扫描。
@@ -79,6 +119,134 @@ public class UtilsModule extends ReactContextBaseJavaModule {
   @ReactMethod
   public void extractCoverColors(String uri, Promise promise) {
     CoverColorExtractor.extract(reactContext, uri, promise);
+  }
+
+  // 沉浸式隐藏/显示顶部状态栏（隐藏时仅刻意从顶部下拉临时显示）。
+  @ReactMethod
+  public void setImmersiveStatusBar(boolean hidden) {
+    UiThreadUtil.runOnUiThread(() -> {
+      MainActivity.applyStatusBarHidden(getCurrentActivity(), hidden);
+    });
+  }
+
+  // 拉起系统相册安全访问（Android Photo Picker），并直接将所选图片安全拷贝至应用私有背景目录。
+  @ReactMethod
+  public void pickBackgroundImage(Promise promise) {
+    Activity activity = getCurrentActivity();
+    if (activity == null) {
+      promise.reject("NO_ACTIVITY", "当前界面不可用");
+      return;
+    }
+    if (pendingBgPickPromise != null) {
+      pendingBgPickPromise.resolve(null);
+      pendingBgPickPromise = null;
+    }
+    Intent intent = createPhotoPickerIntent();
+    if (intent == null) {
+      promise.reject("NO_PICKER", "未找到可用的相册选择器");
+      return;
+    }
+    pendingBgPickPromise = promise;
+    try {
+      activity.startActivityForResult(intent, REQUEST_CODE_PICK_BG_IMAGE);
+    } catch (Throwable err) {
+      pendingBgPickPromise = null;
+      promise.reject("PICK_FAILED", err.getMessage(), err);
+    }
+  }
+
+  @Nullable
+  private Intent createPhotoPickerIntent() {
+    boolean supportsPhotoPicker =
+      Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU ||
+      (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
+        SdkExtensions.getExtensionVersion(Build.VERSION_CODES.R) >= 2);
+    if (supportsPhotoPicker) {
+      Intent photoPicker = new Intent(MediaStore.ACTION_PICK_IMAGES);
+      photoPicker.setType("image/*");
+      if (photoPicker.resolveActivity(reactContext.getPackageManager()) != null) {
+        return photoPicker;
+      }
+    }
+    Intent galleryPick = new Intent(Intent.ACTION_PICK, MediaStore.Images.Media.EXTERNAL_CONTENT_URI);
+    galleryPick.setType("image/*");
+    if (galleryPick.resolveActivity(reactContext.getPackageManager()) != null) {
+      return galleryPick;
+    }
+    Intent getContent = new Intent(Intent.ACTION_GET_CONTENT);
+    getContent.addCategory(Intent.CATEGORY_OPENABLE);
+    getContent.setType("image/*");
+    if (getContent.resolveActivity(reactContext.getPackageManager()) != null) {
+      return getContent;
+    }
+    return null;
+  }
+
+  private void copyPickedBackground(Uri uri, Promise promise) {
+    File tempFile = null;
+    try {
+      ContentResolver resolver = reactContext.getContentResolver();
+      String mime = resolver.getType(uri);
+      String ext = "jpg";
+      if (mime != null) {
+        String lower = mime.toLowerCase(Locale.ROOT);
+        if (lower.contains("png")) ext = "png";
+        else if (lower.contains("webp")) ext = "webp";
+        else if (lower.contains("gif")) ext = "gif";
+      }
+      File bgDir = new File(reactContext.getFilesDir(), "backgrounds");
+      if (!bgDir.exists() && !bgDir.mkdirs()) {
+        promise.reject("MKDIR_FAILED", "无法创建背景存储目录");
+        return;
+      }
+      long ts = System.currentTimeMillis();
+      tempFile = new File(bgDir, "bg_" + ts + ".tmp");
+      File targetFile = new File(bgDir, "bg_" + ts + "." + ext);
+
+      try (
+        InputStream in = resolver.openInputStream(uri);
+        FileOutputStream out = new FileOutputStream(tempFile)
+      ) {
+        if (in == null) {
+          promise.reject("OPEN_FAILED", "无法读取所选图片");
+          return;
+        }
+        byte[] buf = new byte[16384];
+        int len;
+        long total = 0L;
+        while ((len = in.read(buf)) > 0) {
+          out.write(buf, 0, len);
+          total += len;
+        }
+        out.flush();
+        if (total <= 0L) {
+          promise.reject("EMPTY_FILE", "所选图片内容为空");
+          return;
+        }
+      }
+
+      BitmapFactory.Options options = new BitmapFactory.Options();
+      options.inJustDecodeBounds = true;
+      BitmapFactory.decodeFile(tempFile.getAbsolutePath(), options);
+      if (options.outWidth <= 0 || options.outHeight <= 0) {
+        promise.reject("INVALID_IMAGE", "所选文件不是有效的图片格式");
+        return;
+      }
+
+      if (!tempFile.renameTo(targetFile)) {
+        promise.reject("RENAME_FAILED", "保存背景图片失败");
+        return;
+      }
+      tempFile = null;
+      promise.resolve("file://" + targetFile.getAbsolutePath());
+    } catch (Throwable err) {
+      promise.reject("COPY_FAILED", err.getMessage(), err);
+    } finally {
+      if (tempFile != null && tempFile.exists()) {
+        //noinspection ResultOfMethodCallIgnored
+        tempFile.delete();
+      }
+    }
   }
 
   @ReactMethod

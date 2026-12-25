@@ -13,7 +13,7 @@ import themeState from '@/store/theme/state'
 import playerState from '@/store/player/state'
 import settingState from '@/store/setting/state'
 import { NAV_SHEAR_NATIVE_IDS } from '@/config/constant'
-import { getStatusBarStyle } from './utils'
+import { initialStatusBar } from './screenRuntime'
 import { windowSizeTools } from '@/utils/windowSizeTools'
 import { type ListInfoItem } from '@/store/songlist/state'
 
@@ -68,12 +68,7 @@ export async function pushHomeScreen() {
                   height: 0,
                   drawBehind: false,
                 },
-                statusBar: {
-                  drawBehind: true,
-                  visible: true,
-                  style: getStatusBarStyle(theme.isDark),
-                  backgroundColor: 'transparent',
-                },
+                statusBar: initialStatusBar(theme.isDark),
                 navigationBar: {
                   // visible: false,
                   backgroundColor: theme['c-content-background'],
@@ -139,12 +134,7 @@ export function pushPlayDetailScreen(componentId: string, skipAnimation = false)
             height: 0,
             drawBehind: false,
           },
-          statusBar: {
-            drawBehind: true,
-            visible: true,
-            style: getStatusBarStyle(isImmersiveDark),
-            backgroundColor: 'transparent',
-          },
+          statusBar: initialStatusBar(isImmersiveDark),
           navigationBar: {
             // visible: false,
             backgroundColor: playDetailBg,
@@ -228,12 +218,7 @@ export function pushSonglistDetailScreen(componentId: string, info: ListInfoItem
             height: 0,
             drawBehind: false,
           },
-          statusBar: {
-            drawBehind: true,
-            visible: true,
-            style: getStatusBarStyle(theme.isDark),
-            backgroundColor: 'transparent',
-          },
+          statusBar: initialStatusBar(theme.isDark),
           navigationBar: {
             // visible: false,
             backgroundColor: theme['c-content-background'],
@@ -361,12 +346,7 @@ export function pushCommentScreen(componentId: string) {
             height: 0,
             drawBehind: false,
           },
-          statusBar: {
-            drawBehind: true,
-            visible: true,
-            style: getStatusBarStyle(theme.isDark),
-            backgroundColor: 'transparent',
-          },
+          statusBar: initialStatusBar(theme.isDark),
           navigationBar: {
             // visible: false,
             backgroundColor: theme['c-content-background'],
@@ -444,12 +424,7 @@ export function pushCommentScreen(componentId: string) {
 //             height: 0,
 //             drawBehind: false,
 //           },
-//           statusBar: {
-//             drawBehind: true,
-//             visible: true,
-//             style: getStatusBarStyle(theme.isDark),
-//             backgroundColor: 'transparent',
-//           },
+//           statusBar: initialStatusBar(theme.isDark),
 //           navigationBar: {
 //             // visible: false,
 //             backgroundColor: theme['c-content-background'],
@@ -614,12 +589,7 @@ export function pushArtistDetailScreen(componentId: string, artistInfo: { id: st
           visible: false,
           height: 0,
         },
-        statusBar: {
-          drawBehind: true,
-          visible: true,
-          style: getStatusBarStyle(theme.isDark),
-          backgroundColor: 'transparent',
-        },
+        statusBar: initialStatusBar(theme.isDark),
         layout: {
           componentBackgroundColor: theme['c-content-background'],
         },
@@ -661,12 +631,7 @@ export function pushAlbumDetailScreen(componentId: string, albumInfo: any) {
           visible: false,
           height: 0,
         },
-        statusBar: {
-          drawBehind: true,
-          visible: true,
-          style: getStatusBarStyle(theme.isDark),
-          backgroundColor: 'transparent',
-        },
+        statusBar: initialStatusBar(theme.isDark),
         layout: {
           componentBackgroundColor: theme['c-content-background'],
         },
@@ -706,12 +671,7 @@ export function pushDownloadManagerScreen(componentId: string) {
           visible: false,
           height: 0,
         },
-        statusBar: {
-          drawBehind: true,
-          visible: true,
-          style: getStatusBarStyle(theme.isDark),
-          backgroundColor: 'transparent',
-        },
+        statusBar: initialStatusBar(theme.isDark),
         layout: {
           componentBackgroundColor: theme['c-content-background'],
         },
@@ -755,12 +715,7 @@ export function pushSimilarSongsScreen(componentId: string, similarSongs: LX.Mus
           visible: false,
           height: 0,
         },
-        statusBar: {
-          drawBehind: true,
-          visible: true,
-          style: getStatusBarStyle(theme.isDark),
-          backgroundColor: 'transparent',
-        },
+        statusBar: initialStatusBar(theme.isDark),
         layout: {
           componentBackgroundColor: theme['c-content-background'],
         },

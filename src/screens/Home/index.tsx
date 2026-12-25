@@ -1,18 +1,18 @@
-import {useCallback, useEffect, useRef} from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { useHorizontalMode } from '@/utils/hooks'
 import PageContent from '@/components/PageContent'
-import {setComponentId, setNavActiveId} from '@/core/common'
+import { setComponentId, setNavActiveId } from '@/core/common'
 import { COMPONENT_IDS } from '@/config/constant'
 import Vertical from './Vertical'
 import Horizontal from './Horizontal'
 import { navigations } from '@/navigation'
 import ArtistSelectorManager from '@/components/ArtistSelectorManager'
 import settingState from '@/store/setting/state'
-import {useI18n} from "@/lang";
-import {BackHandler} from "react-native";
-import {toast} from "@/utils/tools.ts";
+import { useI18n } from '@/lang'
+import { BackHandler, View } from 'react-native'
+import { toast } from '@/utils/tools'
 import commonState from '@/store/common/state'
-import {useBackHandler} from "@/utils/hooks/useBackHandler.ts";
+import { isScreenFocused, registerHomeRoot } from '@/navigation/screenRuntime'
 
 import { setSearchText as setSearchState } from '@/core/search/search'
 import WebLoginManager from "@/components/WebLoginManager.tsx";
@@ -21,16 +21,24 @@ import YouTubeLoginManager from "@/components/YouTubeLoginManager.tsx";
 import VideoPlayerManager from "@/components/VideoPlayerManager.tsx";
 import GlobalSearchSuggestions from '@/components/GlobalSearchSuggestions';
 import StartupGreeting from '@/components/StartupGreeting';
-import { getBackTargetNavId } from './tabs'
-import { handleHomeOverlayBackPress, openHomePlayerOverlay } from './Vertical/homeOverlayBridge'
+import { HomeInteractionContext } from './HomeInteractionContext'
+import { createHomeBack } from './homeBack'
+import { getHomeLayers, openHomePlayerOverlay, subscribeOverlay } from './Vertical/homeOverlayBridge'
+import { derivePlayerView } from './Vertical/playerOverlay'
+
+const overlayActive = () => derivePlayerView(getHomeLayers()?.player.phase ?? 'closed').overlayActive
+
 interface Props {
   componentId: string
 }
 
 export default ({ componentId }: Props) => {
   const isHorizontalMode = useHorizontalMode()
-  const t = useI18n() // 新增
-  const lastBackPressed = useRef(0)
+  const t = useI18n()
+  const [router] = useState(createHomeBack)
+  const aboveHome = useSyncExternalStore(subscribeOverlay, overlayActive)
+  useLayoutEffect(() => registerHomeRoot(componentId), [componentId])
+
   useEffect(() => {
     setComponentId(COMPONENT_IDS.home, componentId)
 
@@ -53,42 +61,35 @@ export default ({ componentId }: Props) => {
 
   }, [componentId])
 
-  useBackHandler(
-    useCallback(() => {
-      if (commonState.componentIds.length > 1) {
-        return false;
-      }
+  const back = useCallback(() => router.dispatch({
+    homeFocused: isScreenFocused(componentId),
+    layers: getHomeLayers(),
+    navId: commonState.navActiveId,
+    lastNavId: commonState.lastNavActiveId,
+    navigate: setNavActiveId,
+    exit: () => BackHandler.exitApp(),
+    prompt: () => toast(t('exit_app_tip_double_press')),
+  }), [componentId, router, t])
+  const interaction = useMemo(() => ({
+    register: router.register,
+    registerQueue: router.registerQueue,
+    back,
+  }), [router, back])
 
-      if (handleHomeOverlayBackPress()) {
-        return true
-      }
-
-      // 如果当前在设置页面，让设置页面的返回逻辑优先处理
-      if (commonState.navActiveId === 'nav_setting') {
-        return false
-      }
-
-      const backTarget = getBackTargetNavId(commonState.navActiveId, commonState.lastNavActiveId)
-      if (backTarget) {
-        setNavActiveId(backTarget)
-        return true
-      }
-
-      const now = Date.now()
-      if (lastBackPressed.current && now - lastBackPressed.current < 2000) {
-        BackHandler.exitApp()
-        return true
-      }
-
-      lastBackPressed.current = now
-      toast(t('exit_app_tip_double_press'))
-      return true
-    }, [t])
-  )
+  useEffect(() => {
+    const subscription = BackHandler.addEventListener('hardwareBackPress', back)
+    return () => subscription.remove()
+  }, [back])
 
   return (
     <GlobalSearchSuggestions>
-      <PageContent>{isHorizontalMode ? <Horizontal componentId={componentId} /> : <Vertical componentId={componentId} />}</PageContent>
+      <HomeInteractionContext.Provider value={interaction}>
+        <View style={{ flex: 1, zIndex: aboveHome ? 101 : 0 }}>
+          <PageContent>
+            {isHorizontalMode ? <Horizontal componentId={componentId} /> : <Vertical componentId={componentId} />}
+          </PageContent>
+        </View>
+      </HomeInteractionContext.Provider>
       <ArtistSelectorManager />
       <WebLoginManager />
       {/*<YouTubeLoginManager />*/}
@@ -97,4 +98,5 @@ export default ({ componentId }: Props) => {
       {/* 问候语仍在底部显示，整层允许点击穿透。 */}
       <StartupGreeting />
     </GlobalSearchSuggestions>
-  )}
+  )
+}

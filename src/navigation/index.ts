@@ -4,7 +4,9 @@ import * as navigations from './navigation'
 import registerScreens from './registerScreens'
 import { removeComponentId } from '@/core/common'
 import { onAppLaunched } from './regLaunchedEvent'
+import { initScreenRuntime } from './screenRuntime'
 
+let stopRuntime: (() => void) | undefined
 let unRegisterEvent: ReturnType<
   ReturnType<typeof Navigation.events>['registerScreenPoppedListener']
 >
@@ -12,6 +14,8 @@ let unRegisterEvent: ReturnType<
 const init = (callback: () => void | Promise<void>) => {
   // Register all screens on launch
   registerScreens()
+  stopRuntime?.()
+  stopRuntime = initScreenRuntime()
 
   if (unRegisterEvent) unRegisterEvent.remove()
 

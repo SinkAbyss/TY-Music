@@ -1,3 +1,4 @@
+import { useHomeBack } from '@/screens/Home/HomeInteractionContext'
 import { memo, useCallback, useEffect, useMemo, useState } from 'react'
 import { TouchableOpacity, View } from 'react-native'
 import { useWySubscribedPlaylists, useWyUid } from '@/store/user/hook'
@@ -66,6 +67,8 @@ export default memo(() => {
     setNavActiveId('nav_my_playlist')
   }, [])
 
+  useHomeBack(true, handleBackToPlaylists)
+
   const handleOpenSettings = useCallback(() => {
     setPendingSettingScreen('netease')
     setNavActiveId('nav_setting')
@@ -109,7 +112,7 @@ export default memo(() => {
     )
   }
 
-  return <SonglistDetail info={likedPlaylistInfo} onBack={handleBackToPlaylists} />
+  return <SonglistDetail info={likedPlaylistInfo} onBack={handleBackToPlaylists} initialScrollToInfo={null} />
 })
 
 const styles = createStyle({

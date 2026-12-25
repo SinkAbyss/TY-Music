@@ -139,3 +139,15 @@ export const extractCoverColors = async (uri: string): Promise<ExtractedCoverCol
     return null
   }
 }
+
+export const setImmersiveStatusBar = (hidden: boolean): void => {
+  if (typeof UtilsModule?.setImmersiveStatusBar !== 'function') return
+  try {
+    UtilsModule.setImmersiveStatusBar(Boolean(hidden))
+  } catch {}
+}
+
+export const pickBackgroundImage = async (): Promise<string | null> => {
+  if (typeof UtilsModule?.pickBackgroundImage !== 'function') return null
+  return (await UtilsModule.pickBackgroundImage()) as string | null
+}

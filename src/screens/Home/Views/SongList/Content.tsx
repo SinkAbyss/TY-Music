@@ -1,12 +1,12 @@
+import { useHomeBack } from '@/screens/Home/HomeInteractionContext'
 import { getSongListSetting, saveSongListSetting } from '@/utils/data'
 import { useEffect, useRef, useState, useCallback } from 'react'
-import { StyleSheet, View, BackHandler } from 'react-native'
+import { StyleSheet, View } from 'react-native'
 
 import HeaderBar, { type HeaderBarProps, type HeaderBarType } from './HeaderBar'
 import songlistState, { type InitState, type SortInfo, type ListInfoItem } from '@/store/songlist/state'
 import List, { type ListType } from './List'
 import SonglistDetail from '../../../SonglistDetail'
-import commonState from '@/store/common/state'
 import playerState from '@/store/player/state'
 import { LIST_IDS } from '@/config/constant'
 import listState from '@/store/list/state'
@@ -24,8 +24,6 @@ export default () => {
   const listRef = useRef<ListType>(null)
   const [selectedList, setSelectedList] = useState<ListInfoItem | null>(null)
   const [scrollToMusicInfo, setScrollToMusicInfo] = useState<MusicInfoOnline | null>(null)
-  const selectedListRef = useRef(selectedList)
-  selectedListRef.current = selectedList
   const songlistInfo = useRef<SonglistInfo>({ source: 'kw', sortId: '5', tagId: '' })
   const [headerKey, setHeaderKey] = useState(Date.now())
   const subscribedPlaylists = useWySubscribedPlaylists()
@@ -34,29 +32,6 @@ export default () => {
   const loadList = useCallback(() => {
     listRef.current?.loadList(songlistInfo.current.source, songlistInfo.current.sortId, songlistInfo.current.tagId)
   }, [])
-
-  useEffect(() => {
-    const onBackPress = () => {
-      // 检查当前是否正在显示歌单详情页
-      if (selectedListRef.current) {
-        // 检查是否有其他原生屏幕（如歌手/专辑详情页）在Home屏幕之上
-        if (commonState.componentIds.length > 1) {
-          // 有其他原生屏幕在顶部，不处理返回事件，让原生导航库来 pop
-          return false;
-        }
-
-        // 如果没有其他原生屏幕，说明这个返回操作是针对歌单详情页的
-        setSelectedList(null);
-        return true; // 消费事件
-      }
-
-      // 如果不在歌单详情页，则不处理返回事件
-      return false;
-    };
-
-    const subscription = BackHandler.addEventListener('hardwareBackPress', onBackPress);
-    return () => subscription.remove();
-  }, []);
 
   useEffect(() => {
     void getSongListSetting().then((info) => {
@@ -79,7 +54,7 @@ export default () => {
 
 
   useEffect(() => {
-    const handleJumpPosition = () => {
+    const handleJumpPosition = async () => {
       let listId = playerState.playMusicInfo.listId
       if (listId === LIST_IDS.TEMP) listId = listState.tempListMeta.id
       if (!listId || !listId.includes('__')) return
@@ -96,9 +71,8 @@ export default () => {
         play_count: '',
       }
 
-      const musicInfo = 'progress' in playerState.playMusicInfo.musicInfo
-        ? playerState.playMusicInfo.musicInfo.metadata.musicInfo
-        : playerState.playMusicInfo.musicInfo
+      const raw = playerState.playMusicInfo.musicInfo
+      const musicInfo = raw && 'progress' in raw ? raw.metadata.musicInfo : raw
       if (musicInfo) setScrollToMusicInfo(musicInfo as MusicInfoOnline)
       setSelectedList(targetListInfo)
     }
@@ -147,6 +121,8 @@ export default () => {
     setSelectedList(null)
     setScrollToMusicInfo(null)
   }, [])
+
+  useHomeBack(Boolean(selectedList), handleBack)
 
   if (selectedList) {
     return <SonglistDetail info={selectedList} onBack={handleBack} initialScrollToInfo={scrollToMusicInfo} />

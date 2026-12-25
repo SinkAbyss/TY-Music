@@ -1,4 +1,4 @@
-import { memo, useMemo, useEffect, useRef, useCallback } from 'react'
+import { memo, useMemo, useEffect, useLayoutEffect, useRef, useCallback } from 'react'
 import {
   View,
   FlatList,
@@ -36,7 +36,7 @@ const LrcLine = memo(
     const palette = usePlayDetailPalette()
     const lrcFontSize = useSettingValue('playDetail.vertical.style.lrcFontSize')
     const textAlign = useSettingValue('playDetail.style.align')
-    const size = Math.max(lrcFontSize / 10, 20)
+    const size = Math.max(lrcFontSize / 10, 12)
     const lineHeight = setSpText(size) * 1.44
     const distance = Math.abs(activeLine - lineNum)
     const isActive = distance === 0
@@ -139,6 +139,24 @@ const LrcLine = memo(
 
 const wait = async () => new Promise(resolve => setTimeout(resolve, 100))
 
+function getScrollTarget(
+  lineHeights: number[],
+  index: number,
+  spaceHeight: number,
+  viewportHeight: number
+) {
+  let offset = spaceHeight
+  for (let idx = 0; idx < index; idx++) {
+    const h = lineHeights[idx]
+    if (!Number.isFinite(h) || h <= 0) return null
+    offset += h
+  }
+  const height = lineHeights[index]
+  if (!Number.isFinite(height) || height <= 0) return null
+  const target = offset + height / 2 - viewportHeight * 0.40
+  return Number.isFinite(target) ? target : null
+}
+
 export default () => {
   const lyricLines = useLrcSet()
   const { line } = useLrcPlay()
@@ -156,6 +174,13 @@ export default () => {
   })
   const scrollCancelRef = useRef<(() => void) | null>(null)
   const isShowLyricProgressSetting = useSettingValue('playDetail.isShowLyricProgressSetting')
+
+  const lrcFontSize = useSettingValue('playDetail.vertical.style.lrcFontSize')
+  const showTranslation = useSettingValue('player.isShowLyricTranslation')
+  const showRoma = useSettingValue('player.isShowLyricRoma')
+  useLayoutEffect(() => {
+    listLayoutInfoRef.current.lineHeights = []
+  }, [lyricLines, lrcFontSize, showTranslation, showRoma])
 
   const initialDistanceRef = useRef(0)
   const initialFontSizeRef = useRef(0)
@@ -200,39 +225,31 @@ export default () => {
   )
 
   const handleScrollToActive = (index = lineRef.current.line) => {
-    if (index < 0) return
-    if (flatListRef.current) {
-      if (scrollInfoRef.current && lineRef.current.line - lineRef.current.prevLine == 1) {
-        let offset = listLayoutInfoRef.current.spaceHeight
-        for (let idx = 0; idx < index; idx++) {
-          offset += listLayoutInfoRef.current.lineHeights[idx]
-        }
-        offset += (listLayoutInfoRef.current.lineHeights[line] ?? 0) / 2
+    const list = flatListRef.current
+    if (index < 0 || !list) return
+    const scrollInfo = scrollInfoRef.current
+    if (scrollInfo && lineRef.current.line - lineRef.current.prevLine === 1) {
+      const { lineHeights, spaceHeight } = listLayoutInfoRef.current
+      const target = getScrollTarget(
+        lineHeights,
+        index,
+        spaceHeight,
+        scrollInfo.layoutMeasurement.height
+      )
+      if (target !== null) {
         try {
-          scrollCancelRef.current = scrollTo(
-            flatListRef.current,
-            scrollInfoRef.current,
-            offset - scrollInfoRef.current.layoutMeasurement.height * 0.40,
-            600,
-            () => {
-              scrollCancelRef.current = null
-            },
-          )
-        } catch {}
-      } else {
-        if (scrollCancelRef.current) {
-          scrollCancelRef.current()
-          scrollCancelRef.current = null
-        }
-        try {
-          flatListRef.current.scrollToIndex({
-            index,
-            animated: true,
-            viewPosition: 0.40,
+          scrollCancelRef.current = scrollTo(list, scrollInfo, target, 600, () => {
+            scrollCancelRef.current = null
           })
+          return
         } catch {}
       }
     }
+    scrollCancelRef.current?.()
+    scrollCancelRef.current = null
+    try {
+      list.scrollToIndex({ index, animated: true, viewPosition: 0.40 })
+    } catch {}
   }
 
   const handleScroll = ({ nativeEvent }: NativeSyntheticEvent<NativeScrollEvent>) => {
@@ -276,7 +293,6 @@ export default () => {
   }, [])
 
   useEffect(() => {
-    listLayoutInfoRef.current.lineHeights = []
     lineRef.current.prevLine = 0
     lineRef.current.line = 0
     if (!flatListRef.current) return

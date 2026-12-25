@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useMemo, useCallback } from 'react'
-import { View, BackHandler, TouchableOpacity, StyleSheet } from 'react-native'
+import { View, TouchableOpacity, StyleSheet } from 'react-native'
 import MusicList, { type MusicListType } from './MusicList'
 import { type ListInfoItem } from '@/store/songlist/state'
 import { ListInfoContext } from './state'
@@ -17,6 +17,7 @@ import { Icon } from '@/components/common/Icon'
 import { useIsWyPlaylistSubscribed, useWySubscribedPlaylists, useWyUid } from '@/store/user/hook'
 import wyApi from '@/utils/musicSdk/wy/user'
 import { addWySubscribedPlaylist, removeWySubscribedPlaylist } from '@/store/user/action'
+import { setComponentId } from '@/core/common'
 import { COMPONENT_IDS } from '@/config/constant'
 import Menu, { type MenuType } from '@/components/common/Menu'
 import PlaylistEditModal, { type PlaylistEditModalType } from '../Home/Views/MyPlaylist/PlaylistEditModal'
@@ -40,7 +41,7 @@ const ListHeader = ({ detailInfo, info, onBack }: { detailInfo: DetailInfo, info
 
   const isCreator = useMemo(() => {
     return info.source === 'wy' &&
-      detailInfo.userId &&
+      Boolean(detailInfo.userId) &&
       String(detailInfo.userId) === String(loggedInUserId)
   }, [info.source, detailInfo.userId, loggedInUserId])
 
@@ -58,12 +59,12 @@ const ListHeader = ({ detailInfo, info, onBack }: { detailInfo: DetailInfo, info
           userId: detailInfo.userId as number,
           name: detailInfo.name,
           coverImgUrl: detailInfo.imgUrl || '',
-          trackCount: info.total || 0,
+          trackCount: Number(info.total) || 0,
         })
       } else {
         removeWySubscribedPlaylist(info.id)
       }
-    }).catch(err => {
+    }).catch((err: Error) => {
       toast(`操作失败: ${err.message}`)
     })
   }, [isSubscribed, info, detailInfo])
@@ -78,7 +79,7 @@ const ListHeader = ({ detailInfo, info, onBack }: { detailInfo: DetailInfo, info
     })
   }
 
-  const handleMenuPress = ({ action }: { action: 'edit' | 'delete' }) => {
+  const handleMenuPress = ({ action }: { action: string }) => {
     setMenuVisible(false)
     switch (action) {
       case 'edit':
@@ -98,7 +99,7 @@ const ListHeader = ({ detailInfo, info, onBack }: { detailInfo: DetailInfo, info
             toast('删除成功')
             removeWySubscribedPlaylist(info.id)
             onBack()
-          }).catch(err => {
+          }).catch((err: Error) => {
             toast(`删除失败: ${err.message}`)
           })
         })
@@ -158,7 +159,12 @@ const ListHeader = ({ detailInfo, info, onBack }: { detailInfo: DetailInfo, info
   )
 }
 
-export default ({ info, onBack, initialScrollToInfo }: { info: ListInfoItem, onBack?: () => void, initialScrollToInfo: MusicInfoOnline | null }) => {
+export default ({ componentId, info, onBack, initialScrollToInfo }: {
+  componentId?: string
+  info: ListInfoItem
+  onBack?: () => void
+  initialScrollToInfo?: MusicInfoOnline | null
+}) => {
   const musicListRef = useRef<MusicListType>(null)
   const [detailInfo, setDetailInfo] = useState<DetailInfo>({
     name: info.name,
@@ -174,14 +180,21 @@ export default ({ info, onBack, initialScrollToInfo }: { info: ListInfoItem, onB
   const playerMusicInfo = usePlayerMusicInfo()
   const initialScrollDoneRef = useRef(false)
 
-  const handleBack = onBack
+  useEffect(() => {
+    if (componentId) setComponentId(COMPONENT_IDS.songlistDetail, componentId)
+  }, [componentId])
+
+  const handleBack = useCallback(() => {
+    if (onBack) onBack()
+    else if (componentId) void pop(componentId)
+  }, [componentId, onBack])
 
   const refreshList = useCallback((isRefresh = false) => {
     musicListRef.current?.loadList(info.source, info.id, isRefresh).then(setDetailInfo)
   }, [info.source, info.id])
 
   useEffect(() => {
-    const handleJumpPosition = () => {
+    const handleJumpPosition = async () => {
       let listId = playerState.playMusicInfo.listId
       if (listId === LIST_IDS.TEMP) listId = listState.tempListMeta.id
       if (listId !== `${info.source}__${info.id}`) return
@@ -214,25 +227,6 @@ export default ({ info, onBack, initialScrollToInfo }: { info: ListInfoItem, onB
   }, [info.id, info.source, refreshList])
 
   useEffect(() => {
-    const onBackPress = () => {
-      // 获取状态管理中记录的最后一个（即最顶层）屏幕信息
-      const lastScreen = commonState.componentIds[commonState.componentIds.length - 1]
-
-      // 如果最顶层的屏幕不是 Home 屏幕，则意味着有其他屏幕（如歌手详情页）被 push 到栈顶
-      // 此时不应处理返回事件，应交由 react-native-navigation 默认处理（即 pop 顶层屏幕）
-      if (lastScreen && lastScreen.name !== COMPONENT_IDS.home) {
-        return false
-      }
-
-      // 否则，处理返回事件，关闭当前的歌单详情浮层
-      handleBack()
-      return true
-    }
-    const subscription = BackHandler.addEventListener('hardwareBackPress', onBackPress)
-    return () => subscription.remove()
-  }, [handleBack])
-
-  useEffect(() => {
     if (isInitialMount.current) {
       isInitialMount.current = false
       return
@@ -252,7 +246,7 @@ export default ({ info, onBack, initialScrollToInfo }: { info: ListInfoItem, onB
   }, [playlists, handleBack, info.id, detailInfo.name, detailInfo.desc])
 
   useEffect(() => {
-    if (initialScrollToInfo && detailInfo.total > 0 && !initialScrollDoneRef.current) {
+    if (initialScrollToInfo && (detailInfo.total ?? 0) > 0 && !initialScrollDoneRef.current) {
       initialScrollDoneRef.current = true
       setTimeout(() => {
         musicListRef.current?.scrollToInfo(initialScrollToInfo)
@@ -264,7 +258,7 @@ export default ({ info, onBack, initialScrollToInfo }: { info: ListInfoItem, onB
 
   const isCreator = useMemo(() => {
     return info.source === 'wy' &&
-      detailInfo.userId &&
+      Boolean(detailInfo.userId) &&
       String(detailInfo.userId) === String(loggedInUserId)
   }, [info.source, detailInfo.userId, loggedInUserId])
 

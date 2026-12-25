@@ -1,4 +1,4 @@
-import { memo, useCallback } from 'react'
+import { memo, useCallback, useContext } from 'react'
 import { TouchableOpacity, View } from 'react-native'
 import { useTheme } from '@/store/theme/hook'
 import { useNavActiveId, useStatusbarHeight } from '@/store/common/hook'
@@ -7,13 +7,11 @@ import { createStyle } from '@/utils/tools'
 import FrostedGlass from '@/components/common/FrostedGlass'
 import { SvgIcon } from '@/components/common/SvgIcon'
 import Text from '@/components/common/Text'
-import StatusBar from '@/components/common/StatusBar'
-import commonState from '@/store/common/state'
+import { HomeInteractionContext } from '../HomeInteractionContext'
 import { setNavActiveId } from '@/core/common'
 import SearchTypeSelector from '@/screens/Home/Views/Search/SearchTypeSelector'
 import {
   DRAWER_CATEGORIES,
-  getBackTargetNavId,
   getDrawerCategoryForNavId,
   isHeaderBackNavId,
 } from '../tabs'
@@ -27,10 +25,8 @@ const CATEGORY_LABEL_KEY = new Map(
 export default memo(
   ({
     onToggleDrawer,
-    suppressStatusBar = false,
   }: {
     onToggleDrawer?: () => void
-    suppressStatusBar?: boolean
   }) => {
   const theme = useTheme()
   const navId = useNavActiveId()
@@ -49,14 +45,10 @@ export default memo(
     setNavActiveId('nav_search')
   }, [])
 
-  const handleBack = useCallback(() => {
-    const target = getBackTargetNavId(navId, commonState.lastNavActiveId)
-    if (target) setNavActiveId(target)
-  }, [navId])
+  const handleBack = useContext(HomeInteractionContext)?.back
 
   return (
     <>
-      {suppressStatusBar ? null : <StatusBar />}
       <View
         pointerEvents="box-none"
         style={[

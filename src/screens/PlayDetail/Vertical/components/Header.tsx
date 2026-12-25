@@ -13,7 +13,6 @@ import { useStatusbarHeight } from '@/store/common/hook'
 import Btn from './Btn'
 import TimeoutExitBtn from './TimeoutExitBtn'
 import Marquee from './Marquee'
-import StatusBar from '@/components/common/StatusBar'
 
 export const HEADER_HEIGHT = scaleSizeH(_HEADER_HEIGHT)
 
@@ -105,7 +104,6 @@ export default memo(() => {
       style={{ height: HEADER_HEIGHT + statusBarHeight, paddingTop: statusBarHeight }}
       nativeID={NAV_SHEAR_NATIVE_IDS.playDetail_header}
     >
-      <StatusBar />
       <View style={styles.container}>
         <Btn icon="chevron-left" onPress={back} />
         <Title />

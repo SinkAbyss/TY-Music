@@ -1,5 +1,6 @@
+import { HomeLeafContext, useHomeBack } from '@/screens/Home/HomeInteractionContext'
 import { memo, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
-import { Animated, AppState, BackHandler, FlatList, Linking, PermissionsAndroid, Platform, ScrollView, TouchableOpacity, View } from 'react-native'
+import { Animated, AppState, FlatList, Linking, PermissionsAndroid, Platform, ScrollView, TouchableOpacity, View } from 'react-native'
 import RNFetchBlob from 'rn-fetch-blob'
 import Text from '@/components/common/Text'
 import Image from '@/components/common/Image'
@@ -9,7 +10,6 @@ import FileSelect, { type FileSelectType } from '@/components/common/FileSelect'
 import Button from '../Setting/components/Button'
 import { useSettingValue } from '@/store/setting/hook'
 import { useTheme } from '@/store/theme/hook'
-import commonState from '@/store/common/state'
 import downloadState from '@/store/download/state'
 import { updateSetting } from '@/core/common'
 import { normalizeLocalPath, parseLocalPaths, resolvePortableLocalPath, type LocalMusicEntry } from '@/core/localMusic'
@@ -21,10 +21,7 @@ import listAction from '@/store/list/action'
 import { playList } from '@/core/player/player'
 import { clearPlayedList } from '@/core/player/playedList'
 import { LIST_IDS, MUSIC_TOGGLE_MODE } from '@/config/constant'
-import {
-  HomeExpandProgressContext,
-  handleHomeOverlayBackPress,
-} from '@/screens/Home/Vertical/homeOverlayBridge'
+import { HomeExpandProgressContext } from '@/screens/Home/Vertical/homeOverlayBridge'
 import { createStyle, getRowInfo, toast } from '@/utils/tools'
 import MusicListItem from '../Mylist/MusicList/ListItem'
 import { usePlayMusicInfo } from '@/store/player/hook'
@@ -60,7 +57,7 @@ export default memo(() => {
   const askedPermission = useRef(false)
   const requestingPermission = useRef(false)
   const permissionRequestRef = useRef<Promise<{ granted: boolean; neverAskAgain: boolean }> | null>(null)
-  const [active, setActive] = useState(commonState.navActiveId === 'nav_local_music')
+  const active = useContext(HomeLeafContext)?.active
   const [entries, setEntries] = useState<LocalMusicEntry[]>(() => getCachedLocalMusic(paths, downloadState.tasks)?.entries ?? [])
   const [loading, setLoading] = useState(false)
   const [errors, setErrors] = useState<string[]>([])
@@ -184,12 +181,6 @@ export default memo(() => {
   }, [paths, downloadPath, defaultPath, extraPaths, updatePermissionState])
 
   useEffect(() => {
-    const onNav = (id: typeof commonState.navActiveId) => setActive(id === 'nav_local_music')
-    global.state_event.on('navActiveIdUpdated', onNav)
-    return () => { global.state_event.off('navActiveIdUpdated', onNav) }
-  }, [])
-
-  useEffect(() => {
     if (!active) return
     void scan()
     // 下载完成通知合并后检查；前台恢复与定时触发只做增量检查。
@@ -241,16 +232,7 @@ export default memo(() => {
     setSelectedGroupKey(null)
   }, [viewMode])
 
-  useEffect(() => {
-    if (!active || !selectedGroup) return
-    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (commonState.componentIds.length > 1) return false
-      if (handleHomeOverlayBackPress()) return true
-      setSelectedGroupKey(null)
-      return true
-    })
-    return () => sub.remove()
-  }, [active, selectedGroup])
+  useHomeBack(Boolean(selectedGroup), () => setSelectedGroupKey(null))
 
   const viewModes = useMemo<Array<{ id: LocalViewMode; label: string }>>(
     () => [

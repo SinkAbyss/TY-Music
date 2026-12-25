@@ -1,6 +1,7 @@
+import { useHomeBack } from '@/screens/Home/HomeInteractionContext'
 import liveSetting from '@/store/setting/state'
 import { memo, useEffect, useState, useCallback, useRef } from 'react'
-import {View, FlatList, RefreshControl, BackHandler, StyleSheet, Keyboard} from 'react-native'
+import {View, FlatList, RefreshControl, StyleSheet, Keyboard} from 'react-native'
 import ListItem from './ListItem'
 import wyApi from '@/utils/musicSdk/wy/user'
 import wyDailyRecApi from '@/utils/musicSdk/wy/dailyRec'
@@ -16,7 +17,6 @@ import { useTheme } from '@/store/theme/hook'
 import Text from '@/components/common/Text'
 import SonglistDetail from '../../../SonglistDetail'
 import { type ListInfoItem } from '@/store/songlist/state'
-import commonState from '@/store/common/state'
 import playerState from '@/store/player/state'
 import { LIST_IDS } from '@/config/constant'
 import listState from '@/store/list/state'
@@ -31,23 +31,24 @@ export default memo(() => {
   const theme = useTheme()
   const [selectedPlaylist, setSelectedPlaylist] = useState<ListInfoItem | null>(null)
   const [scrollToMusicInfo, setScrollToMusicInfo] = useState<MusicInfoOnline | null>(null)
-  const selectedPlaylistRef = useRef(selectedPlaylist)
-  selectedPlaylistRef.current = selectedPlaylist
 
   useEffect(() => {
-    const handleJumpPosition = () => {
+    const handleJumpPosition = async () => {
       let listId = playerState.playMusicInfo.listId
       if (listId === LIST_IDS.TEMP) listId = listState.tempListMeta.id
       if (!listId?.startsWith('wy__')) return
 
       const playlistId = listId.replace('wy__', '')
-      const targetPlaylist = playlists.find(p => String(p.id) === playlistId)
+      const targetPlaylist: (typeof playlists)[number] & {
+        creator?: { nickname?: string }
+        playCount?: string
+      } | undefined = playlists.find(p => String(p.id) === playlistId)
 
       if (targetPlaylist) {
         const playlistInfo: ListInfoItem = {
           id: String(targetPlaylist.id),
           name: targetPlaylist.name,
-          author: targetPlaylist.creator?.nickname,
+          author: targetPlaylist.creator?.nickname ?? '',
           img: targetPlaylist.coverImgUrl,
           play_count: targetPlaylist.playCount,
           desc: targetPlaylist.description,
@@ -55,9 +56,8 @@ export default memo(() => {
           userId: targetPlaylist.userId,
           total: targetPlaylist.trackCount,
         }
-        const musicInfo = 'progress' in playerState.playMusicInfo.musicInfo
-          ? playerState.playMusicInfo.musicInfo.metadata.musicInfo
-          : playerState.playMusicInfo.musicInfo
+        const raw = playerState.playMusicInfo.musicInfo
+        const musicInfo = raw && 'progress' in raw ? raw.metadata.musicInfo : raw
         if (musicInfo) setScrollToMusicInfo(musicInfo as MusicInfoOnline)
         setSelectedPlaylist(playlistInfo)
       }
@@ -90,32 +90,6 @@ export default memo(() => {
     else setLoading(false)
     return () => { refreshRevision.current++ }
   }, [cookie, uid, onRefresh])
-
-  // 处理物理返回键，仅在显示详情时触发
-  useEffect(() => {
-    const onBackPress = () => {
-      // 检查当前是否正在显示歌单详情页B
-      if (selectedPlaylistRef.current) {
-        // 检查是否有其他原生屏幕（如歌手/专辑详情页C）在Home屏幕之上
-        // 当只有Home屏幕时，componentIds的长度为1。
-        // 当有其他屏幕被push时，长度会大于1。
-        if (commonState.componentIds.length > 1) {
-          // 有其他原生屏幕在顶部，让原生导航处理返回事件
-          return false;
-        }
-
-        // 如果没有其他原生屏幕，说明这个返回操作是针对歌单详情页B的
-        setSelectedPlaylist(null);
-        return true; // 消费事件，防止退出应用
-      }
-
-      // 如果不在歌单详情页，则不处理返回事件
-      return false;
-    };
-
-    const subscription = BackHandler.addEventListener('hardwareBackPress', onBackPress);
-    return () => subscription.remove();
-  }, []); // 依然使用空依赖数组
 
   // 定义点击列表项的事件
   const handleItemPress = useCallback((playlistInfo: ListInfoItem) => {
@@ -160,6 +134,8 @@ export default memo(() => {
     setSelectedPlaylist(null)
     setScrollToMusicInfo(null)
   }, [])
+  useHomeBack(Boolean(cookie && selectedPlaylist), handleBack)
+
   if (!cookie) {
     return (
       <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>

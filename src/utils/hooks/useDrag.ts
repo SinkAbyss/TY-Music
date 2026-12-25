@@ -38,8 +38,9 @@ export const useDrag = (
   const onDragCancel = useCallback(() => {
     if (!info.current.isDraging) return
     info.current.isDraging = false
+    setDragProgress(0)
     onDragState(false)
-  }, [onDragState])
+  }, [onDragState, setDragProgress])
   const onDrag = useCallback(
     (offsetX: number) => {
       if (!info.current.isDraging || info.current.progressWidth <= 0) return

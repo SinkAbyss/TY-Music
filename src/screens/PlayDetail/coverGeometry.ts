@@ -37,8 +37,8 @@ export function computeMorphCoverGeometry(
   winHeight: number,
   statusBarHeight: number,
 ): MorphCoverGeometry {
-  const safeW = Math.max(winWidth, 240)
-  const safeH = Math.max(winHeight, 480)
+  const safeW = Math.max(winWidth, MINI_COVER_SIZE)
+  const safeH = Math.max(winHeight, MINI_CAPSULE_BOTTOM + MINI_CAPSULE_HEIGHT)
   const safeSb = Math.max(statusBarHeight, 0)
 
   const collapsedLeft = MINI_CAPSULE_MARGIN_H + MINI_COVER_LEFT_OFFSET
@@ -54,8 +54,13 @@ export function computeMorphCoverGeometry(
   }
 
   const topBarBottom = safeSb + PLAY_DETAIL_TOP_BAR_INNER_HEIGHT
-  const coverAreaHeight = Math.max(180, safeH - topBarBottom - PLAY_DETAIL_CONTROLS_RESERVE)
-  const expandedSize = Math.round(Math.max(160, Math.min(safeW - 52, coverAreaHeight - 16, 336)))
+  const coverAreaHeight = Math.max(
+    MINI_COVER_SIZE + 16,
+    safeH - topBarBottom - PLAY_DETAIL_CONTROLS_RESERVE
+  )
+  const expandedSize = Math.round(
+    Math.max(MINI_COVER_SIZE, Math.min(safeW - 52, coverAreaHeight - 16, 336))
+  )
   const expandedLeft = Math.round((safeW - expandedSize) / 2)
   const expandedTop = Math.round(topBarBottom + Math.max(8, (coverAreaHeight - expandedSize) / 2))
   const expanded: MorphCoverFrame = {

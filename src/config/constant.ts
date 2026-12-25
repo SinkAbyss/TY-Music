@@ -164,7 +164,7 @@ export const DEFAULT_SETTING = {
 
   search: {
     temp_source: 'wy' as LX.OnlineSource,
-    source: 'wy' as LX.OnlineSource | 'wy',
+    source: 'wy' as LX.OnlineSource | 'all',
     type: 'music' as 'music' | 'songlist' | 'singer' | 'album',
   },
 

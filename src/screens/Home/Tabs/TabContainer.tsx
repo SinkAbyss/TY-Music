@@ -1,11 +1,13 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import { Keyboard, StyleSheet, View } from 'react-native'
-import { useNavActiveId } from '@/store/common/hook'
+import { useBgPic, useNavActiveId } from '@/store/common/hook'
+import { useSettingValue } from '@/store/setting/hook'
 import { useTheme } from '@/store/theme/hook'
 import { useHorizontalMode } from '@/utils/hooks'
 import { useI18n } from '@/lang'
 import { setNavActiveId } from '@/core/common'
 import { type NAV_ID_Type } from '@/config/constant'
+import { HomeLeafContext } from '../HomeInteractionContext'
 import SubTabBar, { type SubTabItem } from './SubTabBar'
 import LikedSongsView from './LikedSongsView'
 import DownloadPanel from './DownloadPanel'
@@ -24,7 +26,12 @@ import ListeningRank from '../Views/ListeningRank'
 import PlayHistory from '../Views/PlayHistory'
 import { getPrimaryTabForNavId, isOverlayNavId, type PrimaryTabId } from '../tabs'
 
-const LazyPane = memo(({ active, children }: { active: boolean; children: JSX.Element }) => {
+const LazyPane = memo(({ active, navId, children }: {
+  active: boolean
+  navId?: NAV_ID_Type
+  children: JSX.Element
+}) => {
+  const leaf = useMemo(() => navId ? { navId, active } : null, [navId, active])
   const [mounted, setMounted] = useState(active)
   useEffect(() => {
     if (active && !mounted) setMounted(true)
@@ -33,7 +40,7 @@ const LazyPane = memo(({ active, children }: { active: boolean; children: JSX.El
   if (!mounted) return null
   return (
     <View style={[styles.pane, !active ? styles.hidden : null]} pointerEvents={active ? 'auto' : 'none'}>
-      {children}
+      <HomeLeafContext.Provider value={leaf}>{children}</HomeLeafContext.Provider>
     </View>
   )
 })
@@ -48,6 +55,10 @@ const FLOATING_MINI_PLAYER_INSET = 78
 export default memo(() => {
   const navActiveId = useNavActiveId()
   const theme = useTheme()
+  const customBgPicPath = useSettingValue('theme.customBgPicPath')
+  const dynamicPic = useBgPic()
+  const hasPageBg = Boolean(customBgPicPath || dynamicPic || theme['bg-image'])
+  const overlayBg = hasPageBg ? 'transparent' : theme['c-content-background']
   const isHorizontal = useHorizontalMode()
   const t = useI18n()
 
@@ -125,13 +136,13 @@ export default memo(() => {
         <View style={styles.tabBody}>
           <SubTabBar items={discoverItems} activeId={discoverSub} onChange={handleSelectSub} />
           <View style={styles.content}>
-            <LazyPane active={!isOverlay && visibleTab === 'discover' && discoverSub === 'nav_daily_rec'}>
+            <LazyPane navId="nav_daily_rec" active={navActiveId === 'nav_daily_rec'}>
               <DailyRec />
             </LazyPane>
-            <LazyPane active={!isOverlay && visibleTab === 'discover' && discoverSub === 'nav_songlist'}>
+            <LazyPane navId="nav_songlist" active={navActiveId === 'nav_songlist'}>
               <SongList />
             </LazyPane>
-            <LazyPane active={!isOverlay && visibleTab === 'discover' && discoverSub === 'nav_top'}>
+            <LazyPane navId="nav_top" active={navActiveId === 'nav_top'}>
               <Leaderboard />
             </LazyPane>
           </View>
@@ -142,16 +153,16 @@ export default memo(() => {
         <View style={styles.tabBody}>
           <SubTabBar items={neteaseItems} activeId={neteaseSub} onChange={handleSelectSub} />
           <View style={styles.content}>
-            <LazyPane active={!isOverlay && visibleTab === 'netease' && neteaseSub === 'nav_my_playlist'}>
+            <LazyPane navId="nav_my_playlist" active={navActiveId === 'nav_my_playlist'}>
               <MyPlaylist />
             </LazyPane>
-            <LazyPane active={!isOverlay && visibleTab === 'netease' && neteaseSub === 'nav_liked_songs'}>
+            <LazyPane navId="nav_liked_songs" active={navActiveId === 'nav_liked_songs'}>
               <LikedSongsView />
             </LazyPane>
-            <LazyPane active={!isOverlay && visibleTab === 'netease' && neteaseSub === 'nav_followed_artists'}>
+            <LazyPane navId="nav_followed_artists" active={navActiveId === 'nav_followed_artists'}>
               <FollowedArtists />
             </LazyPane>
-            <LazyPane active={!isOverlay && visibleTab === 'netease' && neteaseSub === 'nav_subscribed_albums'}>
+            <LazyPane navId="nav_subscribed_albums" active={navActiveId === 'nav_subscribed_albums'}>
               <SubscribedAlbums />
             </LazyPane>
           </View>
@@ -162,44 +173,50 @@ export default memo(() => {
         <View style={styles.tabBody}>
           <SubTabBar items={libraryItems} activeId={librarySub} onChange={handleSelectSub} />
           <View style={styles.content}>
-            <LazyPane active={!isOverlay && visibleTab === 'library' && librarySub === 'nav_local_music'}>
+            <LazyPane navId="nav_local_music" active={navActiveId === 'nav_local_music'}>
               <LocalMusic />
             </LazyPane>
-            <LazyPane active={!isOverlay && visibleTab === 'library' && librarySub === 'nav_love'}>
+            <LazyPane navId="nav_love" active={navActiveId === 'nav_love'}>
               <Mylist />
             </LazyPane>
-            <LazyPane active={!isOverlay && visibleTab === 'library' && librarySub === 'nav_download'}>
+            <LazyPane navId="nav_download" active={navActiveId === 'nav_download'}>
               <DownloadPanel />
             </LazyPane>
           </View>
         </View>
       </LazyPane>
 
-      <LazyPane active={!isOverlay && visibleTab === 'mine'}>
+      <LazyPane navId="nav_mine" active={navActiveId === 'nav_mine'}>
         <MineTab />
       </LazyPane>
 
-      <LazyPane active={navActiveId === 'nav_search'}>
-        <View style={[styles.overlay, { backgroundColor: theme['c-content-background'] }]}>
+      <LazyPane navId="nav_search" active={navActiveId === 'nav_search'}>
+        <View style={[styles.overlay, { backgroundColor: overlayBg }]}>
           <Search />
         </View>
       </LazyPane>
 
       {navActiveId === 'nav_setting' ? (
-        <View style={[styles.overlay, { backgroundColor: theme['c-content-background'] }]}>
-          <Setting />
+        <View style={[styles.overlay, { backgroundColor: overlayBg }]}>
+          <HomeLeafContext.Provider value={{ navId: navActiveId, active: true }}>
+            <Setting />
+          </HomeLeafContext.Provider>
         </View>
       ) : null}
 
       {navActiveId === 'nav_listening_rank' ? (
-        <View style={[styles.overlay, { backgroundColor: theme['c-content-background'] }]}>
-          <ListeningRank />
+        <View style={[styles.overlay, { backgroundColor: overlayBg }]}>
+          <HomeLeafContext.Provider value={{ navId: navActiveId, active: true }}>
+            <ListeningRank />
+          </HomeLeafContext.Provider>
         </View>
       ) : null}
 
       {navActiveId === 'nav_play_history' ? (
-        <View style={[styles.overlay, { backgroundColor: theme['c-content-background'] }]}>
-          <PlayHistory />
+        <View style={[styles.overlay, { backgroundColor: overlayBg }]}>
+          <HomeLeafContext.Provider value={{ navId: navActiveId, active: true }}>
+            <PlayHistory />
+          </HomeLeafContext.Provider>
         </View>
       ) : null}
       </View>

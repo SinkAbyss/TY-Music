@@ -17,6 +17,7 @@ const defaultSetting: LX.AppSetting = {
   'common.wy_serpapi_key': '',
   'common.yt_cookie': '',
   'common.alwaysKeepStatusbarHeight': false,
+  'common.hideStatusBar': false,
 
   'common.navOrder': '',
   'common.hideNeteaseGroup': false,

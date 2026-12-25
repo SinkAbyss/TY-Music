@@ -4,6 +4,7 @@ import { createStyle } from '@/utils/tools'
 import { useTheme } from '@/store/theme/hook'
 import { scaleSizeW, scaleSizeH } from '@/utils/pixelRatio'
 import { useDrag } from '@/utils/hooks'
+import playerState from '@/store/player/state'
 import { Icon } from '@/components/common/Icon'
 // import { AppColors } from '@/theme'
 
@@ -58,9 +59,21 @@ const PreassBar = memo(
       onDragState,
       setDragProgress
     )
-    // const handlePress = useCallback((event: GestureResponderEvent) => {
-    //   onPress(event.nativeEvent.locationX)
-    // }, [onPress])
+    const revisionRef = useRef(0)
+    const dragTrackRef = useRef({ id: playerState.musicInfo.id, revision: 0 })
+
+    useEffect(() => {
+      const cancelDrag = () => {
+        revisionRef.current++
+        onDragCancel()
+      }
+      global.app_event.on('musicToggled', cancelDrag)
+      global.app_event.on('stop', cancelDrag)
+      return () => {
+        global.app_event.off('musicToggled', cancelDrag)
+        global.app_event.off('stop', cancelDrag)
+      }
+    }, [onDragCancel])
 
     const panResponder = useRef(
       PanResponder.create({
@@ -73,10 +86,15 @@ const PreassBar = memo(
           onDrag(gestureState.dx)
         },
         onPanResponderGrant: (evt, gestureState) => {
-          // console.log(evt.nativeEvent.locationX, gestureState)
+          dragTrackRef.current = { id: playerState.musicInfo.id, revision: revisionRef.current }
           onDragStart(gestureState.dx, evt.nativeEvent.locationX)
         },
         onPanResponderRelease: () => {
+          const { id, revision } = dragTrackRef.current
+          if (revision !== revisionRef.current || id !== playerState.musicInfo.id) {
+            onDragCancel()
+            return
+          }
           onDragEnd()
         },
         onPanResponderTerminate: () => {

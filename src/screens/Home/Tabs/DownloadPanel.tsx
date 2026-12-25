@@ -1,5 +1,6 @@
+import { useHomeBack } from '@/screens/Home/HomeInteractionContext'
 import { memo, useCallback, useEffect, useMemo, useState } from 'react'
-import { BackHandler, FlatList, ScrollView, TouchableOpacity, View } from 'react-native'
+import { FlatList, ScrollView, TouchableOpacity, View } from 'react-native'
 import ListItem from '@/screens/DownloadManager/ListItem'
 import { isFailedTask, matchesTaskFilter, type TaskFilter } from '@/screens/DownloadManager/taskFilters'
 import { useDownloadTasks } from '@/store/download/hook'
@@ -41,14 +42,7 @@ export default memo(() => {
     })
   }, [visibleTasks])
 
-  useEffect(() => {
-    if (!selecting) return
-    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
-      setSelected(new Set())
-      return true
-    })
-    return () => subscription.remove()
-  }, [selecting])
+  useHomeBack(selecting, () => setSelected(new Set()))
 
   const toggleSelection = useCallback((id: string) => {
     setSelected(previous => {

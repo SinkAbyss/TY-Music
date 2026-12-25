@@ -14,6 +14,7 @@ import IsShowBackBtn from './IsShowBackBtn'
 import IsShowExitBtn from './IsShowExitBtn'
 import IsUseSystemFileSelector from './IsUseSystemFileSelector'
 import IsAlwaysKeepStatusbarHeight from './IsAlwaysKeepStatusbarHeight'
+import IsHideStatusBar from './IsHideStatusBar'
 import { useI18n } from '@/lang/i18n'
 import WyCookie from './WyCookie'
 import StartupTab from './StartupTab'
@@ -25,6 +26,7 @@ export const Appearance = memo(() => {
       <Theme />
       <FontSize />
       <StartupTab />
+      <IsHideStatusBar />
     </Section>
   )
 })

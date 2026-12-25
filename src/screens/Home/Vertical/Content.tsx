@@ -7,10 +7,8 @@ import Main from './Main'
 const Content = memo(
   ({
     onToggleDrawer,
-    suppressStatusBar = false,
   }: {
     onToggleDrawer?: () => void
-    suppressStatusBar?: boolean
   }) => {
     const statusBarHeight = useStatusbarHeight()
     return (
@@ -19,7 +17,7 @@ const Content = memo(
         <View style={[styles.body, { paddingTop: statusBarHeight + FLOATING_HEADER_BAR_HEIGHT }]}>
           <Main />
         </View>
-        <Header onToggleDrawer={onToggleDrawer} suppressStatusBar={suppressStatusBar} />
+        <Header onToggleDrawer={onToggleDrawer} />
       </View>
     )
   },

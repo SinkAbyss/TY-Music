@@ -81,6 +81,11 @@ declare global {
        */
       'common.alwaysKeepStatusbarHeight': boolean
 
+      /**
+       * 沉浸式隐藏顶部状态栏（除非刻意从顶部下拉）
+       */
+      'common.hideStatusBar': boolean
+
 
       'common.navOrder': string
       'common.hideNeteaseGroup': boolean

@@ -40,7 +40,7 @@ const LrcFontSize = ({ direction }: { direction: 'horizontal' | 'vertical' }) =>
           {isSliding ? sliderSize : lrcFontSize}
         </Text>
         <Slider
-          minimumValue={100}
+          minimumValue={direction === 'vertical' ? 120 : 100}
           maximumValue={300}
           onSlidingComplete={handleSlidingComplete}
           onValueChange={handleValueChange}

@@ -8,9 +8,9 @@ import { setLanguage as applyLanguage } from '@/lang/i18n'
 import settingActions from '@/store/setting/action'
 import settingState from '@/store/setting/state'
 import commonActions from '@/store/common/action'
-import commonState, { type InitState as CommonStateType } from '@/store/common/state'
+import commonState from '@/store/common/state'
 
-import { storageDataPrefix } from '@/config/constant'
+import { COMPONENT_IDS, storageDataPrefix } from '@/config/constant'
 import { saveDataAtomic } from '@/plugins/storage'
 import { throttle } from '@/utils/common'
 import {
@@ -78,8 +78,8 @@ export const setStatusbarHeight = (size: number) => {
   commonActions.setStatusbarHeight(size)
 }
 
-export const setComponentId = (name: keyof CommonStateType['componentIds'], id: string) => {
-  commonActions.setComponentId(name as any, id)
+export const setComponentId = (name: keyof typeof COMPONENT_IDS, id: string) => {
+  commonActions.setComponentId(COMPONENT_IDS[name], id)
 }
 export const removeComponentId = (name: string) => {
   commonActions.removeComponentId(name)
