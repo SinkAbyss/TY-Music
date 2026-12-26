@@ -1,4 +1,4 @@
-import { memo, useEffect, useMemo, useRef, useCallback, useState } from 'react';
+import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { View, Animated, Easing, TouchableWithoutFeedback } from 'react-native';
 import FastImage from '@d11/react-native-fast-image';
 import { useIsPlay, usePlayMusicInfo, usePlayerMusicInfo } from '@/store/player/hook';
@@ -19,6 +19,36 @@ import { getFileExtensionFromUrl } from '@/screens/Home/Views/Mylist/MusicList/d
 import settingState from '@/store/setting/state';
 import { PLAY_DETAIL_COVER_RADIUS } from '../coverGeometry';
 
+export function useCoverSpin(enabled: boolean, playing: boolean, musicId: string | null | undefined) {
+  const spinValue = useRef(new Animated.Value(0)).current;
+  const spinTokenRef = useRef(musicId);
+
+  useLayoutEffect(() => {
+    if (!enabled || spinTokenRef.current !== musicId) {
+      spinTokenRef.current = musicId;
+      spinValue.setOffset(0);
+      spinValue.setValue(0);
+    }
+    if (!enabled || !playing) return;
+
+    // 将暂停时的角度保留为偏移量，让原生循环每次都从 0 到 1 转满一圈。
+    spinValue.extractOffset();
+    const loop = Animated.loop(Animated.timing(spinValue, {
+      toValue: 1,
+      duration: 25000,
+      easing: Easing.linear,
+      useNativeDriver: true,
+    }));
+    loop.start();
+    return () => loop.stop();
+  }, [enabled, playing, musicId, spinValue]);
+
+  return useMemo(() => spinValue.interpolate({
+    inputRange: [0, 1],
+    outputRange: ['0deg', '360deg'],
+  }), [spinValue]);
+}
+
 export default memo(
   ({
     componentId,
@@ -38,85 +68,10 @@ export default memo(
   const background = useSettingValue('theme.playerBackground');
   const playerBgPicPath = useSettingValue('theme.playerBgPicPath');
   const isCoverSpin = useSettingValue('playDetail.isCoverSpin') && style === 'circle';
-  const spinValue = useRef(new Animated.Value(0)).current;
-  const animationRef = useRef<Animated.CompositeAnimation | null>(null);
-  const isAnimating = useRef(false);
-  const spinTokenRef = useRef(0);
-  const prevMusicIdRef = useRef<string | undefined>(musicInfo.musicInfo?.id);
+  const spin = useCoverSpin(isCoverSpin, isPlay && !hidden, musicInfo.musicInfo?.id);
   const menuRef = useRef<MenuType>(null);
   const coverRef = useRef<View>(null);
   const [menuVisible, setMenuVisible] = useState(false);
-
-  const createAnimation = useCallback((value: number) => {
-    const normalized = Number.isFinite(value) ? ((value % 1) + 1) % 1 : 0;
-    return Animated.timing(spinValue, {
-      toValue: 1,
-      duration: Math.max(16, 25000 * (1 - normalized)),
-      easing: Easing.linear,
-      useNativeDriver: true,
-    });
-  }, [spinValue]);
-
-  const startAnimation = useCallback(() => {
-    if (isAnimating.current || !isCoverSpin) return;
-    isAnimating.current = true;
-    const token = ++spinTokenRef.current;
-    spinValue.stopAnimation(value => {
-      if (!isAnimating.current || token !== spinTokenRef.current) return;
-      const normalized = Number.isFinite(value) ? ((value % 1) + 1) % 1 : 0;
-      if (normalized !== value) spinValue.setValue(normalized);
-      animationRef.current = createAnimation(normalized);
-      animationRef.current.start(({ finished }) => {
-        if (finished && isAnimating.current && token === spinTokenRef.current) {
-          spinValue.setValue(0);
-          isAnimating.current = false;
-          startAnimation();
-        }
-      });
-    });
-  }, [spinValue, createAnimation, isCoverSpin]);
-
-  const stopAnimation = useCallback((resetAngle = false) => {
-    spinTokenRef.current += 1;
-    isAnimating.current = false;
-    animationRef.current?.stop();
-    animationRef.current = null;
-    spinValue.stopAnimation();
-    if (resetAngle) {
-      spinValue.setValue(0);
-    }
-  }, [spinValue]);
-
-  useEffect(() => {
-    const currentId = musicInfo.musicInfo?.id;
-    const songChanged = prevMusicIdRef.current !== currentId;
-    prevMusicIdRef.current = currentId;
-
-    if (!isCoverSpin) {
-      // 关闭唱片旋转时必须立刻归零角度，避免圆角方形封面卡在倾斜角度。
-      stopAnimation(true);
-      return;
-    }
-    if (songChanged) {
-      stopAnimation(true);
-    }
-    if (isPlay && !hidden) {
-      startAnimation();
-    } else {
-      stopAnimation(false);
-    }
-  }, [isPlay, isCoverSpin, hidden, musicInfo.musicInfo?.id, startAnimation, stopAnimation]);
-
-  useEffect(() => {
-    return () => {
-      stopAnimation(false);
-    };
-  }, [stopAnimation]);
-
-  const spin = spinValue.interpolate({
-    inputRange: [0, 1],
-    outputRange: ['0deg', '360deg'],
-  });
 
   const imageContainerStyle = useMemo(() => {
     const imgWidth =
@@ -244,7 +199,10 @@ export default memo(
                     style={imageStyle}
                   />
                 ) : (
-                  <SvgIcon name="album-disc" size={56} color="rgba(255,255,255,0.68)" />
+                  <>
+                    <SvgIcon name="album-disc" size={56} color="rgba(255,255,255,0.68)" />
+                    {style === 'circle' && <View style={styles.discMark} />}
+                  </>
                 )}
               </Animated.View>
             </View>
@@ -270,6 +228,14 @@ const styles = createStyle({
   },
   shadowWrap: {
     backgroundColor: 'rgba(18, 24, 36, 0.35)',
+  },
+  discMark: {
+    position: 'absolute',
+    top: '20%',
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: 'rgba(255,255,255,0.68)',
   },
   clipWrap: {
     width: '100%',

@@ -1,4 +1,4 @@
-import { useMiniPlayerInset } from '@/screens/Home/Vertical/homeOverlayBridge'
+import { useHeaderTopInset, useMiniPlayerInset } from '@/screens/Home/Vertical/homeOverlayBridge'
 import Text from '@/components/common/Text'
 import { useI18n } from '@/lang'
 import { useSettingValue } from '@/store/setting/hook'
@@ -26,6 +26,7 @@ export default forwardRef<BlankViewType, BlankViewProps>(({ onSearch }, ref) => 
   const isShowHotSearch = useSettingValue('search.isShowHotSearch')
   const isShowHistorySearch = useSettingValue('search.isShowHistorySearch')
   const t = useI18n()
+  const paddingTop = useHeaderTopInset()
   const paddingBottom = useMiniPlayerInset()
   const theme = useTheme()
 
@@ -52,7 +53,7 @@ export default forwardRef<BlankViewType, BlankViewProps>(({ onSearch }, ref) => 
 
   return visible ? (
     isShowHotSearch || isShowHistorySearch ? (
-      <ScrollView contentContainerStyle={{ paddingBottom }}>
+      <ScrollView contentContainerStyle={{ paddingTop, paddingBottom }}>
         <View style={styles.content}>
           {/*{isShowHotSearch ? <HotSearch ref={hotSearchRef} onSearch={onSearch} /> : null}*/}
           {/*{isShowHistorySearch ? (*/}

@@ -1,4 +1,4 @@
-import { useMiniPlayerInset } from '@/screens/Home/Vertical/homeOverlayBridge'
+import { useHeaderTopInset, useMiniPlayerInset } from '@/screens/Home/Vertical/homeOverlayBridge'
 import { memo, useEffect, useState, useCallback } from 'react'
 import { View, FlatList, RefreshControl, Keyboard } from 'react-native'
 import { useSettingValue } from '@/store/setting/hook'
@@ -10,6 +10,7 @@ import ListItem from '../MyPlaylist/ListItem'
 import { getDailyRecPlaylistsCache, setDailyRecPlaylistsCache, clearDailyRecPlaylistsCache } from '@/core/cache'
 
 export default memo(({ onOpenDetail }: { onOpenDetail: (info: any) => void }) => {
+  const paddingTop = useHeaderTopInset()
   const paddingBottom = useMiniPlayerInset()
   const [playlists, setPlaylists] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
@@ -88,13 +89,14 @@ export default memo(({ onOpenDetail }: { onOpenDetail: (info: any) => void }) =>
   return (
     <View style={{ flex: 1 }}>
       <FlatList
-        contentContainerStyle={{ paddingBottom }}
+        contentContainerStyle={{ paddingTop, paddingBottom }}
         onScrollBeginDrag={Keyboard.dismiss}
         data={playlists}
         renderItem={({ item }) => <ListItem item={item} onPress={handleItemPress} />}
         keyExtractor={item => String(item.id)}
         refreshControl={
           <RefreshControl
+            progressViewOffset={paddingTop}
             colors={[theme['c-primary']]}
             refreshing={loading}
             onRefresh={handleRefresh}

@@ -1,4 +1,4 @@
-import { useMiniPlayerInset } from '@/screens/Home/Vertical/homeOverlayBridge'
+import { useHeaderTopInset, useMiniPlayerInset } from '@/screens/Home/Vertical/homeOverlayBridge'
 import { memo, useState, useCallback } from 'react'
 import {View, FlatList, RefreshControl, Keyboard} from 'react-native'
 import ListItem from './ListItem'
@@ -13,6 +13,7 @@ export default memo(() => {
   const followedArtists = useWyFollowedArtists()
   const [loading, setLoading] = useState(false)
   const theme = useTheme()
+  const paddingTop = useHeaderTopInset()
   const paddingBottom = useMiniPlayerInset()
   const isHorizontal = useHorizontalMode()
   const onRefresh = useCallback(() => {
@@ -32,7 +33,7 @@ export default memo(() => {
   return (
     <View style={{ flex: 1 }}>
       <FlatList
-        contentContainerStyle={{ paddingBottom }}
+        contentContainerStyle={{ paddingTop, paddingBottom }}
         onScrollBeginDrag={Keyboard.dismiss}
         data={followedArtists}
         key={isHorizontal ? 'horizontal' : 'vertical'}
@@ -46,6 +47,7 @@ export default memo(() => {
         columnWrapperStyle={isHorizontal ? styles.columnWrapper : undefined}
         refreshControl={
           <RefreshControl
+            progressViewOffset={paddingTop}
             colors={[theme['c-primary']]}
             refreshing={loading}
             onRefresh={onRefresh}

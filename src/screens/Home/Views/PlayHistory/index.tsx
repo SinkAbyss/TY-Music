@@ -1,3 +1,4 @@
+import { HomeToolbar } from '@/screens/Home/HomeToolbar'
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { TouchableOpacity, View } from 'react-native'
 import PagerView, { type PagerViewOnPageSelectedEvent } from 'react-native-pager-view'
@@ -209,48 +210,50 @@ export default memo(() => {
 
   return (
     <View style={styles.container}>
-      <View style={{ ...styles.header, borderBottomColor: theme['c-border-background'] }}>
-        <TouchableOpacity style={styles.iconBtn} disabled={isRange} onPress={() => changeDay(-1)}>
-          <Icon name="chevron-left" size={18} color={isRange ? theme['c-300'] : theme['c-font']} />
-        </TouchableOpacity>
-        <TouchableOpacity style={styles.titleBtn} onPress={openDateSelector}>
-          <Text numberOfLines={1} style={styles.title}>{title}</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={styles.iconBtn} disabled={isRange || startDate >= getTodayText()} onPress={() => changeDay(1)}>
-          <Icon name="chevron-right" size={18} color={isRange || startDate >= getTodayText() ? theme['c-300'] : theme['c-font']} />
-        </TouchableOpacity>
-      </View>
-
-      <PagerView
-        ref={pagerRef}
-        style={styles.historyPager}
-        initialPage={1}
-        scrollEnabled={!isRange}
-        onPageSelected={handlePageSelected}
-      >
-        <View key="prev-day" collapsable={false} style={styles.historyPage}>
-          <View style={styles.swipePlaceholder}>
-            <Text color={theme['c-500']}>{getNextDateText(startDate, -1)}</Text>
+      <HomeToolbar bar={
+        <View style={{ ...styles.header, borderBottomColor: theme['c-border-background'] }}>
+          <TouchableOpacity style={styles.iconBtn} disabled={isRange} onPress={() => changeDay(-1)}>
+            <Icon name="chevron-left" size={18} color={isRange ? theme['c-300'] : theme['c-font']} />
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.titleBtn} onPress={openDateSelector}>
+            <Text numberOfLines={1} style={styles.title}>{title}</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.iconBtn} disabled={isRange || startDate >= getTodayText()} onPress={() => changeDay(1)}>
+            <Icon name="chevron-right" size={18} color={isRange || startDate >= getTodayText() ? theme['c-300'] : theme['c-font']} />
+          </TouchableOpacity>
+        </View>
+      }>
+        <PagerView
+          ref={pagerRef}
+          style={styles.historyPager}
+          initialPage={1}
+          scrollEnabled={!isRange}
+          onPageSelected={handlePageSelected}
+        >
+          <View key="prev-day" collapsable={false} style={styles.historyPage}>
+            <View style={styles.swipePlaceholder}>
+              <Text color={theme['c-500']}>{getNextDateText(startDate, -1)}</Text>
+            </View>
           </View>
-        </View>
-        <View key="current-day" collapsable={false} style={styles.historyPage}>
-          <OnlineList
-            ref={listRef}
-            listId="play_history"
-            forcePlayList
-            playingId={playerMusicInfo.id}
-            onPlayList={handlePlayList}
-            onRefresh={loadHistory}
-            onLoadMore={() => {}}
-            checkHomePagerIdle
-          />
-        </View>
-        <View key="next-day" collapsable={false} style={styles.historyPage}>
-          <View style={styles.swipePlaceholder}>
-            <Text color={theme['c-500']}>{startDate >= getTodayText() ? startDate : getNextDateText(startDate, 1)}</Text>
+          <View key="current-day" collapsable={false} style={styles.historyPage}>
+            <OnlineList
+              ref={listRef}
+              listId="play_history"
+              forcePlayList
+              playingId={playerMusicInfo.id}
+              onPlayList={handlePlayList}
+              onRefresh={loadHistory}
+              onLoadMore={() => {}}
+              checkHomePagerIdle
+            />
           </View>
-        </View>
-      </PagerView>
+          <View key="next-day" collapsable={false} style={styles.historyPage}>
+            <View style={styles.swipePlaceholder}>
+              <Text color={theme['c-500']}>{startDate >= getTodayText() ? startDate : getNextDateText(startDate, 1)}</Text>
+            </View>
+          </View>
+        </PagerView>
+      </HomeToolbar>
 
       <Popup ref={popupRef} title="播放历史">
         <View style={styles.popupContent}>

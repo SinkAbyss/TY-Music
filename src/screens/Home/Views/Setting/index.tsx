@@ -72,5 +72,5 @@ export default function Settings() {
   useHomeBack(true, back)
 
   const Layout = wide ? Horizontal : Vertical
-  return <Layout selected={selected} onSelect={select} page={page} open={open} />
+  return <Layout selected={selected} onSelect={select} path={stack.children} open={open} />
 }

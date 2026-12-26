@@ -1,3 +1,5 @@
+import { useHeaderTopInset } from '@/screens/Home/Vertical/homeOverlayBridge'
+import { ScrollView, View } from 'react-native'
 import { Appearance, NetEase, Sources, Advanced } from './settings/Basic'
 import Player from './settings/Player'
 import LyricDesktop from './settings/LyricDesktop'
@@ -46,14 +48,38 @@ export type OpenSubPage = (page: SubPage) => void
 export interface LayoutProps {
   selected: SettingScreenIds | null
   onSelect: (id: SettingScreenIds) => void
-  page?: SubPage
+  path: SubPage[]
   open: OpenSubPage
 }
 
-export default function Main({ id, page, open }: Pick<LayoutProps, 'page' | 'open'> & { id: SettingScreenIds }) {
+function Main({ id, page, open }: { id: SettingScreenIds, page?: SubPage, open: OpenSubPage }) {
   if (page === 'player_wallpaper') return <CustomBg forPlayer />
   if (page === 'player_style') return <StylePicker open={open} />
   if (page) return <StyleDetail style={page.style} />
   const Page = pages[id][0]
   return <Page open={open} />
+}
+
+export default function SettingPages({ id, path, open, wide }: Pick<LayoutProps, 'path' | 'open'> & {
+  id: SettingScreenIds
+  wide?: boolean
+}) {
+  const paddingTop = useHeaderTopInset()
+  return (
+    <>
+      {[undefined, ...path].map((page, depth) => (
+        <View
+          key={typeof page === 'object' ? page.style : page ?? id}
+          style={{ flex: 1, display: depth === path.length ? 'flex' : 'none' }}
+        >
+          <ScrollView
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={wide ? { padding: 15 } : { paddingTop, paddingHorizontal: 15, paddingBottom: 96 }}
+          >
+            <Main id={id} page={page} open={open} />
+          </ScrollView>
+        </View>
+      ))}
+    </>
+  )
 }

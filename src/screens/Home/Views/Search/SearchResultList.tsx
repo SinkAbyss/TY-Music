@@ -1,4 +1,4 @@
-import { useMiniPlayerInset } from '@/screens/Home/Vertical/homeOverlayBridge'
+import { useHeaderTopInset, useMiniPlayerInset } from '@/screens/Home/Vertical/homeOverlayBridge'
 import {forwardRef, useImperativeHandle, useRef, useState, useCallback, memo, useEffect} from 'react'
 import { FlatList, RefreshControl } from 'react-native'
 import musicSearch from '@/utils/musicSdk/wy/musicSearch'
@@ -10,6 +10,7 @@ export default forwardRef(({ searchType }, ref) => {
   const [list, setList] = useState([])
   const [loading, setLoading] = useState(false)
   const searchInfoRef = useRef({ text: '', page: 1, hasMore: true })
+  const paddingTop = useHeaderTopInset()
   const paddingBottom = useMiniPlayerInset()
   const theme = useTheme()
 
@@ -61,7 +62,7 @@ export default forwardRef(({ searchType }, ref) => {
 
   return (
     <FlatList
-      contentContainerStyle={{ paddingBottom }}
+      contentContainerStyle={{ paddingTop, paddingBottom }}
       data={list}
       renderItem={renderItem}
       keyExtractor={item => String(item.id)}
@@ -69,6 +70,7 @@ export default forwardRef(({ searchType }, ref) => {
       onEndReachedThreshold={0.5}
       refreshControl={
         <RefreshControl
+          progressViewOffset={paddingTop}
           colors={[theme['c-primary']]}
           refreshing={loading && searchInfoRef.current.page === 1}
           onRefresh={() => handleLoad(searchInfoRef.current.text, 1, true)}

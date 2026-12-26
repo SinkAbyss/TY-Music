@@ -1,3 +1,4 @@
+import { useHeaderTopInset } from '@/screens/Home/Vertical/homeOverlayBridge'
 import { memo, useCallback } from 'react'
 import { ScrollView, TouchableOpacity, View } from 'react-native'
 import { useTheme } from '@/store/theme/hook'
@@ -13,6 +14,7 @@ import TyMark from '../TyMark'
 import { createStyle } from '@/utils/tools'
 
 export default memo(() => {
+  const topInset = useHeaderTopInset()
   const theme = useTheme()
   const t = useI18n()
   const cookie = useSettingValue('common.wy_cookie')
@@ -24,7 +26,7 @@ export default memo(() => {
   }, [])
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+    <ScrollView style={styles.container} contentContainerStyle={[styles.content, { paddingTop: topInset + 8 }]}>
       <TouchableOpacity
         activeOpacity={0.85}
         onPress={openNeteaseSetting}
@@ -99,7 +101,6 @@ const styles = createStyle({
   },
   content: {
     paddingHorizontal: 14,
-    paddingTop: 8,
     paddingBottom: 96,
     gap: 14,
   },

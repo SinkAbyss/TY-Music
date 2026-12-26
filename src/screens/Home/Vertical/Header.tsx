@@ -35,6 +35,10 @@ export default memo(
 
   const { showBack, title: pageTitle, showSearchTypes, onSearch, back } = useHeaderState(navId)
   const activeCat = getDrawerCategoryForNavId(navId)
+  const labelBackdrop = floating && {
+    backgroundColor: theme.isDark ? 'rgba(20,21,25,0.8)' : 'rgba(255,255,255,0.8)',
+    borderRadius: 18,
+  }
 
   const title = pageTitle || (activeCat && !isHeaderBackNavId(navId)
     ? t(CATEGORY_LABEL_KEY.get(activeCat)!)
@@ -76,14 +80,16 @@ export default memo(
             ? button('back-arrow', t('back'), back)
             : button('menu-hamburger', t('drawer_open_menu'), onToggleDrawer)}
         </View>
-        <Text
-          style={[styles.title, floating ? styles.center : styles.classicTitle, { fontWeight: showBack ? '600' : '700' }]}
-          size={showBack ? 17 : 18}
-          numberOfLines={1}
-        >
-          {title}
-        </Text>
-        <View pointerEvents="box-none" style={[floating ? styles.side : styles.classicRight, styles.right]}>
+        <View pointerEvents="none" style={[styles.title, !floating && styles.classicTitle]}>
+          <Text
+            style={[labelBackdrop, floating && styles.center, { fontWeight: showBack ? '600' : '700' }]}
+            size={showBack ? 17 : 18}
+            numberOfLines={1}
+          >
+            {title}
+          </Text>
+        </View>
+        <View pointerEvents="box-none" style={[floating ? styles.side : styles.classicRight, styles.right, showSearchTypes && labelBackdrop]}>
           {showSearchTypes ? <SearchTypeSelector /> : onSearch
             ? button('search-glass', t('nav_search'), onSearch)
             : null}
@@ -109,8 +115,8 @@ const styles = StyleSheet.create({
   classicRight: { maxWidth: '60%' },
   right: { flexDirection: 'row', justifyContent: 'flex-end', height: '100%', alignItems: 'center' },
   title: { flexShrink: 1, marginHorizontal: 8 },
-  center: { textAlign: 'center' },
-  classicTitle: { flexGrow: 1, textAlign: 'left' },
+  center: { textAlign: 'center', paddingHorizontal: 10, paddingVertical: 4 },
+  classicTitle: { flexGrow: 1 },
   raised: { elevation: 3 },
   circleBtn: {
     width: 40,

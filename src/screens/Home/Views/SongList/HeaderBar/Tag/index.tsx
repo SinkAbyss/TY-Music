@@ -1,11 +1,11 @@
-import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react'
+import { forwardRef, useLayoutEffect, useImperativeHandle, useRef } from 'react'
 
 // import TagPopup, { type TagPopupProps, type TagPopupType } from './TagPopup'
 import CurrentTagBtn, { type CurrentTagBtnType } from './CurrentTagBtn'
 import { type Source } from '@/store/songlist/state'
 
 export interface TagProps {
-  onTagChange: (name: string, id: string) => void
+  onTagChange?: (name: string, id: string) => void
 }
 
 export interface TagType {
@@ -18,7 +18,8 @@ export default forwardRef<TagType, TagProps>(({ onTagChange }, ref) => {
   // const tagPopupRef = useRef<TagPopupType>(null)
   const tagInfoRef = useRef<{ source: Source; activeId: string }>({ source: 'kw', activeId: '' })
 
-  useEffect(() => {
+  useLayoutEffect(() => {
+    if (!onTagChange) return
     const handleChange = (name: string, id: string) => {
       onTagChange(name, id)
       tagInfoRef.current.activeId = id

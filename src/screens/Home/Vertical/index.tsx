@@ -48,8 +48,8 @@ function motionDriver(value: Animated.Value) {
       Animated.spring(value, {
         toValue,
         velocity: velocity ?? 0,
-        stiffness: 185,
-        damping: 27.2,
+        stiffness: 265,
+        damping: 32.6,
         mass: 1,
         overshootClamping: true,
         restDisplacementThreshold: 0.002,
@@ -91,8 +91,8 @@ export default memo(({ componentId }: { componentId: string }) => {
       Animated.spring(drawerX, {
         toValue,
         velocity: velocity ?? 0,
-        stiffness: 210,
-        damping: 29,
+        stiffness: 295,
+        damping: 34.4,
         mass: 1,
         overshootClamping: true,
         restDisplacementThreshold: 0.5,

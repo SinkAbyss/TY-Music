@@ -1,3 +1,4 @@
+import { HomeToolbar } from '@/screens/Home/HomeToolbar'
 import { useCallback, useRef } from 'react'
 
 import listState from '@/store/list/state'
@@ -161,33 +162,38 @@ export default () => {
 
   return (
     <View style={styles.container}>
-      {bar}
-      <View style={{ zIndex: 2 }}>
-        <ActiveList
-          ref={activeListRef}
-          onShowSearchBar={open}
-          onScrollToTop={hancelScrollToTop}
-          showCover={showCover}
-          onToggleView={handleToggleView}
-        />
-        <MultipleModeBar
-          ref={multipleModeBarRef}
-          onSwitchMode={hancelSwitchSelectMode}
-          onSelectAll={(isAll) => listRef.current?.selectAll(isAll)}
-          onExitSelectMode={hancelExitSelect}
-        />
-      </View>
-      <View style={{ flex: 1 }}>
-        <SongFilterContext.Provider value={{ query, close }}>
-          <List
-            ref={listRef}
-            onShowMenu={showMenu}
-            onMuiltSelectMode={hancelMultiSelect}
-            onSelectAll={(isAll) => multipleModeBarRef.current?.setIsSelectAll(isAll)}
-            showCover={showCover}
-          />
-        </SongFilterContext.Provider>
-      </View>
+      <HomeToolbar bar={
+        <>
+          {bar}
+          <View style={{ zIndex: 2 }}>
+            <ActiveList
+              ref={activeListRef}
+              onShowSearchBar={open}
+              onScrollToTop={hancelScrollToTop}
+              showCover={showCover}
+              onToggleView={handleToggleView}
+            />
+            <MultipleModeBar
+              ref={multipleModeBarRef}
+              onSwitchMode={hancelSwitchSelectMode}
+              onSelectAll={(isAll) => listRef.current?.selectAll(isAll)}
+              onExitSelectMode={hancelExitSelect}
+            />
+          </View>
+        </>
+      }>
+        <View style={{ flex: 1 }}>
+          <SongFilterContext.Provider value={{ query, close }}>
+            <List
+              ref={listRef}
+              onShowMenu={showMenu}
+              onMuiltSelectMode={hancelMultiSelect}
+              onSelectAll={(isAll) => multipleModeBarRef.current?.setIsSelectAll(isAll)}
+              showCover={showCover}
+            />
+          </SongFilterContext.Provider>
+        </View>
+      </HomeToolbar>
       <ListMusicAdd ref={listMusicAddRef} onAdded={hancelExitSelect} />
       <ListMusicMultiAdd ref={listMusicMultiAddRef} onAdded={hancelExitSelect} />
       <MusicPositionModal

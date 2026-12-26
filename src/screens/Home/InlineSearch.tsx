@@ -14,9 +14,8 @@ export function useInlineSearch(showBack: boolean, title?: string, listId?: stri
   const [text, setText] = useState<string | null>(null)
   const open = useCallback(() => setText(current => current ?? ''), [])
   const close = useCallback(() => setText(null), [])
-  useLayoutEffect(() => {
-    close()
-  }, [leaf?.active, listId, close])
+  // LazyPane 暂时隐藏时保留筛选结果，避免返回时相同偏移对应不同歌曲。
+  useLayoutEffect(close, [listId, close])
 
   useHomeHeader({ showBack: showBack || text !== null, title, onSearch: open })
   useHomeBack(text !== null, close, true)
@@ -53,7 +52,7 @@ export function useInlineSearch(showBack: boolean, title?: string, listId?: stri
       </TouchableOpacity>
     </View>
   )
-  return { bar, open, close, query: text?.trim().toLowerCase() ?? '' }
+  return { bar, open, close, text, setText, query: text?.trim().toLowerCase() ?? '' }
 }
 
 const styles = StyleSheet.create({

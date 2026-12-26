@@ -1,3 +1,4 @@
+import { HomeToolbar } from '@/screens/Home/HomeToolbar'
 import { useHomeBack } from '@/screens/Home/HomeInteractionContext'
 import { getSongListSetting, saveSongListSetting } from '@/utils/data'
 import { useEffect, useRef, useState, useCallback } from 'react'
@@ -19,19 +20,15 @@ interface SonglistInfo {
   tagId: string
 }
 
-export default () => {
+export default ({ selectedList, setSelectedList }: {
+  selectedList: ListInfoItem | null
+  setSelectedList: (item: ListInfoItem | null) => void
+}) => {
   const headerBarRef = useRef<HeaderBarType>(null)
   const listRef = useRef<ListType>(null)
-  const [selectedList, setSelectedList] = useState<ListInfoItem | null>(null)
   const [scrollToMusicInfo, setScrollToMusicInfo] = useState<MusicInfoOnline | null>(null)
   const songlistInfo = useRef<SonglistInfo>({ source: 'kw', sortId: '5', tagId: '' })
-  const [headerKey, setHeaderKey] = useState(Date.now())
   const subscribedPlaylists = useWySubscribedPlaylists()
-
-  // 使用 useCallback 包裹 loadList
-  const loadList = useCallback(() => {
-    listRef.current?.loadList(songlistInfo.current.source, songlistInfo.current.sortId, songlistInfo.current.tagId)
-  }, [])
 
   useEffect(() => {
     void getSongListSetting().then((info) => {
@@ -39,19 +36,9 @@ export default () => {
       songlistInfo.current.sortId = info.sortId
       songlistInfo.current.tagId = info.tagId
       headerBarRef.current?.setSource(info.source, info.sortId, info.tagName, info.tagId)
-      loadList() // **核心修改：调用封装好的 loadList**
+      listRef.current?.loadList(info.source, info.sortId, info.tagId)
     })
-  }, [loadList, headerKey]) // **核心修改：添加依赖**
-
-  // 用于从详情页返回时重新加载列表**
-  useEffect(() => {
-    // 仅当 selectedList 从有值变为 null (即返回列表页) 时触发
-    if (!selectedList) {
-      setHeaderKey(Date.now())
-      loadList()
-    }
-  }, [selectedList, loadList])
-
+  }, [])
 
   useEffect(() => {
     const handleJumpPosition = async () => {
@@ -80,7 +67,7 @@ export default () => {
     return () => {
       global.app_event.off('jumpListPosition', handleJumpPosition)
     }
-  }, [subscribedPlaylists])
+  }, [subscribedPlaylists, setSelectedList])
 
   const handleSortChange: HeaderBarProps['onSortChange'] = (id) => {
     songlistInfo.current.sortId = id
@@ -113,32 +100,33 @@ export default () => {
     listRef.current?.loadList(source, songlistInfo.current.sortId, songlistInfo.current.tagId)
   }
 
-  const handleOpenDetail = useCallback((item: ListInfoItem) => {
-    setSelectedList(item)
-  }, [])
-
   const handleBack = useCallback(() => {
     setSelectedList(null)
     setScrollToMusicInfo(null)
-  }, [])
+  }, [setSelectedList])
 
   useHomeBack(Boolean(selectedList), handleBack)
 
-  if (selectedList) {
-    return <SonglistDetail info={selectedList} onBack={handleBack} initialScrollToInfo={scrollToMusicInfo} />
-  }
-
   return (
     <View style={styles.container}>
-      <HeaderBar
-        key={headerKey}
-        ref={headerBarRef}
-        onSortChange={handleSortChange}
-        onTagChange={handleTagChange}
-        onSourceChange={handleSourceChange}
-        onOpenDetail={handleOpenDetail}
-      />
-      <List ref={listRef} onOpenDetail={handleOpenDetail} />
+      <View style={[styles.container, selectedList && { opacity: 0 }]} pointerEvents={selectedList ? 'none' : 'auto'}>
+        <HomeToolbar bar={
+          <HeaderBar
+            ref={headerBarRef}
+            onSortChange={handleSortChange}
+            onTagChange={selectedList ? undefined : handleTagChange}
+            onSourceChange={handleSourceChange}
+            onOpenDetail={setSelectedList}
+          />
+        }>
+          <List ref={listRef} onOpenDetail={setSelectedList} />
+        </HomeToolbar>
+      </View>
+      {selectedList && (
+        <View style={StyleSheet.absoluteFill}>
+          <SonglistDetail info={selectedList} onBack={handleBack} initialScrollToInfo={scrollToMusicInfo} />
+        </View>
+      )}
     </View>
   )
 }

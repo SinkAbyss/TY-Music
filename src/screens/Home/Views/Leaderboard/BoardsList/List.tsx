@@ -1,4 +1,4 @@
-import { useMiniPlayerInset } from '@/screens/Home/Vertical/homeOverlayBridge'
+import { useHeaderTopInset, useMiniPlayerInset } from '@/screens/Home/Vertical/homeOverlayBridge'
 import { forwardRef, useImperativeHandle, useState } from 'react'
 import { View, ScrollView } from 'react-native'
 
@@ -17,6 +17,7 @@ export interface ListType {
 }
 
 export default forwardRef<ListType, ListProps>(({ onBoundChange, onShowMenu }, ref) => {
+  const paddingTop = useHeaderTopInset()
   const paddingBottom = useMiniPlayerInset()
   const [activeId, setActiveId] = useState('')
   const [longPressIndex, setLongPressIndex] = useState(-1)
@@ -49,7 +50,7 @@ export default forwardRef<ListType, ListProps>(({ onBoundChange, onShowMenu }, r
   return (
     <ScrollView
       style={styles.scrollView}
-      contentContainerStyle={{ paddingBottom }}
+      contentContainerStyle={{ paddingTop, paddingBottom }}
       keyboardShouldPersistTaps="always"
     >
       <View>

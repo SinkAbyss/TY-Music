@@ -11,6 +11,7 @@ import listState from '@/store/list/state'
 import { getListMusics } from '@/core/list'
 
 export interface MusicListProps {
+  ListHeaderComponent?: OnlineListProps['ListHeaderComponent']
   componentId: string
   isCreator: boolean
   onListUpdate: OnlineListProps['onListUpdate']
@@ -22,7 +23,7 @@ export interface MusicListType {
   scrollToInfo: (info: LX.Music.MusicInfoOnline) => void
 }
 
-export default forwardRef<MusicListType, MusicListProps>(({componentId, isCreator, playingId }, ref) => {
+export default forwardRef<MusicListType, MusicListProps>(({ componentId, isCreator, playingId, ListHeaderComponent }, ref) => {
   const listRef = useRef<OnlineListType>(null)
   const isUnmountedRef = useRef(false)
   const info = useListInfo()
@@ -206,6 +207,7 @@ export default forwardRef<MusicListType, MusicListProps>(({componentId, isCreato
   return (
     <OnlineList componentId={componentId}
                 ref={listRef}
+                ListHeaderComponent={ListHeaderComponent}
                 onPlayList={handlePlayList}
                 onRefresh={handleRefresh}
                 onLoadMore={handleLoadMore}

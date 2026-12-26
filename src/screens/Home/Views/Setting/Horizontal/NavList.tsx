@@ -1,3 +1,4 @@
+import { useHeaderTopInset } from '@/screens/Home/Vertical/homeOverlayBridge'
 import { ScrollView, TouchableOpacity, View } from 'react-native'
 import { Icon } from '@/components/common/Icon'
 import Text from '@/components/common/Text'
@@ -9,12 +10,13 @@ import { groups, pages, type LayoutProps } from '../Main'
 type Props = Pick<LayoutProps, 'selected' | 'onSelect'> & { compact?: boolean }
 
 export default function NavList({ selected, onSelect, compact }: Props) {
+  const topInset = useHeaderTopInset()
   const theme = useTheme()
   const t = useI18n()
   const accent = theme['c-primary-font']
   const borderColor = theme['c-border-background']
   return (
-    <ScrollView contentContainerStyle={compact ? styles.rail : styles.menu}>
+    <ScrollView contentContainerStyle={compact ? styles.rail : [styles.menu, { paddingTop: topInset + 12 }]}>
       {groups.map(([heading, ids]) => (
         <View key={heading} style={styles.group}>
           <Text size={13} color={accent} style={styles.heading} accessibilityRole="header">
@@ -54,7 +56,7 @@ export default function NavList({ selected, onSelect, compact }: Props) {
 }
 
 const styles = createStyle({
-  menu: { paddingHorizontal: 14, paddingTop: 12, paddingBottom: 96 },
+  menu: { paddingHorizontal: 14, paddingBottom: 96 },
   rail: { paddingVertical: 12 },
   group: { marginBottom: 16 },
   heading: { marginLeft: 12, marginBottom: 7 },

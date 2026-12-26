@@ -69,7 +69,7 @@ const styles = createStyle({
   wrap: {
     flexGrow: 0,
     flexShrink: 0,
-    paddingBottom: 6,
+    paddingBottom: 2,
   },
   content: {
     paddingHorizontal: 14,

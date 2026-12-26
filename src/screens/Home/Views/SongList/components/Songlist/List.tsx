@@ -1,11 +1,10 @@
-import { useMiniPlayerInset } from '@/screens/Home/Vertical/homeOverlayBridge'
+import { useHeaderTopInset, useMiniPlayerInset } from '@/screens/Home/Vertical/homeOverlayBridge'
 import { useRef, useState, useMemo, forwardRef, useImperativeHandle } from 'react'
 import {FlatList, View, RefreshControl, type FlatListProps, Keyboard} from 'react-native'
 
 import ListItem from './ListItem'
 // import { navigations } from '@/navigation'
 import { type ListInfoItem } from '@/store/songlist/state'
-import { useLayout } from '@/utils/hooks'
 import { useTheme } from '@/store/theme/hook'
 import { useI18n } from '@/lang'
 import { scaleSizeW } from '@/utils/pixelRatio'
@@ -31,12 +30,13 @@ export interface ListType {
 }
 
 export default forwardRef<ListType, ListProps>(({ onRefresh, onLoadMore, onOpenDetail }, ref) => {
+  const paddingTop = useHeaderTopInset()
   const paddingBottom = useMiniPlayerInset()
   const flatListRef = useRef<FlatList>(null)
   const [currentList, setList] = useState<ListInfoItem[]>([])
   const [showSource, setShowSource] = useState(false)
   const [status, setStatus] = useState<Status>('idle')
-  const { onLayout, width } = useLayout()
+  const [width, setWidth] = useState(0)
   const theme = useTheme()
   // console.log('render songlist')
 
@@ -72,13 +72,14 @@ export default forwardRef<ListType, ListProps>(({ onRefresh, onLoadMore, onOpenD
   const refreshControl = useMemo(
     () => (
       <RefreshControl
+        progressViewOffset={paddingTop}
         colors={[theme['c-primary']]}
         // progressBackgroundColor={theme.primary}
         refreshing={status == 'refreshing'}
         onRefresh={onRefresh}
       />
     ),
-    [status, onRefresh, theme]
+    [status, onRefresh, theme, paddingTop]
   )
   const footerComponent = useMemo(() => {
     let label: FooterLabel
@@ -150,10 +151,17 @@ export default forwardRef<ListType, ListProps>(({ onRefresh, onLoadMore, onOpenD
   // console.log(listInfo.list.map((item) => item.id))
 
   return (
-    <View style={styles.container} onLayout={onLayout}>
+    <View
+      style={styles.container}
+      onLayout={event => {
+        // LazyPane 隐藏时保留上一次有效宽度，避免网格卸载。
+        const { width } = event.nativeEvent.layout
+        if (width > 0) setWidth(width)
+      }}
+    >
       {width == 0 ? null : (
         <FlatList
-          contentContainerStyle={{ paddingBottom }}
+          contentContainerStyle={{ paddingTop, paddingBottom }}
           key={String(rowInfo.num)}
           ref={flatListRef}
           style={styles.list}

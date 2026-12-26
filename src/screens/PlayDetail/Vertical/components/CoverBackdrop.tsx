@@ -221,16 +221,33 @@ function tint(color: string, light: boolean, amount: number) {
   ).join('')
 }
 
+// 按光斑分配亮度和色差，等比缩放 RGB 与原亮度的距离，保留封面色相。
+function flowColor(color: string, brightness: number, chroma: number) {
+  const rgb = parseInt(color.slice(1), 16)
+  const channels = [rgb >> 16, (rgb >> 8) & 255, rgb & 255]
+  const luma = channels[0] * 0.299 + channels[1] * 0.587 + channels[2] * 0.114
+  const low = Math.min(...channels)
+  const high = Math.max(...channels)
+  const scale = high === low ? 0 : Math.min(
+    chroma / (high - low),
+    brightness / (luma - low),
+    (255 - brightness) / (high - luma),
+  )
+  return '#' + channels.map(channel =>
+    Math.round(brightness + (channel - luma) * scale).toString(16).padStart(2, '0')
+  ).join('')
+}
+
 function toneColors(colors: ExtractedCoverColors, light: boolean): ExtractedCoverColors {
-  if (colors.isLight === light) return colors
+  const sameTone = colors.isLight === light
   return {
     isLight: light,
-    primary: tint(colors.primary, light, light ? 0.68 : 0.54),
-    secondary: tint(colors.secondary, light, light ? 0.68 : 0.56),
-    accent: tint(colors.accent, light, light ? 0.62 : 0.45),
-    deep: tint(colors.primary, light, light ? 0.8 : 0.86),
-    highlight: tint(colors.primary, !light, light ? 0.36 : 0.45),
-    inkPrimary: tint(colors.primary, !light, light ? 0.78 : 0.87),
+    primary: light ? flowColor(colors.primary, 188, 94) : flowColor(colors.primary, 88, 128),
+    secondary: light ? flowColor(colors.secondary, 160, 100) : flowColor(colors.secondary, 56, 104),
+    accent: light ? flowColor(colors.accent, 211, 86) : flowColor(colors.accent, 124, 148),
+    deep: light ? flowColor(colors.deep, 235, 34) : flowColor(colors.deep, 24, 40),
+    highlight: sameTone ? colors.highlight : tint(colors.primary, !light, light ? 0.36 : 0.45),
+    inkPrimary: sameTone ? colors.inkPrimary : tint(colors.primary, !light, light ? 0.78 : 0.87),
   }
 }
 
@@ -365,13 +382,13 @@ export function PlayerBackdrop({
       Animated.sequence([
         Animated.timing(driftAnim, {
           toValue: 1,
-          duration: 9000,
+          duration: 4200,
           easing: Easing.inOut(Easing.sin),
           useNativeDriver: true,
         }),
         Animated.timing(driftAnim, {
           toValue: 0,
-          duration: 9000,
+          duration: 4200,
           easing: Easing.inOut(Easing.sin),
           useNativeDriver: true,
         }),
@@ -383,11 +400,11 @@ export function PlayerBackdrop({
 
   const orbTranslateX = driftAnim.interpolate({
     inputRange: [0, 1],
-    outputRange: [-18, 18],
+    outputRange: [-42, 42],
   })
   const orbTranslateY = driftAnim.interpolate({
     inputRange: [0, 1],
-    outputRange: [-14, 16],
+    outputRange: [-34, 38],
   })
   const orbScale = driftAnim.interpolate({
     inputRange: [0, 1],

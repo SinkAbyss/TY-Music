@@ -1,4 +1,4 @@
-import { useMiniPlayerInset } from '@/screens/Home/Vertical/homeOverlayBridge'
+import { useHeaderTopInset, useMiniPlayerInset } from '@/screens/Home/Vertical/homeOverlayBridge'
 import {useMemo, useRef, useState, forwardRef, useImperativeHandle, useEffect} from 'react'
 import {FlatList, type FlatListProps, Keyboard, RefreshControl, View} from 'react-native'
 import ListItem, { ITEM_HEIGHT } from './ListItem'
@@ -70,6 +70,8 @@ const List = forwardRef<ListType, ListProps>(
     },
     ref,
   ) => {
+    const paddingTop = useHeaderTopInset()
+    const [headerHeight, setHeaderHeight] = useState(0)
     const miniPlayerInset = useMiniPlayerInset()
     const theme = useTheme()
     const t = useI18n()
@@ -247,18 +249,19 @@ const List = forwardRef<ListType, ListProps>(
     )
     const getkey: FlatListType['keyExtractor'] = (item) => (item as any).playHistoryId ?? item.id
     const getItemLayout: FlatListType['getItemLayout'] = (data, index) => {
-      return { length: ITEM_HEIGHT, offset: ITEM_HEIGHT * index, index }
+      return { length: ITEM_HEIGHT, offset: paddingTop + (ListHeaderComponent ? headerHeight : 0) + ITEM_HEIGHT * index, index }
     }
 
     const refreshControl = useMemo(
       () => (
         <RefreshControl
+          progressViewOffset={paddingTop + (progressViewOffset ?? 0)}
           colors={[theme['c-primary']]}
           refreshing={status == 'refreshing'}
           onRefresh={onRefresh}
         />
       ),
-      [status, onRefresh, theme],
+      [status, onRefresh, theme, paddingTop, progressViewOffset],
     )
 
     const footerComponent = useMemo(() => {
@@ -290,6 +293,7 @@ const List = forwardRef<ListType, ListProps>(
     return (
       <FlatList
         contentContainerStyle={{
+          paddingTop,
           paddingBottom: miniPlayerInset + (visibleMultiSelect ? MULTI_SELECT_BAR_HEIGHT : 0),
         }}
         ref={flatListRef}
@@ -312,8 +316,11 @@ const List = forwardRef<ListType, ListProps>(
         onEndReachedThreshold={0.5}
         onEndReached={query ? undefined : handleLoadMore}
         ListEmptyComponent={query && status === 'end' ? <Text style={{ padding: 20 }}>{t('search_no_matches')}</Text> : null}
-        progressViewOffset={progressViewOffset}
-        ListHeaderComponent={ListHeaderComponent}
+        ListHeaderComponent={ListHeaderComponent && (
+          <View onLayout={event => setHeaderHeight(event.nativeEvent.layout.height)}>
+            {typeof ListHeaderComponent === 'function' ? <ListHeaderComponent /> : ListHeaderComponent}
+          </View>
+        )}
         refreshControl={refreshControl}
         ListFooterComponent={footerComponent}
       />

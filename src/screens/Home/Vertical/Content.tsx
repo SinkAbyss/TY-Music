@@ -1,3 +1,5 @@
+import { useSettingValue } from '@/store/setting/hook'
+import { HomeTopInsetContext } from './homeOverlayBridge'
 import { memo } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { useStatusbarHeight } from '@/store/common/hook'
@@ -10,12 +12,14 @@ const Content = memo(
   }: {
     onToggleDrawer?: () => void
   }) => {
-    const statusBarHeight = useStatusbarHeight()
+    const floating = useSettingValue('theme.headerStyle') === 'floating'
+    const headerHeight = useStatusbarHeight() + FLOATING_HEADER_BAR_HEIGHT
     return (
       <View style={styles.root}>
-        {/* 主内容顶部预留悬浮头栏高度，同时悬浮圆钮层浮于上方，列表滚动可自然过渡 */}
-        <View style={[styles.body, { paddingTop: statusBarHeight + FLOATING_HEADER_BAR_HEIGHT }]}>
-          <Main />
+        <View style={[styles.body, !floating && { paddingTop: headerHeight }]}>
+          <HomeTopInsetContext.Provider value={floating ? headerHeight : 0}>
+            <Main />
+          </HomeTopInsetContext.Provider>
         </View>
         <Header onToggleDrawer={onToggleDrawer} />
       </View>

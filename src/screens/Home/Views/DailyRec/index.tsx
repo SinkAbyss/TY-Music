@@ -1,3 +1,4 @@
+import { HomeToolbar } from '@/screens/Home/HomeToolbar'
 import { useHomeBack } from '@/screens/Home/HomeInteractionContext'
 import { memo, useRef, useState, useCallback, useEffect } from 'react'
 import { TouchableOpacity, View, StyleSheet } from 'react-native'
@@ -118,27 +119,30 @@ export default memo(() => {
   return (
     <View style={{ flex: 1 }}>
       <View style={[{ flex: 1 }, selectedPlaylist ? { opacity: 0 } : null]} pointerEvents={selectedPlaylist ? 'none' : 'auto'}>
-        <Tabs
-          activeTab={activeTab}
-          onTabChange={handleTabChange}
-          isStylized={isStylized}
-          setIsStylized={setIsStylized}
-          onOpenModal={() => setShowStylizedModal(true)}
-        />
-        <PagerView
-          ref={pagerViewRef}
-          style={{ flex: 1 }}
-          initialPage={0}
-          onPageSelected={onPageSelected}
-          scrollEnabled={true}
-        >
-          <View key="1">
-            <RecSongs isStylized={isStylized} stylizedSelection={stylizedSelection} />
-          </View>
-          <View key="2">
-            <RecPlaylists onOpenDetail={handleOpenDetail} />
-          </View>
-        </PagerView>
+        <HomeToolbar bar={
+          <Tabs
+            activeTab={activeTab}
+            onTabChange={handleTabChange}
+            isStylized={isStylized}
+            setIsStylized={setIsStylized}
+            onOpenModal={() => setShowStylizedModal(true)}
+          />
+        }>
+          <PagerView
+            ref={pagerViewRef}
+            style={{ flex: 1 }}
+            initialPage={0}
+            onPageSelected={onPageSelected}
+            scrollEnabled={true}
+          >
+            <View key="1">
+              <RecSongs isStylized={isStylized} stylizedSelection={stylizedSelection} />
+            </View>
+            <View key="2">
+              <RecPlaylists onOpenDetail={handleOpenDetail} />
+            </View>
+          </PagerView>
+        </HomeToolbar>
         <StylizedModal
           visible={showStylizedModal}
           onClose={() => setShowStylizedModal(false)}

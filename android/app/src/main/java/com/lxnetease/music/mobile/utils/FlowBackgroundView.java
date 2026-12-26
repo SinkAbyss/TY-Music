@@ -44,22 +44,25 @@ public class FlowBackgroundView extends View {
     "  float2 uv = fragCoord / max(u_resolution, float2(1.0, 1.0));\n" +
     "  float aspect = u_resolution.x / max(u_resolution.y, 1.0);\n" +
     "  float2 p = float2((uv.x - 0.5) * aspect + 0.5, uv.y);\n" +
-    "  float t = u_time * 0.24;\n" +
-    "  float2 warp = p;\n" +
-    "  warp.x += 0.14 * sin(p.y * 3.1 + t * 1.15) + 0.08 * cos(p.x * 2.5 - t * 0.85);\n" +
-    "  warp.y += 0.14 * cos(p.x * 2.9 - t * 0.95) + 0.08 * sin(p.y * 2.7 + t * 1.25);\n" +
-    "  float2 c1 = float2(0.28 + 0.24 * sin(t * 0.82), 0.22 + 0.16 * cos(t * 0.68));\n" +
-    "  float2 c2 = float2(0.74 + 0.20 * cos(t * 0.71 + 1.4), 0.44 + 0.18 * sin(t * 0.91 + 0.7));\n" +
-    "  float2 c3 = float2(0.30 + 0.24 * cos(t * 0.63 + 2.6), 0.78 + 0.14 * sin(t * 0.79 + 1.9));\n" +
-    "  float2 c4 = float2(0.72 + 0.18 * sin(t * 0.55 + 3.8), 0.86 + 0.12 * cos(t * 0.64 + 2.4));\n" +
-    "  float w1 = 1.0 / pow(length(warp - c1) + 0.24, 2.35);\n" +
-    "  float w2 = 1.0 / pow(length(warp - c2) + 0.25, 2.35);\n" +
-    "  float w3 = 1.0 / pow(length(warp - c3) + 0.26, 2.30);\n" +
-    "  float w4 = 1.0 / pow(length(warp - c4) + 0.28, 2.15);\n" +
+    "  float t = u_time * 0.88;\n" +
+    "  float2 firstWarp = p;\n" +
+    "  firstWarp.x += 0.22 * sin(p.y * 2.8 + t * 1.18) + 0.14 * cos(p.x * 2.3 - t * 0.92);\n" +
+    "  firstWarp.y += 0.22 * cos(p.x * 2.6 - t * 1.02) + 0.14 * sin(p.y * 2.4 + t * 1.24);\n" +
+    "  float2 warp = firstWarp;\n" +
+    "  warp.x += 0.10 * sin(firstWarp.y * 5.4 - t * 0.76);\n" +
+    "  warp.y -= 0.10 * sin(firstWarp.x * 5.1 + t * 0.84);\n" +
+    "  float2 c1 = float2(0.30 + 0.32 * sin(t * 0.82), 0.26 + 0.26 * cos(t * 0.68));\n" +
+    "  float2 c2 = float2(0.70 + 0.30 * cos(t * 0.71 + 1.4), 0.44 + 0.28 * sin(t * 0.91 + 0.7));\n" +
+    "  float2 c3 = float2(0.32 + 0.34 * cos(t * 0.63 + 2.6), 0.72 + 0.28 * sin(t * 0.79 + 1.9));\n" +
+    "  float2 c4 = float2(0.70 + 0.28 * sin(t * 0.55 + 3.8), 0.74 + 0.26 * cos(t * 0.64 + 2.4));\n" +
+    "  float w1 = 1.0 / pow(length(warp - c1) + 0.17, 3.15);\n" +
+    "  float w2 = 1.0 / pow(length(warp - c2) + 0.17, 3.15);\n" +
+    "  float w3 = 1.0 / pow(length(warp - c3) + 0.17, 3.15);\n" +
+    "  float w4 = 1.0 / pow(length(warp - c4) + 0.17, 3.15);\n" +
     "  float wSum = w1 + w2 + w3 + w4;\n" +
     "  float3 col = (u_c1 * w1 + u_c2 * w2 + u_c3 * w3 + u_c4 * w4) / max(wSum, 0.0001);\n" +
     "  float luma = dot(col, float3(0.299, 0.587, 0.114));\n" +
-    "  float satBoost = mix(1.22, 1.08, u_isLight);\n" +
+    "  float satBoost = mix(1.26, 1.18, u_isLight);\n" +
     "  col = mix(float3(luma), col, satBoost);\n" +
     "  float vignette = smoothstep(0.0, 1.0, uv.y);\n" +
     "  float3 darkBottom = mix(col, u_c4 * 0.74, vignette * 0.30);\n" +
@@ -338,10 +341,10 @@ public class FlowBackgroundView extends View {
     fallbackBasePaint.setShader(cachedBaseGradient);
     canvas.drawRect(0f, 0f, w, h, fallbackBasePaint);
 
-    float t = sec * 0.24f;
-    drawCachedOrb(canvas, w, h, cachedOrb1, w * (0.24f + 0.18f * (float) Math.sin(t * 0.82)), h * (0.22f + 0.14f * (float) Math.cos(t * 0.68)));
-    drawCachedOrb(canvas, w, h, cachedOrb2, w * (0.78f + 0.16f * (float) Math.cos(t * 0.71 + 1.4)), h * (0.46f + 0.15f * (float) Math.sin(t * 0.91 + 0.7)));
-    drawCachedOrb(canvas, w, h, cachedOrb3, w * (0.30f + 0.20f * (float) Math.cos(t * 0.63 + 2.6)), h * (0.76f + 0.12f * (float) Math.sin(t * 0.79 + 1.9)));
+    float t = sec * 0.85f;
+    drawCachedOrb(canvas, w, h, cachedOrb1, w * (0.24f + 0.22f * (float) Math.sin(t * 0.82)), h * (0.22f + 0.18f * (float) Math.cos(t * 0.68)));
+    drawCachedOrb(canvas, w, h, cachedOrb2, w * (0.78f + 0.22f * (float) Math.cos(t * 0.71 + 1.4)), h * (0.46f + 0.18f * (float) Math.sin(t * 0.91 + 0.7)));
+    drawCachedOrb(canvas, w, h, cachedOrb3, w * (0.30f + 0.22f * (float) Math.cos(t * 0.63 + 2.6)), h * (0.76f + 0.18f * (float) Math.sin(t * 0.79 + 1.9)));
   }
 
   private void drawCachedOrb(Canvas canvas, int w, int h, @Nullable RadialGradient shader, float cx, float cy) {

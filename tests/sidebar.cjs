@@ -288,6 +288,12 @@ assert.ok(searchViewSrc.includes("neteaseOnly ? 'wy' : info.source"))
 assert.ok(searchViewSrc.includes("setSearchState('')"))
 assert.match(fs.readFileSync('src/screens/Home/Tabs/TabContainer.tsx', 'utf8'), /navActiveId === 'nav_search' \? \([\s\S]*?<Search neteaseOnly=/)
 
+// 进入歌单详情仅覆盖父列表，返回时不重建标题栏或重新加载结果。
+for (const source of [searchViewSrc, fs.readFileSync('src/screens/Home/Views/SongList/Content.tsx', 'utf8')]) {
+  assert.doesNotMatch(source, /headerKey|setHeaderKey|if \(selectedList\)\s*\{?\s*return <SonglistDetail/)
+  assert.match(source, /pointerEvents=\{selectedList \? 'none' : 'auto'\}[\s\S]*?<List ref=\{listRef\}[\s\S]*?StyleSheet\.absoluteFill[\s\S]*?<SonglistDetail/)
+}
+
 // 明暗模式与选色彼此独立，天依蓝是默认预设。
 const defaultSettingSrc = fs.readFileSync('src/config/defaultSetting.ts', 'utf8')
 const defaults = load(defaultSettingSrc).default
@@ -432,8 +438,8 @@ assert.ok(homeVerticalSrc.includes('PushDrawer'))
 assert.ok(homeVerticalSrc.includes('MorphingPlayerSheet'))
 assert.ok(homeVerticalSrc.includes('HomeExpandProgressContext'))
 assert.ok(homeVerticalSrc.includes('Animated.spring'))
-assert.ok(homeVerticalSrc.includes('stiffness: 185'))
-assert.ok(homeVerticalSrc.includes('stiffness: 210'))
+assert.ok(homeVerticalSrc.includes('stiffness: 265'))
+assert.ok(homeVerticalSrc.includes('stiffness: 295'))
 assert.ok(homeVerticalSrc.includes('overshootClamping: true'))
 assert.ok(homeVerticalSrc.includes('registerHomeOverlayHandlers'))
 
@@ -642,6 +648,9 @@ assert.ok(settingIndexSrc.includes("if (commonState.navActiveId !== 'nav_setting
 assert.ok(fs.readFileSync('src/screens/Home/Vertical/Header.tsx', 'utf8').includes('floating && !showSearchTypes && styles.side'))
 const localMusicSrc = fs.readFileSync('src/screens/Home/Views/LocalMusic/index.tsx', 'utf8')
 assert.ok(localMusicSrc.includes('useHomeBack('))
+assert.match(localMusicSrc, /display: selectedGroup \? 'none' : 'flex'[\s\S]*?data=\{visibleGroups\}/)
+assert.match(settingMain, /\[undefined, \.\.\.path\]\.map[\s\S]*?display: depth === path.length \? 'flex' : 'none'[\s\S]*?<ScrollView/)
+assert.ok(settingIndexSrc.includes('path={stack.children}'))
 assert.ok(localMusicSrc.indexOf('styles.groupHeader') < localMusicSrc.indexOf('styles.listStage'))
 assert.ok(homeVerticalSrc.includes('componentId={componentId}'))
 assert.ok(homeVerticalSrc.includes('paused={pauseDrawerGlass}'))
@@ -667,7 +676,7 @@ assert.ok(playDetailVerticalSrc.includes('computeMorphCoverGeometry'))
 assert.ok(playDetailVerticalSrc.includes('Animated.spring'))
 const springs = [...(homeVerticalSrc + playDetailVerticalSrc).matchAll(/stiffness: (\d+),\s+damping: ([\d.]+),/g)]
 assert.deepEqual(Object.fromEntries(springs.map(([, k, d]) => [k, Number(d)])), {
-  185: 27.2, 210: 29, 200: 28.3, 190: 27.6, 195: 27.9,
+  265: 32.6, 295: 34.4, 280: 33.5, 270: 32.9, 275: 33.2,
 })
 assert.ok(playDetailVerticalSrc.includes('overshootClamping: true'))
 assert.ok(coverBackdropSrc.includes('backdropOpacity'))

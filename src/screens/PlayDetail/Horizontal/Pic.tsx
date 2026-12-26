@@ -1,8 +1,9 @@
-import { memo, useEffect, useMemo, useRef, useCallback } from 'react';
-import { Animated, Easing, View } from 'react-native';
+import { memo, useMemo } from 'react';
+import { Animated, View } from 'react-native';
 import { usePlayerMusicInfo, useIsPlay } from '@/store/player/hook';
 import { useWindowSize } from '@/utils/hooks';
-// import { useNavigationComponentDidAppear } from '@/navigation'; // <--- 移除
+import { useScreenActive } from '@/navigation/screenRuntime';
+import { useCoverSpin } from '../Vertical/Pic';
 import { NAV_SHEAR_NATIVE_IDS } from '@/config/constant';
 import { createStyle } from '@/utils/tools';
 import { HEADER_HEIGHT } from './components/Header';
@@ -19,79 +20,8 @@ export default memo(({ componentId }: { componentId: string }) => {
   const isPlay = useIsPlay();
   const circle = useSettingValue('playDetail.style') === 'circle';
   const isCoverSpin = useSettingValue('playDetail.isCoverSpin') && circle;
-  const spinValue = useRef(new Animated.Value(0)).current;
-  const animationRef = useRef<Animated.CompositeAnimation | null>(null);
-  const isAnimating = useRef(false);
-  const spinTokenRef = useRef(0);
-  const prevMusicIdRef = useRef<string | null>(musicInfo.id);
-
-  const createAnimation = useCallback((value: number) => {
-    const normalized = Number.isFinite(value) ? ((value % 1) + 1) % 1 : 0;
-    return Animated.timing(spinValue, {
-      toValue: 1,
-      duration: Math.max(16, 25000 * (1 - normalized)),
-      easing: Easing.linear,
-      useNativeDriver: true,
-    });
-  }, [spinValue]);
-
-  const startAnimation = useCallback(() => {
-    if (isAnimating.current || !isCoverSpin) return;
-    isAnimating.current = true;
-    const token = ++spinTokenRef.current;
-    spinValue.stopAnimation(value => {
-      if (!isAnimating.current || token !== spinTokenRef.current) return;
-      const normalized = Number.isFinite(value) ? ((value % 1) + 1) % 1 : 0;
-      if (normalized !== value) spinValue.setValue(normalized);
-      animationRef.current = createAnimation(normalized);
-      animationRef.current.start(({ finished }) => {
-        if (finished && isAnimating.current && token === spinTokenRef.current) {
-          spinValue.setValue(0);
-          isAnimating.current = false;
-          startAnimation();
-        }
-      });
-    });
-  }, [spinValue, createAnimation, isCoverSpin]);
-
-  const stopAnimation = useCallback((resetAngle = false) => {
-    spinTokenRef.current += 1;
-    isAnimating.current = false;
-    animationRef.current?.stop();
-    animationRef.current = null;
-    spinValue.stopAnimation();
-    if (resetAngle) {
-      spinValue.setValue(0);
-    }
-  }, [spinValue]);
-
-  useEffect(() => {
-    const songChanged = prevMusicIdRef.current !== musicInfo.id;
-    prevMusicIdRef.current = musicInfo.id;
-    if (!isCoverSpin) {
-      stopAnimation(true);
-      return;
-    }
-    if (songChanged) {
-      stopAnimation(true);
-    }
-    if (isPlay) {
-      startAnimation();
-    } else {
-      stopAnimation(false);
-    }
-  }, [isPlay, isCoverSpin, musicInfo.id, startAnimation, stopAnimation]);
-
-  useEffect(() => {
-    return () => {
-      stopAnimation(false);
-    };
-  }, [stopAnimation]);
-
-  const spin = spinValue.interpolate({
-    inputRange: [0, 1],
-    outputRange: ['0deg', '360deg'],
-  });
+  const hidden = !useScreenActive(componentId);
+  const spin = useCoverSpin(isCoverSpin, isPlay && !hidden, musicInfo.id);
 
   const imageContainerStyle = useMemo(() => {
     let imgWidth = Math.min(

@@ -1,5 +1,5 @@
-import { useLayoutEffect, useState } from 'react'
-import { Image, StyleSheet, Switch, TouchableOpacity, View } from 'react-native'
+import { useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { Animated, Easing, Image, StyleSheet, Switch, TouchableOpacity, View } from 'react-native'
 import Text from '@/components/common/Text'
 import { SvgIcon } from '@/components/common/SvgIcon'
 import { defaultHeaders } from '@/components/common/Image'
@@ -70,10 +70,12 @@ export function PlayerAppearance({ open }: { open: OpenSubPage }) {
   )
 }
 
-function PreviewContent({ artwork, style, width }: {
+function PreviewContent({ artwork, style, width, small, coverSpin }: {
   artwork: Artwork
   style: PlayerStyle
   width: number
+  small: boolean
+  coverSpin: boolean
 }) {
   const t = useI18n()
   const palette = usePlayDetailPalette()
@@ -82,6 +84,45 @@ function PreviewContent({ artwork, style, width }: {
   const ink = palette.textPrimary
   const size = width * 0.8
   const radius = style === 'circle' ? size / 2 : width * 0.055
+  const spinValue = useRef(new Animated.Value(0)).current
+  const spinPreview = style === 'circle' && !small
+  useLayoutEffect(() => {
+    if (!spinPreview) return
+    if (!coverSpin) {
+      // 立即停止循环，沿较短方向回正，避免快转近一整圈。
+      let cancelled = false
+      spinValue.stopAnimation(value => {
+        if (cancelled || value === 0) return
+        Animated.timing(spinValue, {
+          toValue: Math.round(value),
+          duration: 180,
+          easing: Easing.out(Easing.quad),
+          useNativeDriver: true,
+        }).start(({ finished }) => {
+          if (finished && !cancelled) spinValue.setValue(0)
+        })
+      })
+      return () => {
+        cancelled = true
+        spinValue.stopAnimation()
+      }
+    }
+
+    spinValue.setValue(0)
+    const loop = Animated.loop(Animated.timing(spinValue, {
+      toValue: 1,
+      duration: 25000,
+      easing: Easing.linear,
+      useNativeDriver: true,
+    }))
+    loop.start()
+    return () => loop.stop()
+  }, [spinPreview, coverSpin, spinValue])
+
+  const spin = useMemo(() => spinValue.interpolate({
+    inputRange: [0, 1],
+    outputRange: ['0deg', '360deg'],
+  }), [spinValue])
   return (
     <View style={styles.fill} pointerEvents="none">
       <View style={{ position: 'absolute', left: width * 0.06, top: width * 0.06 }}>
@@ -89,9 +130,10 @@ function PreviewContent({ artwork, style, width }: {
       </View>
       <View style={styles.artArea}>
         {!immersive && (
-          <View style={[styles.cover, {
+          <Animated.View style={[styles.cover, {
             width: size, height: size, borderRadius: radius,
             backgroundColor: palette.surfaceGlassStrong,
+            transform: spinPreview ? [{ rotate: spin }] : [],
           }]}>
             {coverUrl ? (
               <Image
@@ -104,12 +146,13 @@ function PreviewContent({ artwork, style, width }: {
                 {[0.78, 0.69, 0.6].map(r => (
                   <View key={r} style={[styles.groove, { width: size * r, height: size * r, borderRadius: size }]} />
                 ))}
+                {spinPreview && <View style={styles.discMark} />}
                 <View style={[styles.label, { width: size * 0.33, height: size * 0.33, borderRadius: size }]}>
                   <SvgIcon name="album-disc" rawSize={size * 0.18} color="#143857" />
                 </View>
               </View>
             )}
-          </View>
+          </Animated.View>
         )}
       </View>
       <View style={styles.meta}>
@@ -134,12 +177,13 @@ function PreviewContent({ artwork, style, width }: {
   )
 }
 
-function Preview({ artwork, style, small, dynamicFlow, immersiveAutoTone }: {
+function Preview({ artwork, style, small = false, dynamicFlow, immersiveAutoTone, coverSpin = false }: {
   artwork: Artwork
   style: PlayerStyle
   small?: boolean
   dynamicFlow?: boolean
   immersiveAutoTone?: boolean
+  coverSpin?: boolean
 }) {
   const [width, setWidth] = useState(0)
   return (
@@ -149,7 +193,7 @@ function Preview({ artwork, style, small, dynamicFlow, immersiveAutoTone }: {
           artwork={artwork} style={style} width={width} height={width * 1.8} paused={small}
           dynamicFlow={dynamicFlow} immersiveAutoTone={immersiveAutoTone}
         >
-          <PreviewContent artwork={artwork} style={style} width={width} />
+          <PreviewContent artwork={artwork} style={style} width={width} small={small} coverSpin={coverSpin} />
         </PlayerBackdrop>
       )}
     </View>
@@ -199,16 +243,21 @@ export function StyleDetail({ style }: { style: PlayerStyle }) {
   const current = useSettingValue('playDetail.style') === style
   const savedFlow = useSettingValue('playDetail.dynamicFlow')
   const savedAutoTone = useSettingValue('playDetail.immersiveAutoTone')
-  const [draft, setDraft] = useState({ dynamicFlow: savedFlow, immersiveAutoTone: savedAutoTone })
+  const savedSpin = useSettingValue('playDetail.isCoverSpin')
+  const [draft, setDraft] = useState({ dynamicFlow: savedFlow, immersiveAutoTone: savedAutoTone, coverSpin: true })
   useLayoutEffect(() => {
-    setDraft({ dynamicFlow: savedFlow, immersiveAutoTone: savedAutoTone })
+    setDraft({ dynamicFlow: savedFlow, immersiveAutoTone: savedAutoTone, coverSpin: true })
   }, [style, savedFlow, savedAutoTone])
   const dynamicFlow = current ? savedFlow : draft.dynamicFlow
   const immersiveAutoTone = current ? savedAutoTone : draft.immersiveAutoTone
+  const coverSpin = current ? savedSpin : draft.coverSpin
   return (
     <>
       <View style={styles.large}>
-        <Preview artwork={artwork} style={style} dynamicFlow={dynamicFlow} immersiveAutoTone={immersiveAutoTone} />
+        <Preview
+          artwork={artwork} style={style} dynamicFlow={dynamicFlow}
+          immersiveAutoTone={immersiveAutoTone} coverSpin={coverSpin}
+        />
       </View>
       <TouchableOpacity
         accessibilityRole="button"
@@ -219,6 +268,7 @@ export function StyleDetail({ style }: { style: PlayerStyle }) {
             'playDetail.style': style,
             'playDetail.dynamicFlow': dynamicFlow,
             ...(style === 'immersive' && { 'playDetail.immersiveAutoTone': immersiveAutoTone }),
+            ...(style === 'circle' && { 'playDetail.isCoverSpin': coverSpin }),
           })
           toast(t('setting_style_applied'))
         }}
@@ -239,6 +289,19 @@ export function StyleDetail({ style }: { style: PlayerStyle }) {
           }}
         />
       </View>
+      {style === 'circle' && (
+        <View style={styles.row}>
+          <Text style={styles.fill}>{t('play_detail_cover_spin')}</Text>
+          <Switch
+            accessibilityLabel={t('play_detail_cover_spin')}
+            value={coverSpin}
+            onValueChange={value => {
+              if (current) updateSetting({ 'playDetail.isCoverSpin': value })
+              else setDraft(prev => ({ ...prev, coverSpin: value }))
+            }}
+          />
+        </View>
+      )}
       {style === 'immersive' && (
         <View style={styles.row}>
           <Text style={styles.fill}>{t('setting_auto_tone')}</Text>
@@ -271,6 +334,7 @@ const styles = StyleSheet.create({
   artArea: { height: '61%', alignItems: 'center', justifyContent: 'center' },
   cover: { overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   record: { backgroundColor: '#172237', alignItems: 'center', justifyContent: 'center' },
+  discMark: { position: 'absolute', top: '16%', width: 5, height: 5, borderRadius: 3, backgroundColor: '#96DBF9' },
   groove: { position: 'absolute', borderWidth: 1, borderColor: '#344259' },
   label: { alignItems: 'center', justifyContent: 'center', backgroundColor: '#96DBF9' },
   meta: { paddingHorizontal: '9%' },

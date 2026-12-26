@@ -1,3 +1,4 @@
+import { HomeToolbar } from '@/screens/Home/HomeToolbar'
 import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import { Keyboard, StyleSheet, View } from 'react-native'
 import { useBgPic, useNavActiveId } from '@/store/common/hook'
@@ -117,9 +118,8 @@ export default memo(() => {
   return (
     <View style={styles.container}>
       <View style={styles.viewport}>
-        <LazyPane active={!isOverlay && visibleTab === 'discover'}>
-        <View style={styles.tabBody}>
-          <SubTabBar items={discoverItems} activeId={discoverSub} onChange={handleSelectSub} />
+      <LazyPane active={!isOverlay && visibleTab === 'discover'}>
+        <HomeToolbar bar={<SubTabBar items={discoverItems} activeId={discoverSub} onChange={handleSelectSub} />}>
           <View style={styles.content}>
             <LazyPane navId="nav_daily_rec" active={navActiveId === 'nav_daily_rec'}>
               <DailyRec />
@@ -131,12 +131,11 @@ export default memo(() => {
               <Leaderboard />
             </LazyPane>
           </View>
-        </View>
+        </HomeToolbar>
       </LazyPane>
 
       <LazyPane active={!isOverlay && visibleTab === 'netease'}>
-        <View style={styles.tabBody}>
-          <SubTabBar items={neteaseItems} activeId={neteaseSub} onChange={handleSelectSub} />
+        <HomeToolbar bar={<SubTabBar items={neteaseItems} activeId={neteaseSub} onChange={handleSelectSub} />}>
           <View style={styles.content}>
             <LazyPane navId="nav_my_playlist" active={navActiveId === 'nav_my_playlist'}>
               <MyPlaylist />
@@ -151,12 +150,11 @@ export default memo(() => {
               <SubscribedAlbums />
             </LazyPane>
           </View>
-        </View>
+        </HomeToolbar>
       </LazyPane>
 
       <LazyPane active={!isOverlay && visibleTab === 'library'}>
-        <View style={styles.tabBody}>
-          <SubTabBar items={libraryItems} activeId={librarySub} onChange={handleSelectSub} />
+        <HomeToolbar bar={<SubTabBar items={libraryItems} activeId={librarySub} onChange={handleSelectSub} />}>
           <View style={styles.content}>
             <LazyPane navId="nav_local_music" active={navActiveId === 'nav_local_music'}>
               <LocalMusic />
@@ -168,7 +166,7 @@ export default memo(() => {
               <DownloadPanel />
             </LazyPane>
           </View>
-        </View>
+        </HomeToolbar>
       </LazyPane>
 
       <LazyPane navId="nav_mine" active={navActiveId === 'nav_mine'}>
@@ -219,9 +217,6 @@ const styles = StyleSheet.create({
   viewport: {
     flex: 1,
     position: 'relative',
-  },
-  tabBody: {
-    flex: 1,
   },
   content: {
     flex: 1,

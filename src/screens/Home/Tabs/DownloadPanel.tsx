@@ -1,3 +1,4 @@
+import { useHomeToolbar } from '@/screens/Home/HomeToolbar'
 import { useMiniPlayerInset } from '@/screens/Home/Vertical/homeOverlayBridge'
 import { useHomeBack } from '@/screens/Home/HomeInteractionContext'
 import { memo, useCallback, useEffect, useMemo, useState } from 'react'
@@ -20,6 +21,7 @@ const filters: Array<{ id: TaskFilter; label: string }> = [
 ]
 
 export default memo(() => {
+  const { toolbarProps, contentInset } = useHomeToolbar()
   const paddingBottom = useMiniPlayerInset()
   const tasks = useDownloadTasks()
   const theme = useTheme()
@@ -92,93 +94,95 @@ export default memo(() => {
 
   return (
     <View style={styles.container}>
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        style={styles.filterScroll}
-        contentContainerStyle={styles.filters}
-      >
-        {filters.map(item => (
-          <TouchableOpacity
-            key={item.id}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: filter === item.id }}
-            style={{
-              ...styles.filter,
-              backgroundColor:
-                filter === item.id
-                  ? theme['c-primary-background-active']
-                  : theme['c-button-background'],
-            }}
-            onPress={() => {
-              setFilter(item.id)
-              setSelected(new Set())
-            }}
-          >
-            <Text
-              size={12}
-              numberOfLines={1}
-              color={filter === item.id ? theme['c-primary-font'] : theme['c-button-font']}
-            >
-              {item.label} {tasks.filter(task => matchesTaskFilter(task, item.id)).length}
-            </Text>
-          </TouchableOpacity>
-        ))}
-      </ScrollView>
-
-      {selecting || failedTasks.length > 0 ? (
-        <View style={styles.toolbar}>
-          {selecting ? (
-            <>
-              <Text size={13}>已选 {selectedTasks.length}</Text>
-              <Button
-                onPress={() =>
-                  setSelected(
-                    selectedTasks.length === visibleTasks.length
-                      ? new Set()
-                      : new Set(visibleTasks.map(task => task.id)),
-                  )
-                }
-              >
-                全选/取消
-              </Button>
-              <Button
-                disabled={
-                  retrying
-                  || !selectedTasks.some(
-                    task => !task.isRemoteSynced && (isFailedTask(task) || task.status === 'paused'),
-                  )
-                }
-                onPress={() => {
-                  void retryTasks(selectedTasks)
-                }}
-              >
-                重试/继续
-              </Button>
-              <Button
-                disabled={!selectedTasks.length}
-                onPress={() => {
-                  void removeSelected()
-                }}
-              >
-                移除任务
-              </Button>
-            </>
-          ) : (
-            <Button
-              disabled={retrying || !failedTasks.length}
+      <View {...toolbarProps}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={styles.filterScroll}
+          contentContainerStyle={styles.filters}
+        >
+          {filters.map(item => (
+            <TouchableOpacity
+              key={item.id}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: filter === item.id }}
+              style={{
+                ...styles.filter,
+                backgroundColor:
+                  filter === item.id
+                    ? theme['c-primary-background-active']
+                    : theme['c-button-background'],
+              }}
               onPress={() => {
-                void retryTasks(failedTasks)
+                setFilter(item.id)
+                setSelected(new Set())
               }}
             >
-              {retrying ? '正在提交重试…' : `一键重试失败 (${failedTasks.length})`}
-            </Button>
-          )}
-        </View>
-      ) : null}
+              <Text
+                size={12}
+                numberOfLines={1}
+                color={filter === item.id ? theme['c-primary-font'] : theme['c-button-font']}
+              >
+                {item.label} {tasks.filter(task => matchesTaskFilter(task, item.id)).length}
+              </Text>
+            </TouchableOpacity>
+          ))}
+        </ScrollView>
+
+        {selecting || failedTasks.length > 0 ? (
+          <View style={styles.toolbar}>
+            {selecting ? (
+              <>
+                <Text size={13}>已选 {selectedTasks.length}</Text>
+                <Button
+                  onPress={() =>
+                    setSelected(
+                      selectedTasks.length === visibleTasks.length
+                        ? new Set()
+                        : new Set(visibleTasks.map(task => task.id)),
+                    )
+                  }
+                >
+                  全选/取消
+                </Button>
+                <Button
+                  disabled={
+                    retrying
+                    || !selectedTasks.some(
+                      task => !task.isRemoteSynced && (isFailedTask(task) || task.status === 'paused'),
+                    )
+                  }
+                  onPress={() => {
+                    void retryTasks(selectedTasks)
+                  }}
+                >
+                  重试/继续
+                </Button>
+                <Button
+                  disabled={!selectedTasks.length}
+                  onPress={() => {
+                    void removeSelected()
+                  }}
+                >
+                  移除任务
+                </Button>
+              </>
+            ) : (
+              <Button
+                disabled={retrying || !failedTasks.length}
+                onPress={() => {
+                  void retryTasks(failedTasks)
+                }}
+              >
+                {retrying ? '正在提交重试…' : `一键重试失败 (${failedTasks.length})`}
+              </Button>
+            )}
+          </View>
+        ) : null}
+      </View>
 
       <FlatList
-        contentContainerStyle={{ paddingBottom }}
+        contentContainerStyle={{ paddingTop: contentInset, paddingBottom }}
         data={visibleTasks}
         keyExtractor={item => item.id}
         renderItem={({ item }) => (

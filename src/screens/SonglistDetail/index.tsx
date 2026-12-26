@@ -1,3 +1,5 @@
+import { HomeTopInsetContext, useHeaderTopInset } from '@/screens/Home/Vertical/homeOverlayBridge'
+import { useHomeToolbar } from '@/screens/Home/HomeToolbar'
 import { useEffect, useRef, useState, useMemo, useCallback } from 'react'
 import { View, TouchableOpacity, StyleSheet } from 'react-native'
 import { useInlineSearch } from '../Home/InlineSearch'
@@ -167,6 +169,8 @@ export default ({ componentId, info, onBack, initialScrollToInfo }: {
   onBack?: () => void
   initialScrollToInfo?: MusicInfoOnline | null
 }) => {
+  const topInset = useHeaderTopInset()
+  const { toolbarProps, contentInset } = useHomeToolbar()
   const musicListRef = useRef<MusicListType>(null)
   const [detailInfo, setDetailInfo] = useState<DetailInfo>({
     name: info.name,
@@ -275,11 +279,20 @@ export default ({ componentId, info, onBack, initialScrollToInfo }: {
   return (
     <View style={{ flex: 1 }}>
       <ListInfoContext.Provider value={info}>
-        {bar}
-        {!bar && ListHeaderComponent}
-        <SongFilterContext.Provider value={{ query, close }}>
-          <MusicList ref={musicListRef} playingId={playerMusicInfo.id} componentId={commonState.componentIds[commonState.componentIds.length - 1]?.id} isCreator={isCreator} onListUpdate={handleListUpdate} />
-        </SongFilterContext.Provider>
+        {bar && <View {...toolbarProps}>{bar}</View>}
+        {!bar && !topInset && ListHeaderComponent}
+        <HomeTopInsetContext.Provider value={bar ? contentInset : topInset}>
+          <SongFilterContext.Provider value={{ query, close }}>
+            <MusicList
+              ref={musicListRef}
+              ListHeaderComponent={!bar && topInset ? ListHeaderComponent : null}
+              playingId={playerMusicInfo.id}
+              componentId={commonState.componentIds[commonState.componentIds.length - 1]?.id}
+              isCreator={isCreator}
+              onListUpdate={handleListUpdate}
+            />
+          </SongFilterContext.Provider>
+        </HomeTopInsetContext.Provider>
       </ListInfoContext.Provider>
     </View>
   )

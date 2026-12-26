@@ -2,6 +2,12 @@ import { createContext, useContext } from 'react'
 import { type HomeLayers } from '../homeBack'
 import { type Animated } from 'react-native'
 
+export const HomeTopInsetContext = createContext(0)
+
+export function useHeaderTopInset() {
+  return useContext(HomeTopInsetContext)
+}
+
 export const HomeExpandProgressContext = createContext<Animated.Value | null>(null)
 
 // 只有竖屏首页提供展开进度，横屏和独立详情页不需要为胶囊留白。

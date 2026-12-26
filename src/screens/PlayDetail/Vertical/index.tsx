@@ -811,8 +811,8 @@ export default memo(
       const animation = Animated.spring(queueTrackY, {
         toValue,
         velocity: delta * velocity < 0 ? 0 : velocity,
-        stiffness: 190,
-        damping: 27.6,
+        stiffness: 270,
+        damping: 32.9,
         mass: 1,
         overshootClamping: true,
         restDisplacementThreshold: 0.5,
@@ -871,8 +871,8 @@ export default memo(
         Animated.spring(internalDismissY, {
           toValue,
           velocity: delta * vy < 0 ? 0 : Math.max(-2800, Math.min(2800, vy * 1000)),
-          stiffness: 195,
-          damping: 27.9,
+          stiffness: 275,
+          damping: 33.2,
           mass: 1,
           overshootClamping: true,
           useNativeDriver: true,
@@ -923,8 +923,8 @@ export default memo(
           Animated.spring(pagerX, {
             toValue,
             velocity: delta * vx < 0 ? 0 : Math.max(-2600, Math.min(2600, vx * 1000)),
-            stiffness: 200,
-            damping: 28.3,
+            stiffness: 280,
+            damping: 33.5,
             mass: 1,
             overshootClamping: true,
             restDisplacementThreshold: 0.5,

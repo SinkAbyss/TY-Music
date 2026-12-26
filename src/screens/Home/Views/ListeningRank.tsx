@@ -1,3 +1,5 @@
+import { HomeToolbar } from '@/screens/Home/HomeToolbar'
+import { useHeaderTopInset } from '@/screens/Home/Vertical/homeOverlayBridge'
 import { useCallback, useEffect, useRef, useState, type ContextType } from 'react'
 import { ActivityIndicator, TouchableOpacity, View } from 'react-native'
 import OnlineList, { type OnlineListType } from '@/components/OnlineList'
@@ -16,6 +18,7 @@ type Period = 0 | 1
 type Status = 'loading' | 'ready' | 'rank_empty' | 'rank_login' | 'rank_error' | 'rank_denied'
 
 function RankList({ cookie, period }: { cookie: string, period: Period }) {
+  const floating = useHeaderTopInset() > 0
   const t = useI18n()
   const theme = useTheme()
   const player = usePlayerMusicInfo()
@@ -61,25 +64,28 @@ function RankList({ cookie, period }: { cookie: string, period: Period }) {
     if (list?.[index]) void playOnlineList(listId, list, index)
   }
 
+  const header = status === 'ready' ? (
+    <TouchableOpacity style={styles.action} onPress={() => play(0)}>
+      <Text color={theme['c-primary-font']}>▶  {t('play_all')} ({stats?.size})</Text>
+    </TouchableOpacity>
+  ) : status === 'loading' ? (
+    <ActivityIndicator style={styles.action} color={theme['c-primary-font']} />
+  ) : (
+    <View style={styles.notice}>
+      <Text color={theme['c-font-label']}>{t(status)}</Text>
+      {!!cookie && <TouchableOpacity style={styles.action} onPress={load}>
+        <Text color={theme['c-primary-font']}>{t('version_btn_failed')}</Text>
+      </TouchableOpacity>}
+    </View>
+  )
+
   return (
     <View style={styles.page}>
-      {status === 'ready' ? (
-        <TouchableOpacity style={styles.action} onPress={() => play(0)}>
-          <Text color={theme['c-primary-font']}>▶  {t('play_all')} ({stats?.size})</Text>
-        </TouchableOpacity>
-      ) : status === 'loading' ? (
-        <ActivityIndicator style={styles.action} color={theme['c-primary-font']} />
-      ) : (
-        <View style={styles.notice}>
-          <Text color={theme['c-font-label']}>{t(status)}</Text>
-          {!!cookie && <TouchableOpacity style={styles.action} onPress={load}>
-            <Text color={theme['c-primary-font']}>{t('version_btn_failed')}</Text>
-          </TouchableOpacity>}
-        </View>
-      )}
+      {!floating && header}
       <RankContext.Provider value={stats}>
         <OnlineList
           ref={ref}
+          ListHeaderComponent={floating ? header : undefined}
           listId={listId}
           forcePlayList
           playingId={player.id}
@@ -103,22 +109,25 @@ export default function ListeningRank() {
 
   return (
     <View style={styles.page}>
-      <View style={styles.tabs}>
-        {([1, 0] as const).map(value => (
-          <TouchableOpacity
-            key={value}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: period === value }}
-            style={[styles.tab, period === value && { borderBottomColor: theme['c-primary-font'] }]}
-            onPress={() => setPeriod(value)}
-          >
-            <Text color={period === value ? theme['c-primary-font'] : theme['c-font-label']}>
-              {t(value === 1 ? 'rank_week' : 'rank_all')}
-            </Text>
-          </TouchableOpacity>
-        ))}
-      </View>
-      <RankList key={toMD5(cookie || '') + period} cookie={cookie} period={period} />
+      <HomeToolbar bar={
+        <View style={styles.tabs}>
+          {([1, 0] as const).map(value => (
+            <TouchableOpacity
+              key={value}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: period === value }}
+              style={[styles.tab, period === value && { borderBottomColor: theme['c-primary-font'] }]}
+              onPress={() => setPeriod(value)}
+            >
+              <Text color={period === value ? theme['c-primary-font'] : theme['c-font-label']}>
+                {t(value === 1 ? 'rank_week' : 'rank_all')}
+              </Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+      }>
+        <RankList key={toMD5(cookie || '') + period} cookie={cookie} period={period} />
+      </HomeToolbar>
     </View>
   )
 }

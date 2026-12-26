@@ -1,3 +1,4 @@
+import { useHomeToolbar } from '@/screens/Home/HomeToolbar'
 import { HomeLeafContext, useHomeBack } from '@/screens/Home/HomeInteractionContext'
 import { memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Animated, AppState, FlatList, Linking, PermissionsAndroid, Platform, ScrollView, TouchableOpacity, View } from 'react-native'
@@ -25,7 +26,7 @@ import { clearPlayedList } from '@/core/player/playedList'
 import { LIST_IDS, MUSIC_TOGGLE_MODE } from '@/config/constant'
 import { HomeExpandProgressContext } from '@/screens/Home/Vertical/homeOverlayBridge'
 import { createStyle, getRowInfo, toast } from '@/utils/tools'
-import MusicListItem from '../Mylist/MusicList/ListItem'
+import MusicListItem, { ITEM_HEIGHT } from '../Mylist/MusicList/ListItem'
 import { usePlayMusicInfo } from '@/store/player/hook'
 import { type BadgeType } from '@/components/common/Badge'
 import { useI18n } from '@/lang'
@@ -37,6 +38,9 @@ const getQualityTag = (entry: LocalMusicEntry, t: ReturnType<typeof useI18n>): {
   if (['flac', 'alac', 'ape', 'wav', 'aiff', 'aif'].includes(ext)) return { type: 'sq', text: t('quality_lossless') }
   if (entry.bitrate >= 320) return { type: 'hq', text: t('quality_high_quality') }
 }
+
+const matchesLocalEntry = ({ musicInfo }: LocalMusicEntry, query: string) =>
+  matchesSong(musicInfo, query) || localFileName(musicInfo.meta.filePath).toLowerCase().includes(query)
 
 export default memo(() => {
   const theme = useTheme()
@@ -72,8 +76,9 @@ export default memo(() => {
   const [managePaths, setManagePaths] = useState(false)
   const playingRef = useRef(false)
   const [viewMode, setViewMode] = useState<LocalViewMode>('songs')
-  const [selectedGroupKey, setSelectedGroupKey] = useState<string | null>(null)
+  const [groupSelection, setGroupSelection] = useState<{ key: string, searchText: string | null } | null>(null)
   const songListRef = useRef<FlatList<LocalMusicEntry>>(null)
+  const songListHeight = useRef(0)
   const homeExpandProgress = useContext(HomeExpandProgressContext)
 
   const locateAnimStyle = useMemo(() => {
@@ -226,12 +231,12 @@ export default memo(() => {
   )
 
   const selectedGroup = useMemo(
-    () => (selectedGroupKey ? groups.find(item => item.key === selectedGroupKey) ?? null : null),
-    [groups, selectedGroupKey],
+    () => (groupSelection ? groups.find(item => item.key === groupSelection.key) ?? null : null),
+    [groups, groupSelection],
   )
 
   useEffect(() => {
-    setSelectedGroupKey(null)
+    setGroupSelection(null)
   }, [viewMode])
 
   const layers = useRef<Array<'paths' | 'group'>>([])
@@ -243,10 +248,14 @@ export default memo(() => {
     layers.current = open
   }, [managePaths, inGroup])
 
-  const { query, bar, close } = useInlineSearch(managePaths || inGroup, selectedGroup?.title)
+  const { query, bar, close, text, setText } = useInlineSearch(managePaths || inGroup, selectedGroup?.title)
+  const leaveGroup = () => {
+    setText(groupSelection?.searchText ?? null)
+    setGroupSelection(null)
+  }
   useHomeBack(managePaths || inGroup, () => {
     if (layers.current[layers.current.length - 1] === 'paths') setManagePaths(false)
-    else setSelectedGroupKey(null)
+    else leaveGroup()
   })
 
   const viewModes = useMemo<Array<{ id: LocalViewMode; label: string }>>(
@@ -276,15 +285,14 @@ export default memo(() => {
     }
   }, [])
 
-  const matchesEntry = useCallback(
-    ({ musicInfo }: LocalMusicEntry) =>
-      matchesSong(musicInfo, query) || localFileName(musicInfo.meta.filePath).toLowerCase().includes(query),
-    [query],
-  )
+  const matchesEntry = useCallback((entry: LocalMusicEntry) => matchesLocalEntry(entry, query), [query])
+  // 子组内修改或关闭搜索时，父列表仍使用进入子组前的筛选条件。
+  const groupQuery = selectedGroup ? groupSelection?.searchText?.trim().toLowerCase() : query
   const visibleGroups = useMemo(() => {
-    if (!query || selectedGroup) return groups
-    return groups.filter(group => group.title.toLowerCase().includes(query) || group.entries.some(matchesEntry))
-  }, [groups, selectedGroup, query, matchesEntry])
+    if (!groupQuery) return groups
+    return groups.filter(group => group.title.toLowerCase().includes(groupQuery)
+      || group.entries.some(entry => matchesLocalEntry(entry, groupQuery)))
+  }, [groups, groupQuery])
   const displayedEntries = useMemo(() => {
     if (query && !selectedGroup && viewMode !== 'songs') {
       return visibleGroups.flatMap(group =>
@@ -312,126 +320,134 @@ export default memo(() => {
     )
   }, [displayedEntries, selectedGroup, playEntries])
 
-  const handleLocatePlaying = useCallback(() => {
-    if (currentPlayingIndex < 0) return
-    try {
-      songListRef.current?.scrollToIndex({
-        index: currentPlayingIndex,
-        viewPosition: 0.3,
-        animated: true,
-      })
-    } catch {}
-  }, [currentPlayingIndex])
+  const { toolbarProps, contentInset } = useHomeToolbar()
+  const listPadding = { paddingTop: contentInset + 52, paddingBottom: 96 }
+  const showSongs = viewMode === 'songs' || inGroup
 
-  const showFloatingSongCapsules = viewMode === 'songs' || Boolean(selectedGroup)
+  const handleLocatePlaying = () => {
+    if (currentPlayingIndex < 0) return
+    // 键盘会缩小列表视口，只在上下悬浮控件之间的剩余空间内定位。
+    const freeSpace = songListHeight.current - listPadding.paddingTop - listPadding.paddingBottom - ITEM_HEIGHT
+    songListRef.current?.scrollToIndex({
+      index: currentPlayingIndex,
+      viewOffset: listPadding.paddingTop + Math.max(0, freeSpace) * 0.3,
+      animated: true,
+    })
+  }
 
   return <View style={styles.container}>
-    {bar}
-    <View style={[styles.modeBar, { borderBottomColor: theme['c-border-background'] }]}>
-      {viewModes.map(mode => {
-        const selected = viewMode === mode.id
-        return (
-          <TouchableOpacity
-            key={mode.id}
-            activeOpacity={0.75}
-            style={[
-              styles.modeBtn,
-              selected ? { borderBottomColor: theme['c-primary-font'], borderBottomWidth: 2 } : null,
-            ]}
-            onPress={() => setViewMode(mode.id)}
-          >
-            <Text
-              size={13}
-              color={selected ? theme['c-primary-font'] : theme['c-font-label']}
-              style={selected ? styles.modeActiveText : undefined}
-            >
-              {mode.label}
-            </Text>
-          </TouchableOpacity>
-        )
-      })}
-    </View>
-    {managePaths && <ScrollView style={styles.paths}>
-      {paths.map(path => <View key={path} style={styles.pathRow}>
-        <Text selectable size={12} style={styles.pathText}>{path === defaultPath ? '下载目录：' : ''}{path}</Text>
-        {path !== defaultPath && <Button onPress={() => updateSetting({ 'localMusic.paths': JSON.stringify(extraPaths.filter(item => item !== path)) })}>移出扫描</Button>}
-      </View>)}
-      <Button onPress={addPath}>添加目录</Button>
-      <Text size={12} style={styles.hint}>包含子目录；移出扫描仅修改列表，不会删除文件。</Text>
-    </ScrollView>}
-    {!!errors.length && <View style={styles.errorBox}>
-      <Text size={12} color={theme['c-600']} numberOfLines={3}>
-        {errors.length} 个目录无法读取，请检查路径或存储权限：{errors.join('；')}
-      </Text>
-      {(permissionState !== 'granted' && errors.some(p => !p.startsWith('content://'))) ||
-      errors.some(p => p.startsWith('content://')) ? (
-        <View style={styles.errorActions}>
-          {permissionState === 'denied' && errors.some(p => !p.startsWith('content://')) ? (
-            <Button disabled={loading} onPress={() => { void scan(true) }}>授予存储权限</Button>
-          ) : null}
-          {permissionState === 'never_ask_again' && errors.some(p => !p.startsWith('content://')) ? (
-            <Button onPress={() => { void Linking.openSettings() }}>前往系统设置开启权限</Button>
-          ) : null}
-          {errors.some(p => p.startsWith('content://')) ? (
-            <Button onPress={() => setManagePaths(true)}>重新授权目录</Button>
-          ) : null}
-        </View>
-      ) : null}
-    </View>}
-    {/* 分组返回栏位于悬浮胶囊舞台上方，避免被顶部悬浮毛玻璃胶囊遮挡 */}
-    {selectedGroup ? (
-      <TouchableOpacity
-        activeOpacity={0.75}
-        style={[styles.groupHeader, { borderBottomColor: theme['c-border-background'] }]}
-        onPress={() => setSelectedGroupKey(null)}
-      >
-        <SvgIcon name="back-arrow" size={18} color={theme['c-primary-font']} />
-        <Text size={14} color={theme['c-primary-font']} style={styles.groupHeaderTitle} numberOfLines={1}>
-          {selectedGroup.title} ({selectedGroup.count})
-        </Text>
-      </TouchableOpacity>
-    ) : null}
-    <View style={styles.listStage}>
-      {viewMode !== 'songs' && !selectedGroup ? (
-        <FlatList
-          data={visibleGroups}
-          keyboardShouldPersistTaps="handled"
-          keyExtractor={item => item.key}
-          refreshing={loading}
-          onRefresh={() => { void scan(true) }}
-          contentContainerStyle={styles.listContentWithTopCapsules}
-          ListEmptyComponent={<Text style={styles.empty}>{query ? t('search_no_matches') : loading ? '正在扫描本地音乐…' : '暂无本地音乐，可在管理目录中添加音乐文件夹'}</Text>}
-          renderItem={({ item }) => (
+    <View {...toolbarProps}>
+      {bar}
+      <View style={[styles.modeBar, { borderBottomColor: theme['c-border-background'] }]}>
+        {viewModes.map(mode => {
+          const selected = viewMode === mode.id
+          return (
             <TouchableOpacity
+              key={mode.id}
               activeOpacity={0.75}
-              style={[styles.groupRow, { borderBottomColor: theme['c-border-background'] }]}
-              onPress={() => {
-                if (query && !item.entries.some(matchesEntry)) close()
-                setSelectedGroupKey(item.key)
-              }}
+              style={[
+                styles.modeBtn,
+                selected ? { borderBottomColor: theme['c-primary-font'], borderBottomWidth: 2 } : null,
+              ]}
+              onPress={() => setViewMode(mode.id)}
             >
-              {item.pic ? (
-                <Image url={item.pic} style={styles.groupCover} />
-              ) : (
-                <View style={[styles.groupIconWrap, { backgroundColor: theme['c-button-background'] }]}>
-                  <SvgIcon
-                    name={viewMode === 'folders' ? 'folder' : viewMode === 'artists' ? 'artist' : 'album-disc'}
-                    size={20}
-                    color={theme['c-primary-font']}
-                  />
-                </View>
-              )}
-              <View style={styles.groupInfo}>
-                <Text size={15} numberOfLines={1}>{item.title}</Text>
-                <Text size={12} color={theme['c-font-label']} numberOfLines={1}>
-                  {item.subtitle ? `${item.count} 首 · ${item.subtitle}` : `${item.count} 首`}
-                </Text>
-              </View>
-              <SvgIcon name="chevron-right" size={16} color={theme['c-font-label']} />
+              <Text
+                size={13}
+                color={selected ? theme['c-primary-font'] : theme['c-font-label']}
+                style={selected ? styles.modeActiveText : undefined}
+              >
+                {mode.label}
+              </Text>
             </TouchableOpacity>
-          )}
-        />
-      ) : (
+          )
+        })}
+      </View>
+      {managePaths && <ScrollView style={styles.paths}>
+        {paths.map(path => <View key={path} style={styles.pathRow}>
+          <Text selectable size={12} style={styles.pathText}>{path === defaultPath ? '下载目录：' : ''}{path}</Text>
+          {path !== defaultPath && <Button onPress={() => updateSetting({ 'localMusic.paths': JSON.stringify(extraPaths.filter(item => item !== path)) })}>移出扫描</Button>}
+        </View>)}
+        <Button onPress={addPath}>添加目录</Button>
+        <Text size={12} style={styles.hint}>包含子目录；移出扫描仅修改列表，不会删除文件。</Text>
+      </ScrollView>}
+      {!!errors.length && <View style={styles.errorBox}>
+        <Text size={12} color={theme['c-600']} numberOfLines={3}>
+          {errors.length} 个目录无法读取，请检查路径或存储权限：{errors.join('；')}
+        </Text>
+        {(permissionState !== 'granted' && errors.some(p => !p.startsWith('content://'))) ||
+        errors.some(p => p.startsWith('content://')) ? (
+          <View style={styles.errorActions}>
+            {permissionState === 'denied' && errors.some(p => !p.startsWith('content://')) ? (
+              <Button disabled={loading} onPress={() => { void scan(true) }}>授予存储权限</Button>
+            ) : null}
+            {permissionState === 'never_ask_again' && errors.some(p => !p.startsWith('content://')) ? (
+              <Button onPress={() => { void Linking.openSettings() }}>前往系统设置开启权限</Button>
+            ) : null}
+            {errors.some(p => p.startsWith('content://')) ? (
+              <Button onPress={() => setManagePaths(true)}>重新授权目录</Button>
+            ) : null}
+          </View>
+        ) : null}
+      </View>}
+      {/* 分组返回栏位于悬浮胶囊舞台上方，避免被顶部悬浮毛玻璃胶囊遮挡 */}
+      {selectedGroup ? (
+        <TouchableOpacity
+          activeOpacity={0.75}
+          style={[styles.groupHeader, { borderBottomColor: theme['c-border-background'] }]}
+          onPress={leaveGroup}
+        >
+          <SvgIcon name="back-arrow" size={18} color={theme['c-primary-font']} />
+          <Text size={14} color={theme['c-primary-font']} style={styles.groupHeaderTitle} numberOfLines={1}>
+            {selectedGroup.title} ({selectedGroup.count})
+          </Text>
+        </TouchableOpacity>
+      ) : null}
+    </View>
+    <View style={styles.listStage}>
+      {viewMode !== 'songs' && (
+        <View style={{ flex: 1, display: selectedGroup ? 'none' : 'flex' }}>
+          <FlatList
+            data={visibleGroups}
+            keyboardShouldPersistTaps="handled"
+            keyExtractor={item => item.key}
+            refreshing={loading}
+            onRefresh={() => { void scan(true) }}
+            contentContainerStyle={listPadding}
+            progressViewOffset={listPadding.paddingTop}
+            ListEmptyComponent={<Text style={styles.empty}>{query ? t('search_no_matches') : loading ? '正在扫描本地音乐…' : '暂无本地音乐，可在管理目录中添加音乐文件夹'}</Text>}
+            renderItem={({ item }) => (
+              <TouchableOpacity
+                activeOpacity={0.75}
+                style={[styles.groupRow, { borderBottomColor: theme['c-border-background'] }]}
+                onPress={() => {
+                  if (query && !item.entries.some(matchesEntry)) close()
+                  setGroupSelection({ key: item.key, searchText: text })
+                }}
+              >
+                {item.pic ? (
+                  <Image url={item.pic} style={styles.groupCover} />
+                ) : (
+                  <View style={[styles.groupIconWrap, { backgroundColor: theme['c-button-background'] }]}>
+                    <SvgIcon
+                      name={viewMode === 'folders' ? 'folder' : viewMode === 'artists' ? 'artist' : 'album-disc'}
+                      size={20}
+                      color={theme['c-primary-font']}
+                    />
+                  </View>
+                )}
+                <View style={styles.groupInfo}>
+                  <Text size={15} numberOfLines={1}>{item.title}</Text>
+                  <Text size={12} color={theme['c-font-label']} numberOfLines={1}>
+                    {item.subtitle ? `${item.count} 首 · ${item.subtitle}` : `${item.count} 首`}
+                  </Text>
+                </View>
+                <SvgIcon name="chevron-right" size={16} color={theme['c-font-label']} />
+              </TouchableOpacity>
+            )}
+          />
+        </View>
+      )}
+      {showSongs && (
         <FlatList
           ref={songListRef}
           data={displayedEntries}
@@ -439,8 +455,12 @@ export default memo(() => {
           keyExtractor={entry => entry.musicInfo.id}
           refreshing={loading}
           onRefresh={() => { void scan(true) }}
-          contentContainerStyle={styles.listContentWithTopCapsules}
-          onScrollToIndexFailed={() => {}}
+          contentContainerStyle={listPadding}
+          progressViewOffset={listPadding.paddingTop}
+          onLayout={event => { songListHeight.current = event.nativeEvent.layout.height }}
+          getItemLayout={(_, index) => ({
+            index, length: ITEM_HEIGHT, offset: listPadding.paddingTop + index * ITEM_HEIGHT,
+          })}
           ListEmptyComponent={<Text style={styles.empty}>{query ? t('search_no_matches') : loading ? '正在扫描本地音乐…' : '暂无本地音乐，可在管理目录中添加音乐文件夹'}</Text>}
           renderItem={({ item, index }) => <MusicListItem
             item={item.musicInfo} index={index}
@@ -454,7 +474,7 @@ export default memo(() => {
       )}
 
       {/* 列表顶部悬浮实时毛玻璃操作胶囊：滚动列表从胶囊下方虚化穿过 */}
-      <View pointerEvents="box-none" style={styles.floatingCapsuleBar}>
+      <View pointerEvents="box-none" style={[styles.floatingCapsuleBar, { top: contentInset + 8 }]}>
         <TouchableOpacity
           activeOpacity={0.78}
           disabled={!displayedEntries.length}
@@ -503,7 +523,7 @@ export default memo(() => {
       </View>
 
       {/* 右下定位当前播放悬浮毛玻璃圆钮（随播放页展开柔和淡出） */}
-      {showFloatingSongCapsules && currentPlayingIndex >= 0 ? (
+      {showSongs && currentPlayingIndex >= 0 ? (
         <Animated.View style={[styles.locateBtnWrap, locateAnimStyle]}>
           <TouchableOpacity
             activeOpacity={0.8}
@@ -525,10 +545,8 @@ export default memo(() => {
 const styles = createStyle({
   container: { flex: 1 },
   listStage: { flex: 1, position: 'relative' },
-  listContentWithTopCapsules: { paddingTop: 52, paddingBottom: 96 },
   floatingCapsuleBar: {
     position: 'absolute',
-    top: 8,
     left: 14,
     right: 14,
     flexDirection: 'row',

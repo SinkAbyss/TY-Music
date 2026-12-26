@@ -1,3 +1,4 @@
+import { HomeToolbar } from '@/screens/Home/HomeToolbar'
 import { useEffect, useRef } from 'react'
 import { View } from 'react-native'
 import { createStyle } from '@/utils/tools'
@@ -133,8 +134,9 @@ export default () => {
       style={{ elevation: 1 }}
     >
       <View style={styles.container}>
-        <HeaderBar ref={headerBarRef} onShowBound={onShowBound} onSourceChange={onSourceChange} />
-        <MusicList ref={musicListRef} />
+        <HomeToolbar bar={<HeaderBar ref={headerBarRef} onShowBound={onShowBound} onSourceChange={onSourceChange} />}>
+          <MusicList ref={musicListRef} />
+        </HomeToolbar>
       </View>
     </DrawerLayoutFixed>
     // <View style={styles.container}>

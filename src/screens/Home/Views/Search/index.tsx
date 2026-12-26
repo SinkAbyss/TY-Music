@@ -1,6 +1,8 @@
+import { HomeTopInsetContext } from '@/screens/Home/Vertical/homeOverlayBridge'
+import { useHomeToolbar } from '@/screens/Home/HomeToolbar'
 import { useHomeBack } from '@/screens/Home/HomeInteractionContext'
 import { useRef, useEffect, useState, useCallback } from 'react'
-import { type LayoutChangeEvent, View } from 'react-native'
+import { type LayoutChangeEvent, StyleSheet, View } from 'react-native'
 import HeaderBar, { type HeaderBarProps, type HeaderBarType } from './HeaderBar'
 import commonState from '@/store/common/state'
 import searchState, { type SearchType } from '@/store/search/state'
@@ -27,22 +29,10 @@ export default ({ neteaseOnly }: { neteaseOnly: boolean }) => {
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const tipSearchTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const [selectedList, setSelectedList] = useState<ListInfoItem | null>(null)
-  const hasOpenedDetailRef = useRef(false)
-
-  const [headerKey, setHeaderKey] = useState(Date.now())
+  const { toolbarProps, contentInset } = useHomeToolbar()
 
   const closeDetail = useCallback(() => setSelectedList(null), [])
   useHomeBack(Boolean(selectedList), closeDetail)
-
-  useEffect(() => {
-    if (selectedList) {
-      hasOpenedDetailRef.current = true
-      return
-    }
-    if (!hasOpenedDetailRef.current) return
-    hasOpenedDetailRef.current = false
-    setHeaderKey(Date.now())
-  }, [selectedList])
 
   const handleHideTipList = useCallback(() => {
     if (timeoutRef.current) {
@@ -114,7 +104,7 @@ export default ({ neteaseOnly }: { neteaseOnly: boolean }) => {
       active = false
       global.app_event.off('searchTypeChanged', handleTypeChange)
     }
-  }, [headerKey, neteaseOnly])
+  }, [neteaseOnly])
 
   const handleLayout = (e: LayoutChangeEvent) => {
     layoutHeightRef.current = e.nativeEvent.layout.height
@@ -147,36 +137,41 @@ export default ({ neteaseOnly }: { neteaseOnly: boolean }) => {
   }
 
   const handleOpenDetail = useCallback((item: ListInfoItem) => {
+    headerBarRef.current?.blur()
+    handleHideTipList()
     setSelectedList(item)
-  }, [])
+  }, [handleHideTipList])
 
   return (
     <View style={styles.container}>
-      { !selectedList && (
-        <HeaderBar
-          key={headerKey}
-          neteaseOnly={neteaseOnly}
-          ref={headerBarRef}
-          onSourceChange={handleSourceChange}
-          onTipSearch={handleTipSearch}
-          onSearch={handleSearch}
-          onHideTipList={handleHideTipList}
-          onShowTipList={handleShowTipList}
-        />
-      )}
-      <View style={styles.content} onLayout={handleLayout}>
-        { selectedList
-          ? <SonglistDetail
-            info={selectedList} onBack={closeDetail} initialScrollToInfo={null}
+      <View style={[styles.content, selectedList && { opacity: 0 }]} pointerEvents={selectedList ? 'none' : 'auto'}>
+        <View {...toolbarProps}>
+          <HeaderBar
+            neteaseOnly={neteaseOnly}
+            ref={headerBarRef}
+            onSourceChange={handleSourceChange}
+            onTipSearch={handleTipSearch}
+            onSearch={handleSearch}
+            onHideTipList={handleHideTipList}
+            onShowTipList={handleShowTipList}
           />
-          : (
-            <>
-              {!neteaseOnly && <TipList ref={searchTipListRef} onSearch={handleSearch} />}
-              <List ref={listRef} onSearch={handleSearch} onOpenDetail={handleOpenDetail} />
-            </>
-          )
-        }
+        </View>
+        <View style={styles.content}>
+          <HomeTopInsetContext.Provider value={contentInset}>
+            <List ref={listRef} onSearch={handleSearch} onOpenDetail={handleOpenDetail} />
+          </HomeTopInsetContext.Provider>
+          {!neteaseOnly && (
+            <View pointerEvents="box-none" style={[StyleSheet.absoluteFill, { top: contentInset }]} onLayout={handleLayout}>
+              <TipList ref={searchTipListRef} onSearch={handleSearch} />
+            </View>
+          )}
+        </View>
       </View>
+      {selectedList && (
+        <View style={StyleSheet.absoluteFill}>
+          <SonglistDetail info={selectedList} onBack={closeDetail} initialScrollToInfo={null} />
+        </View>
+      )}
     </View>
   )
 }

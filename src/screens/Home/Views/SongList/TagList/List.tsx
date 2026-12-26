@@ -1,4 +1,4 @@
-import { useMiniPlayerInset } from '@/screens/Home/Vertical/homeOverlayBridge'
+import { useHeaderTopInset, useMiniPlayerInset } from '@/screens/Home/Vertical/homeOverlayBridge'
 import { useEffect, useState, useRef, forwardRef, useImperativeHandle } from 'react'
 import { View, ScrollView } from 'react-native'
 
@@ -20,6 +20,7 @@ export interface ListType {
 
 export default forwardRef<ListType, ListProps>(({ onTagChange }, ref) => {
   // const theme = useTheme()
+  const paddingTop = useHeaderTopInset()
   const paddingBottom = useMiniPlayerInset()
   const [activeId, setActiveId] = useState('')
   const [list, setList] = useState<TagInfo['tags']>([])
@@ -75,7 +76,7 @@ export default forwardRef<ListType, ListProps>(({ onTagChange }, ref) => {
   return (
     <ScrollView
       style={{ flexShrink: 1, flexGrow: 0 }}
-      contentContainerStyle={{ paddingBottom }}
+      contentContainerStyle={{ paddingTop, paddingBottom }}
       keyboardShouldPersistTaps="always"
     >
       <View style={styles.tagContainer} onStartShouldSetResponder={() => true}>
