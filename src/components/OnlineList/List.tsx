@@ -5,6 +5,7 @@ import ListItem, { ITEM_HEIGHT } from './ListItem'
 import { createStyle, getRowInfo, type RowInfoType } from '@/utils/tools'
 import type { Position } from './ListMenu'
 import type { SelectMode } from './MultipleModeBar'
+import { usePlayerMusicInfo } from '@/store/player/hook'
 import { useTheme } from '@/store/theme/hook'
 import settingState from '@/store/setting/state'
 import { MULTI_SELECT_BAR_HEIGHT } from './MultipleModeBar'
@@ -70,6 +71,7 @@ const List = forwardRef<ListType, ListProps>(
     },
     ref,
   ) => {
+    const currentTrack = usePlayerMusicInfo()
     const paddingTop = useHeaderTopInset()
     const [headerHeight, setHeaderHeight] = useState(0)
     const miniPlayerInset = useMiniPlayerInset()
@@ -241,7 +243,7 @@ const List = forwardRef<ListType, ListProps>(
         onLongPress={handleLongPress}
         onShowMenu={onShowMenu}
         selectedList={selectedList}
-        playingId={playingId}
+        playingId={playingId === undefined ? currentTrack.id : playingId}
         rowInfo={rowInfo.current}
         isShowAlbumName={isShowAlbumName}
         isShowInterval={isShowInterval}

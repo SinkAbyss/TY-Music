@@ -1,5 +1,5 @@
 import { StyleSheet, TouchableOpacity, View } from 'react-native'
-import { Icon } from '@/components/common/Icon'
+import { SvgIcon } from '@/components/common/SvgIcon'
 import { useTheme } from '@/store/theme/hook'
 // import { useIsPlay } from '@/store/player/hook'
 import { playNext, playPrev, togglePlay } from '@/core/player/player'
@@ -22,7 +22,7 @@ const PrevBtn = ({ size }: { size: number }) => {
       activeOpacity={0.5}
       onPress={handlePlayPrev}
     >
-      <Icon name="prevMusic" color={theme['c-button-font']} rawSize={size * 0.7} />
+      <SvgIcon name="skip-prev" color={theme['c-font']} rawSize={size * 0.7} />
     </TouchableOpacity>
   )
 }
@@ -37,7 +37,7 @@ const NextBtn = ({ size }: { size: number }) => {
       activeOpacity={0.5}
       onPress={handlePlayNext}
     >
-      <Icon name="nextMusic" color={theme['c-button-font']} rawSize={size * 0.7} />
+      <SvgIcon name="skip-next" color={theme['c-font']} rawSize={size * 0.7} />
     </TouchableOpacity>
   )
 }
@@ -51,7 +51,7 @@ const TogglePlayBtn = ({ size }: { size: number }) => {
       activeOpacity={0.5}
       onPress={togglePlay}
     >
-      <Icon name={isPlay ? 'pause' : 'play'} color={theme['c-button-font']} rawSize={size * 0.7} />
+      <SvgIcon name={isPlay ? 'pause-solid' : 'play-solid'} color={theme['c-font']} rawSize={size * 0.94} />
     </TouchableOpacity>
   )
 }

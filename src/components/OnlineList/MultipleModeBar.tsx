@@ -4,14 +4,13 @@ import { Animated, View, TouchableOpacity } from 'react-native'
 
 import Text from '@/components/common/Text'
 import Button from '@/components/common/Button'
-import { useTheme } from '@/store/theme/hook'
+import { useCardSurface, useTheme } from '@/store/theme/hook'
 import { createStyle } from '@/utils/tools'
-import { BorderWidths } from '@/theme'
 import { scaleSizeH } from '@/utils/pixelRatio'
 
 export type SelectMode = 'single' | 'range'
 
-export const MULTI_SELECT_BAR_HEIGHT = scaleSizeH(40)
+export const MULTI_SELECT_BAR_HEIGHT = scaleSizeH(52)
 
 export interface MultipleModeBarProps {
   onSwitchMode: (mode: SelectMode) => void
@@ -36,6 +35,7 @@ export default forwardRef<MultipleModeBarType, MultipleModeBarProps>(
     const [selectMode, setSelectMode] = useState<SelectMode>('single')
     const [isSelectAll, setIsSelectAll] = useState(false)
     const theme = useTheme()
+    const surface = useCardSurface()
     const bottom = useMiniPlayerInset()
 
     useImperativeHandle(ref, () => ({
@@ -62,7 +62,7 @@ export default forwardRef<MultipleModeBarType, MultipleModeBarProps>(
 
         Animated.parallel([
           Animated.timing(animFade, {
-            toValue: 0.92,
+            toValue: 1,
             duration: 200,
             useNativeDriver: true,
           }),
@@ -102,12 +102,12 @@ export default forwardRef<MultipleModeBarType, MultipleModeBarProps>(
         ...styles.container,
         bottom,
         height: MULTI_SELECT_BAR_HEIGHT,
-        // backgroundColor: theme['c-content-background'],
-        borderBottomColor: theme['c-border-background'],
+        backgroundColor: surface,
+        borderColor: theme['c-border-background'],
         opacity: animFade, // Bind opacity to animated value
         transform: [{ translateY: animTranslateY }],
       }),
-      [animFade, animTranslateY, theme, bottom]
+      [animFade, animTranslateY, theme, surface, bottom]
     )
 
     const handleSelectAll = useCallback(() => {
@@ -127,10 +127,10 @@ export default forwardRef<MultipleModeBarType, MultipleModeBarProps>(
               style={{
                 ...styles.btn,
                 backgroundColor:
-                  selectMode == 'single' ? theme['c-button-background'] : 'rgba(0,0,0,0)',
+                  selectMode == 'single' ? theme['c-button-background-selected'] : 'rgba(0,0,0,0)',
               }}
             >
-              <Text color={theme['c-button-font']}>{global.i18n.t('list_select_single')}</Text>
+              <Text size={13} numberOfLines={1} adjustsFontSizeToFit color={theme['c-button-font']}>{global.i18n.t('list_select_single')}</Text>
             </Button>
             <Button
               onPress={() => {
@@ -139,24 +139,24 @@ export default forwardRef<MultipleModeBarType, MultipleModeBarProps>(
               style={{
                 ...styles.btn,
                 backgroundColor:
-                  selectMode == 'range' ? theme['c-button-background'] : 'rgba(0,0,0,0)',
+                  selectMode == 'range' ? theme['c-button-background-selected'] : 'rgba(0,0,0,0)',
               }}
             >
-              <Text color={theme['c-button-font']}>{global.i18n.t('list_select_range')}</Text>
+              <Text size={13} numberOfLines={1} adjustsFontSizeToFit color={theme['c-button-font']}>{global.i18n.t('list_select_range')}</Text>
             </Button>
           </View>
 
           <TouchableOpacity onPress={onDownload} style={styles.btn}>
-            <Text color={theme['c-button-font']}>{global.i18n.t('download')}</Text>
+            <Text size={13} numberOfLines={1} adjustsFontSizeToFit color={theme['c-button-font']}>{global.i18n.t('download')}</Text>
           </TouchableOpacity>
 
           <TouchableOpacity onPress={handleSelectAll} style={styles.btn}>
-            <Text color={theme['c-button-font']}>
+            <Text size={13} numberOfLines={1} adjustsFontSizeToFit color={theme['c-button-font']}>
               {global.i18n.t(isSelectAll ? 'list_select_unall' : 'list_select_all')}
             </Text>
           </TouchableOpacity>
           <TouchableOpacity onPress={onExitSelectMode} style={styles.btn}>
-            <Text color={theme['c-button-font']}>{global.i18n.t('list_select_cancel')}</Text>
+            <Text size={13} numberOfLines={1} adjustsFontSizeToFit color={theme['c-button-font']}>{global.i18n.t('list_select_cancel')}</Text>
           </TouchableOpacity>
         </Animated.View>
       )
@@ -177,23 +177,22 @@ export default forwardRef<MultipleModeBarType, MultipleModeBarProps>(
 
 const styles = createStyle({
   container: {
-    flex: 1,
     position: 'absolute',
-    left: 0,
-    width: '100%',
-    // height: 40,
+    left: 8,
+    right: 8,
     flexDirection: 'row',
-    borderBottomWidth: BorderWidths.normal,
+    alignItems: 'stretch',
+    padding: 4,
+    borderRadius: 18,
+    borderWidth: 1,
+    elevation: 3,
   },
-  switchBtn: {
-    flexDirection: 'row',
-    flex: 1,
-  },
+  switchBtn: { flexDirection: 'row', flex: 2 },
   btn: {
-    // flex: 1,
-    paddingLeft: 18,
-    paddingRight: 18,
+    flex: 1,
+    borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
+    overflow: 'hidden',
   },
 })

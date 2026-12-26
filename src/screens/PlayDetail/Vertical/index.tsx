@@ -40,7 +40,6 @@ import { isOneDriveMusicInfo } from '@/core/oneDrive/utils'
 import { LIST_IDS, NAV_SHEAR_NATIVE_IDS } from '@/config/constant'
 import { createStyle, toast } from '@/utils/tools'
 import Text from '@/components/common/Text'
-import { Icon } from '@/components/common/Icon'
 import { SvgIcon } from '@/components/common/SvgIcon'
 import ProgressBar from '@/components/player/ProgressBar'
 import DesktopLyricEnable, { type DesktopLyricEnableType } from '@/components/DesktopLyricEnable'
@@ -191,19 +190,15 @@ const CoverPlayerControls = memo(
     componentId,
     musicInfo,
     onOpenQueue,
-    onShowMenu,
     onScrubStateChange,
     onRunShortcut,
-    moreBtnRef,
   }: {
     buffered: number
     componentId: string
     musicInfo: LX.Music.MusicInfo | null
     onOpenQueue: () => void
-    onShowMenu: () => void
     onScrubStateChange: (dragging: boolean) => void
     onRunShortcut: (id: PlayDetailShortcutId) => void
-    moreBtnRef: React.RefObject<TouchableOpacity>
   }) => {
     const t = useI18n()
     const palette = usePlayDetailPalette()
@@ -297,7 +292,7 @@ const CoverPlayerControls = memo(
 
     return (
       <View style={styles.coverControls} nativeID={NAV_SHEAR_NATIVE_IDS.playDetail_player}>
-        {/* ① 歌曲信息 + 红心/本地星标 + ⋮ + 极细进度条 */}
+        {/* ① 歌曲信息 + 红心/本地星标 + 极细进度条 */}
         <View style={styles.metaAndProgress}>
           <View style={styles.trackMetaRow}>
             <View style={styles.trackMetaLeft}>
@@ -345,16 +340,6 @@ const CoverPlayerControls = memo(
                   />
                 </TouchableOpacity>
               ) : null}
-              {musicInfo ? (
-                <TouchableOpacity
-                  ref={moreBtnRef}
-                  activeOpacity={0.72}
-                  style={styles.metaIconBtn}
-                  onPress={onShowMenu}
-                >
-                  <SvgIcon name="dots-vertical" size={20} color={palette.textSecondary} />
-                </TouchableOpacity>
-              ) : null}
             </View>
           </View>
 
@@ -394,7 +379,7 @@ const CoverPlayerControls = memo(
               void playPrev()
             }}
           >
-            <SvgIcon name="skip-prev" size={29} color={palette.textPrimary} />
+            <SvgIcon name="skip-prev" size={32} color={palette.textPrimary} />
           </TouchableOpacity>
           <TouchableOpacity
             activeOpacity={0.75}
@@ -403,7 +388,7 @@ const CoverPlayerControls = memo(
           >
             <SvgIcon
               name={isPlay ? 'pause-solid' : 'play-solid'}
-              size={44}
+              size={48}
               color={palette.textPrimary}
             />
           </TouchableOpacity>
@@ -414,13 +399,13 @@ const CoverPlayerControls = memo(
               void playNext()
             }}
           >
-            <SvgIcon name="skip-next" size={29} color={palette.textPrimary} />
+            <SvgIcon name="skip-next" size={32} color={palette.textPrimary} />
           </TouchableOpacity>
         </View>
 
         {/* ③ 底排可自定义快捷工具栏（0–5 项；0 项时不占位隐藏） */}
         {visibleShortcuts.length > 0 ? (
-          <View style={styles.shortcutRow}>
+          <View style={[styles.shortcutRow, { borderRadius: 20, backgroundColor: palette.surfaceGlass }]}>
             {visibleShortcuts.map(id => {
               const meta = getShortcutMeta(id)
               if (!meta) return null
@@ -441,15 +426,7 @@ const CoverPlayerControls = memo(
                     }
                   }}
                 >
-                  {id === 'mode' ? (
-                    playModeIcon.startsWith('svg:') ? (
-                      <SvgIcon name={playModeIcon.slice(4)} size={20} color={iconColor} />
-                    ) : (
-                      <Icon name={playModeIcon} size={19} color={iconColor} />
-                    )
-                  ) : (
-                    <SvgIcon name={meta.icon} size={20} color={iconColor} />
-                  )}
+                  <SvgIcon name={id === 'mode' ? playModeIcon : meta.icon} size={22} color={iconColor} />
                 </TouchableOpacity>
               )
             })}
@@ -518,6 +495,7 @@ const PlayDetailStage = memo(
     onRunShortcut,
     moreBtnRef,
   }: StageInternalProps) => {
+    const t = useI18n()
     const palette = usePlayDetailPalette()
     const statusBarHeight = useStatusbarHeight()
     const queueVisible = queuePhase !== 'hidden'
@@ -585,7 +563,7 @@ const PlayDetailStage = memo(
             style={[styles.vScreen, { width: safeWidth, height: safeHeight }]}
             {...rootPanHandlers}
           >
-            {/* 极简顶栏：固定高度对齐 coverGeometry，封面页仅保留左上 ⌄ */}
+            {/* 极简顶栏：固定高度对齐 coverGeometry，封面页左右分别为收起和更多操作 */}
             <Animated.View
               style={[
                 styles.topBar,
@@ -599,7 +577,9 @@ const PlayDetailStage = memo(
             >
               <TouchableOpacity
                 activeOpacity={0.7}
-                style={styles.topBtn}
+                style={[styles.topBtn, { backgroundColor: palette.surfaceGlass }]}
+                accessibilityRole="button"
+                accessibilityLabel={t('close')}
                 onPress={() => onDismiss(true)}
               >
                 <SvgIcon name="chevron-down" size={23} color={palette.textPrimary} />
@@ -626,10 +606,21 @@ const PlayDetailStage = memo(
               {pageIndex !== PAGE_COVER ? (
                 <TouchableOpacity
                   activeOpacity={0.7}
-                  style={styles.topBtn}
+                  style={[styles.topBtn, { backgroundColor: palette.surfaceGlass }]}
                   onPress={onOpenSetting}
                 >
                   <SvgIcon name="sliders" size={19} color={palette.textPrimary} />
+                </TouchableOpacity>
+              ) : musicInfo ? (
+                <TouchableOpacity
+                  ref={moreBtnRef}
+                  activeOpacity={0.72}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('song_more')}
+                  style={[styles.topBtn, { backgroundColor: palette.surfaceGlass }]}
+                  onPress={onShowMenu}
+                >
+                  <SvgIcon name="dots-vertical" size={23} color={palette.textPrimary} />
                 </TouchableOpacity>
               ) : (
                 <View style={styles.topBtn} />
@@ -673,10 +664,8 @@ const PlayDetailStage = memo(
                       componentId={componentId}
                       musicInfo={musicInfo}
                       onOpenQueue={onOpenQueue}
-                      onShowMenu={onShowMenu}
                       onScrubStateChange={onScrubStateChange}
                       onRunShortcut={onRunShortcut}
-                      moreBtnRef={moreBtnRef}
                     />
                   </Animated.View>
                 </View>

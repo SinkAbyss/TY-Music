@@ -55,10 +55,8 @@ export default forwardRef<BlankViewType, BlankViewProps>(({ onSearch }, ref) => 
     isShowHotSearch || isShowHistorySearch ? (
       <ScrollView contentContainerStyle={{ paddingTop, paddingBottom }}>
         <View style={styles.content}>
-          {/*{isShowHotSearch ? <HotSearch ref={hotSearchRef} onSearch={onSearch} /> : null}*/}
-          {/*{isShowHistorySearch ? (*/}
-            <HistorySearch ref={historySearchRef} onSearch={onSearch} />
-          {/*) : null}*/}
+          {isShowHistorySearch && <HistorySearch ref={historySearchRef} onSearch={onSearch} />}
+          {isShowHotSearch && <HotSearch ref={hotSearchRef} onSearch={onSearch} />}
         </View>
       </ScrollView>
     ) : (
@@ -73,7 +71,8 @@ export default forwardRef<BlankViewType, BlankViewProps>(({ onSearch }, ref) => 
 
 const styles = createStyle({
   content: {
-    // paddingTop: 15,
+    paddingTop: 8,
+    gap: 14,
     paddingBottom: 15,
     paddingLeft: 15,
     paddingRight: 15,

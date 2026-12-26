@@ -86,14 +86,14 @@ export default memo(({ componentId, isHome = false }: { componentId: string; isH
           <TouchableOpacity style={styles.left} onPress={handleNavigate} onLongPress={handleLongPress} activeOpacity={0.8}>
             <Pic isHome={isHome} />
             <View style={styles.center}>
-              <Title isHome={isHome} />
+              <Title />
               <PlayInfo isHome={isHome} />
             </View>
           </TouchableOpacity>
           <View style={styles.right}>
             <ControlBtn />
             <TouchableOpacity style={styles.menuBtn} onPress={handleShowPlaylist}>
-              <SvgIcon name="queue-list" color={theme['c-button-font']} size={20} />
+              <SvgIcon name="queue-list" color={theme['c-font-label']} size={20} />
             </TouchableOpacity>
           </View>
         </FrostedGlass>
@@ -133,9 +133,9 @@ const styles = createStyle({
     alignItems: 'center',
   },
   center: {
-    flexDirection: 'column',
-    flexGrow: 1,
-    flexShrink: 1,
+    justifyContent: 'center',
+    flex: 1,
+    gap: 2,
     paddingLeft: 10,
     height: '100%',
   },
@@ -144,12 +144,11 @@ const styles = createStyle({
     alignItems: 'center',
     flexGrow: 0,
     flexShrink: 0,
-    paddingLeft: 5,
-    paddingRight: 5,
+    paddingHorizontal: 4,
   },
   menuBtn: {
-    width: 46,
-    height: 46,
+    width: 40,
+    height: 42,
     justifyContent: 'center',
     alignItems: 'center',
   },

@@ -1,6 +1,5 @@
 import { memo, useRef, useCallback, useMemo } from 'react'
 import { View, StyleSheet, TouchableOpacity, ScrollView } from 'react-native'
-import { Icon } from '@/components/common/Icon'
 import { pop, navigations } from '@/navigation'
 import { useTheme } from '@/store/theme/hook'
 import { usePlayMusicInfo } from '@/store/player/hook'
@@ -105,10 +104,10 @@ export default memo(() => {
       nativeID={NAV_SHEAR_NATIVE_IDS.playDetail_header}
     >
       <View style={styles.container}>
-        <Btn icon="chevron-left" onPress={back} />
+        <Btn icon="chevron-down" onPress={back} />
         <Title />
         <TimeoutExitBtn />
-        <Btn icon="slider" onPress={showSetting} />
+        <Btn icon="sliders" onPress={showSetting} />
       </View>
       <SettingPopup ref={popupRef} direction="vertical" />
     </View>

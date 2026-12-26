@@ -113,9 +113,7 @@ export default ({ neteaseOnly }: { neteaseOnly: boolean }) => {
     setSelectedList(null)
     searchInfo.current.source = source
     void saveSearchSetting({ source })
-    if (searchState.searchText) {
-      listRef.current?.loadList(searchState.searchText, source, searchInfo.current.searchType)
-    }
+    listRef.current?.loadList(searchState.searchText, source, searchInfo.current.searchType)
   }
 
   const handleTipSearch: HeaderBarProps['onTipSearch'] = (text) => {

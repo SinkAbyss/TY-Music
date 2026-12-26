@@ -454,6 +454,16 @@ export function TyMark({ size, color }: { size: number; color: string }) {
 }
 
 const lines: Record<string, string> = {
+  'play-later': 'M4 5h16M4 10h9M4 15h6m5-3 6 4-6 4z',
+  'list-order': 'M4 6h16M4 12h16M4 18h16m-3-3 3 3-3 3',
+  'single-loop': 'M17 3l3.5 3.5L17 10M4 12V9a3.5 3.5 0 0 1 3.5-3.5h13M7 21l-3.5-3.5L7 14M20 12v3a3.5 3.5 0 0 1-3.5 3.5h-13M10 11l2-1.5v5',
+  single: 'M4 5h16M4 19h16M10 10l2-1.5V15',
+  share: 'M12 14V3m-4 4 4-4 4 4M7 10H5a1 1 0 0 0-1 1v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8a1 1 0 0 0-1-1h-2',
+  move: 'M4 6h12m-3-3 3 3-3 3M20 18H8m3-3-3 3 3 3',
+  reorder: 'M7 20V4L3 8m4-4 4 4m6-4v16l4-4m-4 4-4-4',
+  edit: 'M4 16 16 4a2.8 2.8 0 0 1 4 4L8 20l-5 1zM14 6l4 4',
+  video: 'M5 5h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2ZM10 9l5 3-5 3z',
+  ban: 'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M6 6l12 12',
   palette: 'M12 3a9 9 0 1 0 0 18c4 0-1-6 4-6h1a4 4 0 0 0 4-4c0-4-4-8-9-8ZM7 12h.3M9 8h.3M13 7h.3M17 10h.3',
   wave: 'M3 10v4m4.5-8v12M12 3v18m4.5-14v10M21 10v4',
   layers: 'm3 8 9-5 9 5-9 5zM3 12l9 5 9-5M3 16l9 5 9-5',

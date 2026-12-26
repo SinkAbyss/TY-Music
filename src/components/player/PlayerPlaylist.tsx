@@ -16,7 +16,7 @@ import MusicDownloadModal, { type MusicDownloadModalType } from '@/screens/Home/
 import { useSettingValue } from '@/store/setting/hook';
 import listState from '@/store/list/state';
 import { addTempPlayList } from '@/core/player/tempPlayList';
-import { Icon } from "@/components/common/Icon.tsx";
+import { SvgIcon } from '@/components/common/SvgIcon';
 
 import OnlineListItem from '@/components/OnlineList/ListItem';
 import ListMenu, { type ListMenuType, type Position, type SelectInfo } from '@/components/OnlineList/ListMenu';
@@ -154,7 +154,6 @@ export default forwardRef<PlayerPlaylistType, {}>((props, ref) => {
         item={renderableMusicInfo}
         index={index}
         onPress={() => handlePlay(index)}
-        onLongPress={() => {}}
         onShowMenu={(musicInfo, index, position) => {
           handleShowMenu(originalMusicInfo, index, position); // 菜单使用原始数据
         }}
@@ -258,8 +257,18 @@ export default forwardRef<PlayerPlaylistType, {}>((props, ref) => {
                 </Text>
               )}
             </View>
+            {activeIndex >= 0 && (
+              <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel={t('local_locate_playing')}
+                onPress={() => flatListRef.current?.scrollToIndex({ index: activeIndex, viewPosition: 0.25, animated: true })}
+                style={styles.closeButton}
+              >
+                <SvgIcon name="locate-target" size={21} color={theme['c-primary-font']} />
+              </TouchableOpacity>
+            )}
             <TouchableOpacity onPress={() => panelRef.current?.setVisible(false)} style={styles.closeButton}>
-              <Icon name="close" size={14} color={theme['c-font-label']} />
+              <SvgIcon name="close-x" size={22} color={theme['c-font-label']} />
             </TouchableOpacity>
           </View>
           <FlatList
@@ -276,13 +285,14 @@ export default forwardRef<PlayerPlaylistType, {}>((props, ref) => {
 
       <ListMenu
         ref={listMenuRef}
-        onPlay={() => {}}
+        onPlay={info => handlePlay(info.index)}
+        onBeforeComment={() => panelRef.current?.setVisible(false)}
         onPlayLater={onPlayLater}
         onAdd={onAdd}
         onDownload={onDownload}
-        onCopyName={handleShare}
+        onCopyName={info => handleShare(info.musicInfo)}
         onMusicSourceDetail={onMusicSourceDetail}
-        onDislikeMusic={handleDislikeMusic}
+        onDislikeMusic={info => { void handleDislikeMusic(info.musicInfo) }}
         onArtistDetail={onArtistDetail}
         onAlbumDetail={onAlbumDetail}
         onSimilarSongs={onSimilarSongs}
@@ -299,8 +309,8 @@ export default forwardRef<PlayerPlaylistType, {}>((props, ref) => {
 const styles = createStyle({
   panelContent: {
     flex: 1,
-    borderTopLeftRadius: 8,
-    borderTopRightRadius: 8,
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
     overflow: 'hidden',
   },
   header: {
@@ -309,14 +319,15 @@ const styles = createStyle({
     justifyContent: 'space-between',
   },
   headerTitleContainer: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     paddingLeft: 15,
   },
   panelTitle: {
     paddingVertical: 15,
-    // paddingLeft: 15,
-    fontSize: 14,
+    fontWeight: '700',
+    fontSize: 17,
   },
   countText: {
     marginLeft: 8,

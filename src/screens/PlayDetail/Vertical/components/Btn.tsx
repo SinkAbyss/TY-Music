@@ -1,5 +1,6 @@
 import { TouchableOpacity } from 'react-native'
-import { Icon } from '@/components/common/Icon'
+import { SvgIcon } from '@/components/common/SvgIcon'
+import { useTheme } from '@/store/theme/hook'
 import { createStyle } from '@/utils/tools'
 import { scaleSizeH } from '@/utils/pixelRatio'
 import { HEADER_HEIGHT as _HEADER_HEIGHT } from '@/config/constant'
@@ -15,9 +16,10 @@ export default ({
   color?: string
   onPress: () => void
 }) => {
+  const theme = useTheme()
   return (
     <TouchableOpacity onPress={onPress} style={{ ...styles.button, width: HEADER_HEIGHT }}>
-      <Icon name={icon} color={color} size={18} />
+      <SvgIcon name={icon} color={color ?? theme['c-font']} size={22} />
     </TouchableOpacity>
   )
 }

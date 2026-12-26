@@ -118,11 +118,11 @@ const getMusicInfo = (musicInfo: LX.Player.PlayMusic | null) => {
   if (!musicInfo) return null
   return 'progress' in musicInfo ? musicInfo.metadata.musicInfo : musicInfo
 }
-export default memo(({ componentId }: { componentId: string }) => {
+export default memo(({ componentId, initialMusicInfo }: { componentId: string, initialMusicInfo?: LX.Music.MusicInfoOnline }) => {
   const pagerViewRef = useRef<PagerView>(null)
   const [activeId, setActiveId] = useState<ActiveId>('hot')
   const [musicInfo, setMusicInfo] = useState<LX.Music.MusicInfo | null>(
-    getMusicInfo(playerState.playMusicInfo.musicInfo)
+    initialMusicInfo ?? getMusicInfo(playerState.playMusicInfo.musicInfo)
   )
   const t = useI18n()
   const theme = useTheme()
@@ -162,16 +162,22 @@ export default memo(({ componentId }: { componentId: string }) => {
   }, [])
 
   const refreshComment = useCallback(() => {
+    if (initialMusicInfo) {
+      setRefreshKey(k => k + 1)
+      if (musicInfo) toast(t('comment_refresh', { name: musicInfo.name }))
+      return
+    }
     if (!playerState.playMusicInfo.musicInfo) return
     let playerMusicInfo = playerState.playMusicInfo.musicInfo
     if ('progress' in playerMusicInfo) playerMusicInfo = playerMusicInfo.metadata.musicInfo
 
     if (musicInfo && musicInfo.id == playerMusicInfo.id) {
+      setRefreshKey(k => k + 1)
       toast(t('comment_refresh', { name: musicInfo.name }))
       return
     }
     setMusicInfo(playerMusicInfo)
-  }, [musicInfo, t])
+  }, [initialMusicInfo, musicInfo, t])
 
   const setHotTotal = useCallback((total: number) => {
     setTotal((totalInfo) => ({ ...totalInfo, hot: total }))

@@ -19,9 +19,11 @@ export default memo(({ type = 'normal', children }: { type?: BadgeType; children
   return (
     <Text
       size={10}
+      numberOfLines={1}
+      adjustsFontSizeToFit
       color={palette[index]}
       style={{
-        alignSelf: 'center', marginRight: 5, paddingHorizontal: 5, paddingVertical: 1,
+        flexShrink: 1, alignSelf: 'center', marginRight: 5, paddingHorizontal: 5, paddingVertical: 1,
         borderRadius: 5, fontWeight: '700', backgroundColor: palette[index + 1],
       }}
     >

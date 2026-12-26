@@ -1,5 +1,4 @@
 import { TouchableOpacity } from 'react-native'
-import { Icon } from '@/components/common/Icon'
 import { SvgIcon } from '@/components/common/SvgIcon'
 import { createStyle } from '@/utils/tools'
 import { useTheme } from '@/store/theme/hook'
@@ -20,14 +19,11 @@ export default ({
   const theme = useTheme()
   return (
     <TouchableOpacity
-      style={{ ...styles.cotrolBtn, width: BTN_WIDTH, height: BTN_WIDTH }}
+      style={{ ...styles.cotrolBtn, width: BTN_WIDTH, height: BTN_WIDTH, borderRadius: BTN_WIDTH / 2, backgroundColor: theme['c-button-background'] }}
       activeOpacity={0.5}
       onPress={onPress}
     >
-      {icon.startsWith('svg:') 
-        ? <SvgIcon name={icon.replace('svg:', '')} color={color ?? theme['c-font-label']} size={BTN_ICON_SIZE} /> 
-        : <Icon name={icon} color={color ?? theme['c-font-label']} size={BTN_ICON_SIZE} />
-      }
+      <SvgIcon name={icon} color={color ?? theme['c-font-label']} size={BTN_ICON_SIZE} />
     </TouchableOpacity>
   )
 }

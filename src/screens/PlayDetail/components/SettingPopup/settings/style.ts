@@ -2,17 +2,16 @@ import { createStyle } from '@/utils/tools'
 
 export default createStyle({
   container: {
-    paddingTop: 5,
-    paddingLeft: 15,
-    paddingRight: 15,
-    paddingBottom: 15,
-    alignItems: 'flex-start',
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    gap: 6,
   },
-  // title: {
-
-  // },
+  toggle: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44, paddingHorizontal: 14, paddingVertical: 10 },
+  toggleLabel: { flex: 1, fontWeight: '500' },
   label: {
-    width: 50,
+    width: 58,
+    fontVariant: ['tabular-nums'],
+    fontWeight: '600',
     textAlign: 'center',
   },
   content: {
@@ -21,12 +20,5 @@ export default createStyle({
     flexDirection: 'row',
     flexWrap: 'nowrap',
     alignItems: 'center',
-  },
-  list: {
-    flexGrow: 0,
-    flexShrink: 1,
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    paddingTop: 5,
   },
 })

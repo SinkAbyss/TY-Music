@@ -1,3 +1,4 @@
+import { useTheme } from '@/store/theme/hook'
 import Btn from './Btn'
 import { useSettingValue } from '@/store/setting/hook'
 import DesktopLyricEnable, { type DesktopLyricEnableType } from '@/components/DesktopLyricEnable'
@@ -7,6 +8,7 @@ import { updateSetting } from '@/core/common'
 import settingState from '@/store/setting/state'
 
 export default memo(() => {
+  const theme = useTheme()
   const enabledLyric = useSettingValue('desktopLyric.enable')
   const desktopLyricEnableRef = useRef<DesktopLyricEnableType>(null)
   const update = () => {
@@ -23,7 +25,8 @@ export default memo(() => {
   return (
     <>
       <Btn
-        icon={enabledLyric ? 'lyric-on' : 'lyric-off'}
+        icon="lyric-lines"
+        color={enabledLyric ? theme['c-primary-font'] : theme['c-font-label']}
         onPress={update}
         onLongPress={updateLock}
       />

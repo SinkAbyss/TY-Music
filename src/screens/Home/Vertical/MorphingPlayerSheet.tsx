@@ -25,7 +25,7 @@ import { defaultHeaders } from '@/components/common/Image'
 import FrostedGlass from '@/components/common/FrostedGlass'
 import MorphClip from '@/components/common/MorphClip'
 import Text from '@/components/common/Text'
-import { SvgIcon } from '@/components/common/SvgIcon'
+import { SvgIcon, TyMark } from '@/components/common/SvgIcon'
 import PlayDetailVertical from '@/screens/PlayDetail/Vertical'
 import { usesImmersiveBackdropCover } from '@/screens/PlayDetail/Vertical/components/CoverBackdrop'
 import { PAGE_COVER, type PlayerPresentation } from '@/screens/PlayDetail/presentation'
@@ -147,7 +147,7 @@ const MiniPlayerBar = memo(
                 onError={onPicError}
               />
             ) : (
-              <SvgIcon name="album-disc" size={20} color={theme['c-primary-font']} />
+              <TyMark size={20} color={theme['c-primary-font']} />
             )}
           </View>
 
@@ -171,7 +171,7 @@ const MiniPlayerBar = memo(
           >
             <SvgIcon
               name={isPlay ? 'pause-solid' : 'play-solid'}
-              size={21}
+              size={23}
               color={theme['c-font']}
             />
           </TouchableOpacity>
@@ -541,7 +541,7 @@ export default memo(
                     style={styles.sharedCoverImg}
                   />
                 ) : (
-                  <SvgIcon name="album-disc" size={56} color={theme['c-primary-font']} />
+                  <TyMark size={56} color={theme['c-primary-font']} />
                 )}
               </Animated.View>
             </Animated.View>

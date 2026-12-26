@@ -89,10 +89,12 @@ export default memo(({ onOpenSetting }: { onOpenSetting: () => void }) => {
 
   useEffect(() => {
     if (!musicInfo || isOneDriveMusicInfo(musicInfo)) {
+      reqIdRef.current += 1
       setStats(emptyStats(musicInfo?.id))
       setLoadingStats(false)
       return
     }
+    setStats(emptyStats(musicInfo.id))
     loadStats(musicInfo.id)
   }, [musicInfo, loadStats])
 
@@ -180,44 +182,42 @@ export default memo(({ onOpenSetting }: { onOpenSetting: () => void }) => {
         <View style={cardStyle}>
           <View style={styles.memoryRow}>
             <View style={styles.memoryCol}>
-              <Text size={11} color={palette.textSecondary}>
-                {t('song_info_first_listen')}
-              </Text>
-              <Text size={16} color={palette.textPrimary} style={styles.boldText} numberOfLines={1}>
-                {loadingStats
-                  ? t('song_info_loading')
-                  : firstMoment
-                    ? firstMoment.period
-                    : t('song_info_first_meet')}
-              </Text>
-              <Text size={11} color={palette.textMuted} numberOfLines={1}>
-                {loadingStats
-                  ? ' '
-                  : isOneDrive
-                    ? t('song_info_untracked_tip')
-                    : firstMoment
-                      ? firstMoment.timeText
-                      : t('song_info_record_tip')}
+              <View style={styles.metricHeading}>
+                <SvgIcon name="play-solid" size={18} color={palette.accent} />
+                <Text size={12} color={palette.textSecondary} style={styles.metricLabel}>{t('song_info_play_count')}</Text>
+              </View>
+              <Text size={21} color={palette.textPrimary} style={styles.boldText} numberOfLines={1} adjustsFontSizeToFit>
+                {loadingStats || isOneDrive ? '—' : t('rank_count', { count: stats.playCount })}
               </Text>
             </View>
             <View style={[styles.vDivider, { backgroundColor: palette.borderGlass }]} />
             <View style={styles.memoryCol}>
-              <Text size={11} color={palette.textSecondary}>
-                {t('song_info_play_count')}
-              </Text>
-              <Text size={18} color={palette.accent} style={styles.boldText}>
-                {loadingStats ? '...' : t('rank_count', { count: stats.playCount })}
-              </Text>
-              <Text size={11} color={palette.textMuted} numberOfLines={1}>
-                {loadingStats ? ' ' : formatDurationText(stats.totalSeconds)}
+              <View style={styles.metricHeading}>
+                <SvgIcon name="history-clock" size={17} color={palette.accent} />
+                <Text size={12} color={palette.textSecondary} style={styles.metricLabel}>{t('song_info_listening_time')}</Text>
+              </View>
+              <Text size={19} color={palette.textPrimary} style={styles.boldText} numberOfLines={1} adjustsFontSizeToFit>
+                {loadingStats || isOneDrive ? '—' : formatDurationText(stats.totalSeconds)}
               </Text>
             </View>
+          </View>
+          <View style={[styles.firstListen, { borderTopColor: palette.borderGlass }]}>
+            <Text size={12} color={palette.textSecondary}>{t('song_info_first_listen')}</Text>
+            <Text size={13} color={palette.textPrimary} style={styles.firstValue}>
+              {loadingStats
+                ? t('song_info_loading')
+                : isOneDrive
+                  ? t('song_info_untracked_tip')
+                  : firstMoment
+                    ? [firstMoment.period, firstMoment.timeText].join(' · ')
+                    : [t('song_info_first_meet'), t('song_info_record_tip')].join(' · ')}
+            </Text>
           </View>
         </View>
 
         {/* 快捷开关卡片 */}
         <View style={cardStyle}>
-          <Text size={13} color={palette.textSecondary} style={styles.sectionTitle}>
+          <Text size={15} color={palette.textPrimary} style={styles.sectionTitle}>
             {t('play_detail_quick_controls')}
           </Text>
           <View style={styles.quickGrid}>
@@ -235,7 +235,7 @@ export default memo(({ onOpenSetting }: { onOpenSetting: () => void }) => {
               ]}
             >
               <SvgIcon name="album-disc" size={18} color={isCoverSpin ? palette.accent : palette.textPrimary} />
-              <Text size={12} color={isCoverSpin ? palette.accent : palette.textPrimary} numberOfLines={1}>
+              <Text size={12} color={isCoverSpin ? palette.accent : palette.textPrimary} style={{ flexShrink: 1 }}>
                 {t('play_detail_cover_spin')}
               </Text>
             </TouchableOpacity>
@@ -250,8 +250,8 @@ export default memo(({ onOpenSetting }: { onOpenSetting: () => void }) => {
                 },
               ]}
             >
-              <SvgIcon name="tab-library" size={18} color={desktopLyricEnabled ? palette.accent : palette.textPrimary} />
-              <Text size={12} color={desktopLyricEnabled ? palette.accent : palette.textPrimary} numberOfLines={1}>
+              <SvgIcon name="lyric-lines" size={18} color={desktopLyricEnabled ? palette.accent : palette.textPrimary} />
+              <Text size={12} color={desktopLyricEnabled ? palette.accent : palette.textPrimary} style={{ flexShrink: 1 }}>
                 {t('play_detail_desktop_lyric')}
               </Text>
             </TouchableOpacity>
@@ -267,7 +267,7 @@ export default memo(({ onOpenSetting }: { onOpenSetting: () => void }) => {
               ]}
             >
               <SvgIcon name="history-clock" size={18} color={timeInfo.active ? palette.accent : palette.textPrimary} />
-              <Text size={12} color={timeInfo.active ? palette.accent : palette.textPrimary} numberOfLines={1}>
+              <Text size={12} color={timeInfo.active ? palette.accent : palette.textPrimary} style={{ flexShrink: 1 }}>
                 {t('play_detail_sleep_timer')}
               </Text>
             </TouchableOpacity>
@@ -278,7 +278,7 @@ export default memo(({ onOpenSetting }: { onOpenSetting: () => void }) => {
               style={styles.quickTile}
             >
               <SvgIcon name="sliders" size={18} color={palette.textPrimary} />
-              <Text size={12} color={palette.textPrimary} numberOfLines={1}>
+              <Text size={12} color={palette.textPrimary} style={{ flexShrink: 1 }}>
                 {t('play_detail_playback_setting')}
               </Text>
             </TouchableOpacity>
@@ -288,7 +288,7 @@ export default memo(({ onOpenSetting }: { onOpenSetting: () => void }) => {
         {/* 音频与音源信息卡 */}
         {musicInfo ? (
           <View style={cardStyle}>
-            <Text size={13} color={palette.textSecondary} style={styles.sectionTitle}>
+            <Text size={15} color={palette.textPrimary} style={styles.sectionTitle}>
               {t('play_detail_audio_info')}
             </Text>
             <View style={styles.infoRow}>
@@ -338,7 +338,7 @@ export default memo(({ onOpenSetting }: { onOpenSetting: () => void }) => {
             onPress={handleOpenAlbum}
             style={cardStyle}
           >
-            <Text size={13} color={palette.textSecondary} style={styles.sectionTitle}>
+            <Text size={15} color={palette.textPrimary} style={styles.sectionTitle}>
               {t('play_detail_from_album')}
             </Text>
             <View style={styles.navRow}>
@@ -361,7 +361,7 @@ export default memo(({ onOpenSetting }: { onOpenSetting: () => void }) => {
         {/* 参与创作的艺术家 */}
         {artists.length ? (
           <View style={cardStyle}>
-            <Text size={13} color={palette.textSecondary} style={styles.sectionTitle}>
+            <Text size={15} color={palette.textPrimary} style={styles.sectionTitle}>
               {t('play_detail_artists')}
             </Text>
             {artists.map((artist, idx) => {
@@ -409,9 +409,9 @@ const styles = createStyle({
     gap: 14,
   },
   glassCard: {
-    borderRadius: 20,
-    padding: 16,
-    gap: 10,
+    borderRadius: 22,
+    padding: 17,
+    gap: 14,
   },
   sectionTitle: {
     fontWeight: '600',
@@ -421,9 +421,13 @@ const styles = createStyle({
     alignItems: 'center',
     gap: 14,
   },
+  metricHeading: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  metricLabel: { flexShrink: 1, fontWeight: '600' },
+  firstListen: { borderTopWidth: 1, paddingTop: 12, flexDirection: 'row', gap: 12, alignItems: 'center' },
+  firstValue: { flex: 1, textAlign: 'right', fontWeight: '500' },
   memoryCol: {
     flex: 1,
-    gap: 3,
+    gap: 6,
   },
   vDivider: {
     width: 1,

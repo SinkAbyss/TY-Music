@@ -29,6 +29,7 @@ import {useI18n} from "@/lang"
 import {removeWyLikedSong, updateWySubscribedPlaylistTrackCount} from "@/store/user/action.ts"
 import {clearListDetailCache} from "@/core/songlist.ts"
 import commonState from '@/store/common/state'
+import settingState from '@/store/setting/state'
 import {useWySubscribedPlaylists} from "@/store/user/hook.ts";
 import SimilarSongsModal, { type SimilarSongsModalType } from '@/components/SimilarSongsModal'
 import BatchDownloadModal, { type BatchDownloadModalType } from './BatchDownloadModal'
@@ -48,6 +49,7 @@ export interface OnlineListProps {
   onListUpdate?: ListProps['onListUpdate']
   isCreator?: boolean
   componentId?: string
+  onBeforeComment?: () => void
 }
 
 export interface OnlineListType {
@@ -74,6 +76,7 @@ export default forwardRef<OnlineListType, OnlineListProps>(
       onListUpdate,
       isCreator = false,
       componentId: componentId_raw,
+      onBeforeComment,
     },
     ref,
   ) => {
@@ -243,8 +246,13 @@ export default forwardRef<OnlineListType, OnlineListProps>(
           ref={listMenuRef}
           listId={listId}
           isCreator={isCreator}
+          onBeforeComment={onBeforeComment}
           onPlay={(info) => {
-            handlePlay(info.musicInfo)
+            if ((forcePlayList || settingState.setting['list.isClickPlayList']) && onPlayList != null) {
+              onPlayList(info.index)
+            } else {
+              handlePlay(info.musicInfo)
+            }
           }}
           onPlayLater={(info) => {
             hancelExitSelect()

@@ -7,5 +7,5 @@ export default () => {
     navigations.pushCommentScreen(commonState.componentIds[commonState.componentIds.length - 1]?.id!)
   }
 
-  return <Btn icon="comment" onPress={handleShowCommentScreen} />
+  return <Btn icon="comment-bubble" onPress={handleShowCommentScreen} />
 }

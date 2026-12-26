@@ -4,10 +4,10 @@ import { type InitState } from '@/store/hotSearch/state'
 import Button from '@/components/common/Button'
 import Text from '@/components/common/Text'
 import { createStyle } from '@/utils/tools'
-import { useTheme } from '@/store/theme/hook'
+import { useCardSurface, useTheme } from '@/store/theme/hook'
 import { useI18n } from '@/lang'
 import { clearHistoryList, getSearchHistory, removeHistoryWord } from '@/core/search/search'
-import { Icon } from '@/components/common/Icon'
+import { SvgIcon } from '@/components/common/SvgIcon'
 
 export type List = NonNullable<InitState['sourceList'][keyof InitState['sourceList']]>
 
@@ -31,7 +31,7 @@ const ListItem = ({
         onRemove(keyword)
       }}
     >
-      <Text color={theme['c-button-font']} size={13}>
+      <Text numberOfLines={1} color={theme['c-font']} size={13}>
         {keyword}
       </Text>
     </Button>
@@ -48,6 +48,7 @@ export interface HistorySearchType {
 export default forwardRef<HistorySearchType, HistorySearchProps>((props, ref) => {
   const [list, setList] = useState<List>([])
   const isUnmountedRef = useRef(false)
+  const surface = useCardSurface()
   const t = useI18n()
   const theme = useTheme()
 
@@ -87,11 +88,11 @@ export default forwardRef<HistorySearchType, HistorySearchProps>((props, ref) =>
   }, [])
 
   return list.length ? (
-    <View>
+    <View style={[styles.card, { backgroundColor: surface }]}>
       <View style={styles.titleContent}>
-        <Text size={16}>{t('search_history_search')}</Text>
-        <TouchableOpacity onPress={handleClear} style={styles.titleBtn}>
-          <Icon name="eraser" color={theme['c-300']} size={14} />
+        <Text style={styles.title} size={16}>{t('search_history_search')}</Text>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel={t('setting_other_log_btn_clean')} onPress={handleClear} style={styles.titleBtn}>
+          <SvgIcon name="trash" color={theme['c-font-label']} size={19} />
         </TouchableOpacity>
       </View>
       <View style={styles.list}>
@@ -109,34 +110,10 @@ export default forwardRef<HistorySearchType, HistorySearchProps>((props, ref) =>
 })
 
 const styles = createStyle({
-  titleContent: {
-    paddingTop: 15,
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  title: {
-    // paddingLeft: 15,
-    // paddingBottom: 5,
-  },
-  titleBtn: {
-    marginLeft: 10,
-    padding: 5,
-  },
-  list: {
-    // paddingLeft: 15,
-    // paddingRight: 15,
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    // paddingBottom: 15,
-  },
-  button: {
-    textAlign: 'center',
-    paddingLeft: 10,
-    paddingRight: 10,
-    paddingTop: 5,
-    paddingBottom: 5,
-    borderRadius: 4,
-    marginRight: 10,
-    marginTop: 8,
-  },
+  card: { borderRadius: 20, padding: 16, gap: 12 },
+  titleContent: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  titleBtn: { width: 42, height: 42, marginVertical: -9, alignItems: 'center', justifyContent: 'center' },
+  title: { fontWeight: '700' },
+  list: { flexDirection: 'row', flexWrap: 'wrap', gap: 9 },
+  button: { maxWidth: '100%', paddingHorizontal: 14, paddingVertical: 9, borderRadius: 24, overflow: 'hidden' },
 })

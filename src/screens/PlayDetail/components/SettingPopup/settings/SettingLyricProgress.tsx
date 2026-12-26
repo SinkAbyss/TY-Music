@@ -1,30 +1,28 @@
-import { View } from 'react-native'
-// import Text from '@/components/common/Text'
+import { TouchableOpacity } from 'react-native'
 import { useSettingValue } from '@/store/setting/hook'
 import { updateSetting } from '@/core/common'
 import { useI18n } from '@/lang'
-import CheckBox from '@/components/common/CheckBox'
+import Text from '@/components/common/Text'
+import { SvgIcon } from '@/components/common/SvgIcon'
+import { useTheme } from '@/store/theme/hook'
 import styles from './style'
 
 export default () => {
   const t = useI18n()
-  const isShowLyricProgressSetting = useSettingValue('playDetail.isShowLyricProgressSetting')
-  const setShowLyricProgressSetting = (showLyricProgressSetting: boolean) => {
-    updateSetting({ 'playDetail.isShowLyricProgressSetting': showLyricProgressSetting })
-  }
-
+  const theme = useTheme()
+  const enabled = useSettingValue('playDetail.isShowLyricProgressSetting')
   return (
-    <View style={styles.container}>
-      <View style={styles.content}>
-        <View style={styles.content}>
-          <CheckBox
-            marginBottom={3}
-            check={isShowLyricProgressSetting}
-            label={t('play_detail_setting_show_lyric_progress_setting')}
-            onChange={setShowLyricProgressSetting}
-          />
-        </View>
-      </View>
-    </View>
+    <TouchableOpacity
+      style={styles.toggle}
+      accessibilityRole="switch"
+      accessibilityState={{ checked: enabled }}
+      onPress={() => updateSetting({ 'playDetail.isShowLyricProgressSetting': !enabled })}
+    >
+      <SvgIcon name="lyric-lines" size={21} color={theme['c-primary-font']} />
+      <Text style={styles.toggleLabel}>
+        {t('play_detail_setting_show_lyric_progress_setting')}
+      </Text>
+      <SvgIcon name={enabled ? 'check' : 'minus-line'} size={21} color={enabled ? theme['c-primary-font'] : theme['c-font-label']} />
+    </TouchableOpacity>
   )
 }

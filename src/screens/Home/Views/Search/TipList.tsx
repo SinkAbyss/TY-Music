@@ -3,6 +3,8 @@ import SearchTipList, {
   type SearchTipListProps as _SearchTipListProps,
   type SearchTipListType as _SearchTipListType,
 } from '@/components/SearchTipList'
+import { SvgIcon } from '@/components/common/SvgIcon'
+import { useTheme } from '@/store/theme/hook'
 import Button from '@/components/common/Button'
 import { createStyle } from '@/utils/tools'
 import Text from '@/components/common/Text'
@@ -12,7 +14,7 @@ import searchState, { type InitState as SearchState } from '@/store/search/state
 import { setTipList, setTipListInfo } from '@/core/search/search'
 import { debounce } from '@/utils'
 
-export const ITEM_HEIGHT = scaleSizeH(36)
+export const ITEM_HEIGHT = scaleSizeH(48)
 
 export const debounceTipSearch = debounce(
   (keyword: string, source: SearchState['temp_source'], callback: (list: string[]) => void) => {
@@ -35,6 +37,7 @@ export interface TipListType {
 }
 
 export default forwardRef<TipListType, TipListProps>(({ onSearch }, ref) => {
+  const theme = useTheme()
   const searchTipListRef = useRef<SearchTipListType>(null)
   const [visible, setVisible] = useState(false)
   const visibleListRef = useRef(false)
@@ -113,7 +116,9 @@ export default forwardRef<TipListType, TipListProps>(({ onSearch }, ref) => {
         }}
         key={index}
       >
-        <Text numberOfLines={1}>{item}</Text>
+        <SvgIcon name="search-glass" size={19} color={theme['c-font-label']} />
+        <Text style={{ flex: 1 }} numberOfLines={1}>{item}</Text>
+        <SvgIcon name="chevron-right" size={17} color={theme['c-font-label']} />
       </Button>
     )
   }
@@ -135,7 +140,8 @@ export default forwardRef<TipListType, TipListProps>(({ onSearch }, ref) => {
 
 const styles = createStyle({
   item: {
-    height: ITEM_HEIGHT,
+    height: 48,
+    gap: 10,
     flexDirection: 'row',
     alignItems: 'center',
     paddingLeft: 15,

@@ -300,7 +300,7 @@ export function pushSonglistDetailScreen(componentId: string, info: ListInfoItem
     })
   })
 }
-export function pushCommentScreen(componentId: string) {
+export function pushCommentScreen(componentId: string, initialMusicInfo?: LX.Music.MusicInfoOnline) {
   /*
     Navigation.setDefaultOptions({
       topBar: {
@@ -339,6 +339,7 @@ export function pushCommentScreen(componentId: string) {
     void Navigation.push(componentId, {
       component: {
         name: COMMENT_SCREEN,
+        passProps: { initialMusicInfo },
         options: {
           topBar: {
             visible: false,

@@ -25,15 +25,15 @@ export const usePlayMode = () => {
   const { iconName, labelKey } = useMemo<{ iconName: string; labelKey: PlayModeLabelKey }>(() => {
     switch (togglePlayMethod) {
       case MUSIC_TOGGLE_MODE.listLoop:
-        return { iconName: 'list-loop', labelKey: 'play_list_loop' }
+        return { iconName: 'play-mode', labelKey: 'play_list_loop' }
       case MUSIC_TOGGLE_MODE.random:
-        return { iconName: 'list-random', labelKey: 'play_list_random' }
+        return { iconName: 'shuffle', labelKey: 'play_list_random' }
       case MUSIC_TOGGLE_MODE.list:
         return { iconName: 'list-order', labelKey: 'play_list_order' }
       case MUSIC_TOGGLE_MODE.singleLoop:
         return { iconName: 'single-loop', labelKey: 'play_single_loop' }
       case MUSIC_TOGGLE_MODE.heartbeat:
-        return { iconName: 'svg:heartbeat', labelKey: 'play_heartbeat' }
+        return { iconName: 'heartbeat', labelKey: 'play_heartbeat' }
       default:
         return { iconName: 'single', labelKey: 'play_single' }
     }

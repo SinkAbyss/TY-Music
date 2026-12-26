@@ -1,5 +1,5 @@
 import { TouchableOpacity } from 'react-native'
-import { Icon } from '@/components/common/Icon'
+import { SvgIcon } from '@/components/common/SvgIcon'
 import { createStyle } from '@/utils/tools'
 import { useTheme } from '@/store/theme/hook'
 import { scaleSizeW } from '@/utils/pixelRatio'
@@ -29,7 +29,7 @@ export default ({
       onPress={onPress}
       onLongPress={onLongPress}
     >
-      <Icon name={icon} color={color ?? theme['c-550']} size={size ?? BTN_ICON_SIZE} />
+      <SvgIcon name={icon} color={color ?? theme['c-font']} size={size ?? BTN_ICON_SIZE} />
     </TouchableOpacity>
   )
 }

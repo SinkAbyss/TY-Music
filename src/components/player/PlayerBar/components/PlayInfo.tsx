@@ -27,9 +27,7 @@ export default ({ isHome }: { isHome: boolean }) => {
 
 const styles = createStyle({
   container: {
-    flex: 1,
     justifyContent: 'center',
-    height: '100%',
     paddingRight: 5,
   },
 });

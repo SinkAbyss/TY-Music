@@ -1,5 +1,5 @@
 import { TouchableOpacity, View } from 'react-native'
-import { Icon } from '@/components/common/Icon'
+import { SvgIcon } from '@/components/common/SvgIcon'
 import { useTheme } from '@/store/theme/hook'
 // import { useIsPlay } from '@/store/player/hook'
 import { playNext, playPrev, togglePlay } from '@/core/player/player'
@@ -11,7 +11,7 @@ import { useMemo } from 'react'
 
 const PrevBtn = ({ size }: { size: number }) => {
   const theme = useTheme()
-  const activeColor = theme.isDark ? theme['c-font'] : theme['c-primary'];
+  const activeColor = theme['c-font']
   const handlePlayPrev = () => {
     void playPrev()
   }
@@ -21,13 +21,13 @@ const PrevBtn = ({ size }: { size: number }) => {
       activeOpacity={0.5}
       onPress={handlePlayPrev}
     >
-      <Icon name="prevMusic" color={activeColor} rawSize={size * 0.7} />
+      <SvgIcon name="skip-prev" color={activeColor} rawSize={size * 0.7} />
     </TouchableOpacity>
   )
 }
 const NextBtn = ({ size }: { size: number }) => {
   const theme = useTheme()
-  const activeColor = theme.isDark ? theme['c-font'] : theme['c-primary'];
+  const activeColor = theme['c-font']
   const handlePlayNext = () => {
     void playNext()
   }
@@ -37,14 +37,14 @@ const NextBtn = ({ size }: { size: number }) => {
       activeOpacity={0.5}
       onPress={handlePlayNext}
     >
-      <Icon name="nextMusic" color={activeColor} rawSize={size * 0.7} />
+      <SvgIcon name="skip-next" color={activeColor} rawSize={size * 0.7} />
     </TouchableOpacity>
   )
 }
 
 const TogglePlayBtn = ({ size }: { size: number }) => {
   const theme = useTheme()
-  const activeColor = theme.isDark ? theme['c-font'] : theme['c-primary'];
+  const activeColor = theme['c-font']
   const isPlay = useIsPlay()
   return (
     <TouchableOpacity
@@ -52,7 +52,7 @@ const TogglePlayBtn = ({ size }: { size: number }) => {
       activeOpacity={0.5}
       onPress={togglePlay}
     >
-      <Icon name={isPlay ? 'pause' : 'play'} color={activeColor} rawSize={size * 0.7} />
+      <SvgIcon name={isPlay ? 'pause-solid' : 'play-solid'} color={activeColor} rawSize={size * 0.94} />
     </TouchableOpacity>
   )
 }

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { Animated, View } from 'react-native';
 import { createStyle } from '@/utils/tools';
 import { useIsPlay } from '@/store/player/hook';
@@ -24,12 +24,14 @@ export default ({ color = '#1cd0a6' }: { color?: string }) => {
                             toValue: 1,
                             duration: duration,
                             useNativeDriver: true,
+                            isInteraction: false,
                             delay,
                         }),
                         Animated.timing(anim, {
                             toValue: 0.2,
                             duration: duration,
                             useNativeDriver: true,
+                            isInteraction: false,
                         })
                     ])
                 );

@@ -137,6 +137,7 @@ export default forwardRef<SimilarSongsModalType, {}>((props, ref) => {
           onPlayList={handlePlayList}
           onRefresh={handleRefresh}
           onLoadMore={handleLoadMore}
+          onBeforeComment={() => popupRef.current?.setVisible(false)}
           rowType="single"
         />
       </View>

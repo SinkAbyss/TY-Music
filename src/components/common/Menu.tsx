@@ -9,8 +9,8 @@ import { useTheme } from '@/store/theme/hook'
 import Text from './Text'
 import { scaleSizeH, scaleSizeW } from '@/utils/pixelRatio'
 
-const menuItemHeight = scaleSizeH(40)
-const menuItemWidth = scaleSizeW(100)
+const menuItemHeight = scaleSizeH(48)
+const menuItemWidth = scaleSizeW(142)
 
 export interface Position {
   w: number
@@ -27,36 +27,17 @@ export interface MenuSize {
 export type Menus = Readonly<Array<{ action: string; label: string; disabled?: boolean }>>
 
 const styles = createStyle({
-  mask: {
-    position: 'absolute',
-    top: 0,
-    bottom: 0,
-    left: 0,
-    right: 0,
-    opacity: 0,
-    backgroundColor: 'black',
-  },
   menu: {
     position: 'absolute',
-    // borderWidth: StyleSheet.hairlineWidth,
-    borderColor: 'lightgray',
-    borderRadius: 2,
-    backgroundColor: 'white',
-    elevation: 3,
+    borderRadius: 16,
+    borderWidth: 1,
+    overflow: 'hidden',
+    elevation: 5,
   },
   menuItem: {
-    paddingLeft: 10,
-    paddingRight: 10,
-    // height: menuItemHeight,
-    // width: menuItemWidth,
-    // alignItems: 'center',
+    paddingHorizontal: 12,
     justifyContent: 'center',
-    // backgroundColor: '#ccc',
   },
-  // menuText: {
-  //   // textAlign: 'center',
-  //   fontSize: 14,
-  // },
 })
 
 interface Props<M extends Menus = Menus> {
@@ -97,15 +78,15 @@ const Menu = ({
   }, [menuSize, width, height])
 
   const menuStyle = useMemo(() => {
-    let menuHeight = menus.length * menuItemStyle.height
+    let menuHeight = menus.length * menuItemStyle.height + 2 * styles.menu.borderWidth
     const topHeight = buttonPosition.y - 20
     const bottomHeight = windowSize.height - buttonPosition.y - buttonPosition.h - 20
     if (menuHeight > topHeight && menuHeight > bottomHeight)
       menuHeight = Math.max(topHeight, bottomHeight)
 
-    const menuWidth = menuItemStyle.width
+    const menuWidth = Math.min(menuItemStyle.width, windowSize.width - 16)
     const bottomSpace = windowSize.height - buttonPosition.y - buttonPosition.h - 20
-    const rightSpace = windowSize.width - buttonPosition.x - menuWidth
+    const rightSpace = windowSize.width - buttonPosition.x - 8
     const showInBottom = bottomSpace >= menuHeight
     const showInRight = rightSpace >= menuWidth
     const frameStyle: {
@@ -120,9 +101,9 @@ const Menu = ({
       width: menuWidth,
     }
     if (showInRight) {
-      frameStyle.left = buttonPosition.x
+      frameStyle.left = Math.max(8, buttonPosition.x)
     } else {
-      frameStyle.right = windowSize.width - buttonPosition.x - buttonPosition.w
+      frameStyle.right = Math.max(8, Math.min(windowSize.width - menuWidth - 8, windowSize.width - buttonPosition.x - buttonPosition.w))
     }
     return frameStyle
   }, [menus.length, menuItemStyle, buttonPosition, windowSize])
@@ -139,7 +120,7 @@ const Menu = ({
   // console.log(menuItemStyle)
   return (
     <View
-      style={{ ...styles.menu, ...menuStyle, backgroundColor: theme['c-content-background'] }}
+      style={{ ...styles.menu, ...menuStyle, borderColor: theme['c-border-background'], backgroundColor: theme['c-content-background'] }}
       onStartShouldSetResponder={() => true}
     >
       <Animated.ScrollView keyboardShouldPersistTaps={'always'}>
@@ -149,7 +130,6 @@ const Menu = ({
               key={menu.action}
               style={{
                 ...styles.menuItem,
-                width: menuItemStyle.width,
                 height: menuItemStyle.height,
                 opacity: 0.4,
               }}
@@ -165,9 +145,10 @@ const Menu = ({
           ) : menu.action == activeId ? (
             <View
               key={menu.action}
+              accessibilityState={{ selected: true }}
               style={{
+                backgroundColor: theme['c-primary-background'],
                 ...styles.menuItem,
-                width: menuItemStyle.width,
                 height: menuItemStyle.height,
               }}
             >
@@ -185,7 +166,6 @@ const Menu = ({
               key={menu.action}
               style={{
                 ...styles.menuItem,
-                width: menuItemStyle.width,
                 height: menuItemStyle.height,
               }}
               underlayColor={theme['c-primary-background-active']}

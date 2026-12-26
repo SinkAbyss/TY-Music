@@ -1,7 +1,7 @@
 import { StyleSheet, TouchableOpacity } from 'react-native'
 import { navigations } from '@/navigation'
 import { usePlayerMusicInfo } from '@/store/player/hook'
-import { scaleSizeH } from '@/utils/pixelRatio'
+import { MINI_COVER_RADIUS, MINI_COVER_SIZE } from '@/screens/PlayDetail/coverGeometry'
 import commonState from '@/store/common/state'
 import playerState from '@/store/player/state'
 import { LIST_IDS, NAV_SHEAR_NATIVE_IDS } from '@/config/constant'
@@ -9,13 +9,11 @@ import Image from '@/components/common/Image'
 import { useCallback, useRef } from 'react'
 import { setLoadErrorPicUrl, setMusicInfo } from '@/core/player/playInfo'
 
-const PIC_HEIGHT = scaleSizeH(46)
-
 const styles = StyleSheet.create({
   image: {
-    width: PIC_HEIGHT,
-    height: PIC_HEIGHT,
-    borderRadius: 8,
+    width: MINI_COVER_SIZE,
+    height: MINI_COVER_SIZE,
+    borderRadius: MINI_COVER_RADIUS,
   },
 })
 

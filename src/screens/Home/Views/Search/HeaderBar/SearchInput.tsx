@@ -1,5 +1,8 @@
 import { useCallback, useRef, forwardRef, useImperativeHandle, useState } from 'react'
-// import { StyleSheet } from 'react-native'
+import { StyleSheet, TouchableOpacity, View } from 'react-native'
+import { SvgIcon } from '@/components/common/SvgIcon'
+import { useCardSurface, useTheme } from '@/store/theme/hook'
+import { useI18n } from '@/lang'
 import Input, { type InputType, type InputProps } from '@/components/common/Input'
 import { hideStartupGreeting } from '@/core/startupGreeting'
 
@@ -12,21 +15,20 @@ export interface SearchInputProps {
 
 export interface SearchInputType {
   setText: (text: string) => void
-  // getText: () => string
   focus: () => void
   blur: () => void
 }
 
 export default forwardRef<SearchInputType, SearchInputProps>(
   ({ onChangeText, onSubmit, onBlur, onTouchStart }, ref) => {
-    // const theme = useTheme()
+    const theme = useTheme()
+    const surface = useCardSurface()
+    const t = useI18n()
+    const [focused, setFocused] = useState(false)
     const [text, setText] = useState('')
     const inputRef = useRef<InputType>(null)
 
     useImperativeHandle(ref, () => ({
-      // getText() {
-      //   return text.trim()
-      // },
       setText(text) {
         setText(text)
       },
@@ -57,20 +59,41 @@ export default forwardRef<SearchInputType, SearchInputProps>(
     )
 
     return (
-      <Input
-        ref={inputRef}
-        placeholder="Search for something..."
-        value={text}
-        onChangeText={handleChangeText}
-        // 搜索页输入框与首页搜索框一致，聚焦即隐藏开屏提示。
-        onFocus={hideStartupGreeting}
-        // style={{ ...styles.input, backgroundColor: theme['c-primary-input-background'] }}
-        onBlur={onBlur}
-        onSubmitEditing={handleSubmit}
-        onClearText={handleClearText}
-        onTouchStart={onTouchStart}
-        clearBtn
-      />
+      <View style={[styles.pill, {
+        backgroundColor: surface,
+        borderColor: focused ? theme['c-primary-font'] : theme['c-border-background'],
+      }]}>
+        <SvgIcon name="search-glass" rawSize={20} color={focused ? theme['c-primary-font'] : theme['c-font-label']} />
+        <Input
+          ref={inputRef}
+          placeholder={t('search_placeholder')}
+          placeholderTextColor={theme['c-font-label']}
+          returnKeyType="search"
+          size={15}
+          value={text}
+          onChangeText={handleChangeText}
+          onFocus={() => {
+            hideStartupGreeting()
+            setFocused(true)
+          }}
+          onBlur={() => {
+            setFocused(false)
+            onBlur()
+          }}
+          onSubmitEditing={handleSubmit}
+          onTouchStart={onTouchStart}
+        />
+        {!!text && (
+          <TouchableOpacity style={styles.clear} accessibilityRole="button" accessibilityLabel={t('setting_other_log_btn_clean')} onPress={handleClearText}>
+            <SvgIcon name="close-x" rawSize={20} color={theme['c-font-label']} />
+          </TouchableOpacity>
+        )}
+      </View>
     )
   }
 )
+
+const styles = StyleSheet.create({
+  pill: { flex: 1, flexDirection: 'row', alignItems: 'center', minHeight: 44, paddingLeft: 13, paddingRight: 5, borderWidth: 1, borderRadius: 30 },
+  clear: { width: 38, height: 42, alignItems: 'center', justifyContent: 'center' },
+})

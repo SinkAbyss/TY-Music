@@ -12,7 +12,7 @@ import {
 } from 'react-native'
 import Text from '@/components/common/Text'
 import Image from '@/components/common/Image'
-import { Icon } from '@/components/common/Icon'
+import PlayingIcon from '@/components/common/PlayingIcon'
 import { SvgIcon } from '@/components/common/SvgIcon'
 import { useI18n } from '@/lang'
 import { useStatusbarHeight } from '@/store/common/hook'
@@ -306,6 +306,7 @@ export default memo(
               isPlaying ? { backgroundColor: palette.surfaceGlassStrong } : null,
             ]}
           >
+            {visible && isPlaying && <View style={styles.wave}><PlayingIcon color={palette.accent} /></View>}
             <TouchableOpacity
               style={styles.rowMain}
               activeOpacity={0.72}
@@ -313,7 +314,7 @@ export default memo(
             >
               <Text
                 size={14}
-                color={palette.textPrimary}
+                color={isPlaying ? palette.accent : palette.textPrimary}
                 style={isPlaying ? styles.playingText : styles.songText}
                 numberOfLines={1}
               >
@@ -338,7 +339,7 @@ export default memo(
           </View>
         )
       },
-      [playerMusicInfo.id, palette, handlePlayItem, canEditQueue, handleRemoveItem],
+      [visible, playerMusicInfo.id, palette, handlePlayItem, canEditQueue, handleRemoveItem],
     )
 
     const currentTrackSubtitle = [playerMusicInfo.singer, playerMusicInfo.album]
@@ -355,18 +356,14 @@ export default memo(
             </Text>
           </TouchableOpacity>
 
-          <View style={styles.currentTrackCard}>
+          <View style={[styles.currentTrackCard, { backgroundColor: palette.surfaceGlass }]}>
             <View
               style={[
                 styles.miniCoverWrap,
                 { backgroundColor: palette.surfaceGlass },
               ]}
             >
-              {playerMusicInfo.pic ? (
-                <Image url={playerMusicInfo.pic} style={styles.miniCover} />
-              ) : (
-                <SvgIcon name="album-disc" size={20} color={palette.textSecondary} />
-              )}
+              <Image url={playerMusicInfo.pic} style={styles.miniCover} />
             </View>
             <View style={styles.currentTrackMeta}>
               <Text size={14.5} color={palette.textPrimary} style={styles.playingText} numberOfLines={1}>
@@ -376,6 +373,16 @@ export default memo(
                 {currentTrackSubtitle}
               </Text>
             </View>
+            {activeIndex >= 0 && (
+              <TouchableOpacity
+                style={[styles.locate, { backgroundColor: palette.surfaceGlassStrong }]}
+                accessibilityRole="button"
+                accessibilityLabel={t('local_locate_playing')}
+                onPress={() => flatListRef.current?.scrollToIndex({ index: activeIndex, viewPosition: 0.25, animated: true })}
+              >
+                <SvgIcon name="locate-target" size={22} color={palette.accent} />
+              </TouchableOpacity>
+            )}
           </View>
 
           <View style={styles.headerRow}>
@@ -393,6 +400,7 @@ export default memo(
                 }}
                 style={styles.clearBtn}
               >
+                <SvgIcon name="trash" size={18} color={palette.textSecondary} />
                 <Text size={12} color={palette.textSecondary}>
                   {t('play_detail_queue_clear')}
                 </Text>
@@ -436,11 +444,7 @@ export default memo(
             }}
             style={[styles.modeChip, { backgroundColor: palette.surfaceGlass }]}
           >
-            {playModeIcon.startsWith('svg:') ? (
-              <SvgIcon name={playModeIcon.slice(4)} size={15} color={palette.textPrimary} />
-            ) : (
-              <Icon name={playModeIcon} size={15} color={palette.textPrimary} />
-            )}
+            <SvgIcon name={playModeIcon} size={19} color={palette.textPrimary} />
             <Text size={12} color={palette.textPrimary} style={styles.modeLabel} numberOfLines={1}>
               {playModeLabel}
             </Text>
@@ -467,7 +471,11 @@ const styles = createStyle({
     alignItems: 'center',
     paddingVertical: 8,
   },
+  wave: { marginRight: 10 },
+  locate: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center' },
   currentTrackCard: {
+    borderRadius: 20,
+    paddingHorizontal: 12,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
@@ -494,7 +502,7 @@ const styles = createStyle({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: 10,
+    paddingVertical: 4,
   },
   countText: {
     minWidth: 56,
@@ -505,8 +513,11 @@ const styles = createStyle({
   },
   clearBtn: {
     minWidth: 56,
-    alignItems: 'flex-end',
-    paddingVertical: 2,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    gap: 5,
+    minHeight: 40,
   },
   listContent: {
     paddingTop: 4,

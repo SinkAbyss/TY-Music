@@ -1,11 +1,11 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react'
-import { ScrollView, View } from 'react-native'
+import { View } from 'react-native'
 import { type Source, type InitState } from '@/store/hotSearch/state'
 import Button from '@/components/common/Button'
 import { getList } from '@/core/hotSearch'
 import Text from '@/components/common/Text'
 import { createStyle } from '@/utils/tools'
-import { useTheme } from '@/store/theme/hook'
+import { useCardSurface, useTheme } from '@/store/theme/hook'
 import { useI18n } from '@/lang'
 
 interface ListProps {
@@ -27,12 +27,12 @@ const ListItem = ({
   const theme = useTheme()
   return (
     <Button
-      style={{ ...styles.button, backgroundColor: theme['c-button-background'] }}
+      style={{ ...styles.button, backgroundColor: theme['c-primary-background'] }}
       onPress={() => {
         onSearch(keyword)
       }}
     >
-      <Text color={theme['c-button-font']} size={13}>
+      <Text numberOfLines={1} color={theme['c-primary-font']} size={13}>
         {keyword}
       </Text>
     </Button>
@@ -40,12 +40,11 @@ const ListItem = ({
 }
 
 export default forwardRef<HotSearchType, ListProps>((props, ref) => {
-  // const [listType, setListType] = useState<SearchState['searchType']>('music')
-  // const listRef = useRef<MusicListType>(null)
   const [list, setList] = useState<List>([])
+  const surface = useCardSurface()
   const t = useI18n()
-  // const theme = useTheme()
 
+  const sourceRef = useRef<Source>()
   const isUnmountedRef = useRef(false)
   useEffect(() => {
     isUnmountedRef.current = false
@@ -58,8 +57,10 @@ export default forwardRef<HotSearchType, ListProps>((props, ref) => {
     ref,
     () => ({
       show(source) {
+        if (sourceRef.current !== source) setList([])
+        sourceRef.current = source
         void getList(source).then((list) => {
-          if (isUnmountedRef.current) return
+          if (isUnmountedRef.current || source !== sourceRef.current) return
           setList(list)
         })
       },
@@ -68,7 +69,7 @@ export default forwardRef<HotSearchType, ListProps>((props, ref) => {
   )
 
   return list.length ? (
-    <ScrollView>
+    <View style={[styles.card, { backgroundColor: surface }]}>
       <Text style={styles.title} size={16}>
         {t('search_hot_search')}
       </Text>
@@ -77,31 +78,13 @@ export default forwardRef<HotSearchType, ListProps>((props, ref) => {
           <ListItem keyword={keyword} key={keyword} onSearch={props.onSearch} />
         ))}
       </View>
-    </ScrollView>
+    </View>
   ) : null
 })
 
 const styles = createStyle({
-  title: {
-    // paddingLeft: 15,
-    paddingTop: 15,
-    // paddingBottom: 10,
-  },
-  list: {
-    // paddingLeft: 15,
-    // paddingRight: 15,
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    // paddingBottom: 15,
-  },
-  button: {
-    textAlign: 'center',
-    paddingLeft: 10,
-    paddingRight: 10,
-    paddingTop: 5,
-    paddingBottom: 5,
-    borderRadius: 4,
-    marginRight: 10,
-    marginTop: 8,
-  },
+  card: { borderRadius: 20, padding: 16, gap: 12 },
+  title: { fontWeight: '700' },
+  list: { flexDirection: 'row', flexWrap: 'wrap', gap: 9 },
+  button: { maxWidth: '100%', paddingHorizontal: 14, paddingVertical: 9, borderRadius: 24, overflow: 'hidden' },
 })

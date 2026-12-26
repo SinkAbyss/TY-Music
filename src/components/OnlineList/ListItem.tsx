@@ -1,51 +1,13 @@
-import { createContext, memo, useContext, useRef } from 'react'
-import { View, TouchableOpacity } from 'react-native'
-import Text from '@/components/common/Text'
-import Badge, { type BadgeType } from '@/components/common/Badge'
-import { Icon } from '@/components/common/Icon'
-import { useI18n } from '@/lang'
-import { useTheme } from '@/store/theme/hook'
-import { scaleSizeH } from '@/utils/pixelRatio'
-import { LIST_ITEM_HEIGHT } from '@/config/constant'
-import { createStyle, type RowInfo } from '@/utils/tools'
-import Image from '@/components/common/Image'
-import PlayingIcon from '@/components/common/PlayingIcon'
+import { createContext, memo, useContext } from 'react'
+import { type RowInfo } from '@/utils/tools'
+import SongRow from '@/components/common/SongRow'
 import { useIsWyLiked } from '@/store/user/hook'
 import { handleLikeMusic } from './listAction'
 
-export const ITEM_HEIGHT = scaleSizeH(LIST_ITEM_HEIGHT)
+export { ITEM_HEIGHT } from '@/components/common/SongRow'
 
 // Only rank views supply this data. Keep personal counts out of player and saved song metadata.
 export const RankContext = createContext<ReadonlyMap<string, { position: number, count: number | null, score: number }> | null>(null)
-
-const useQualityTag = (musicInfo: LX.Music.MusicInfoOnline) => {
-  const t = useI18n()
-  let info: { type: BadgeType | null; text: string } = { type: null, text: '' }
-  const qualitys = (musicInfo.meta as LX.Music.MusicInfoMeta_online)._qualitys ?? {}
-  // if (musicInfo.meta._qualitys.master) {
-  //   info.type = 'secondary'
-  //   info.text = t('quality_lossless_master')
-  // } else if (musicInfo.meta._qualitys.atmos_plus) {
-  //   info.type = 'secondary'
-  //   info.text = t('quality_lossless_atmos_plus')
-  // } else if (musicInfo.meta._qualitys.atmos) {
-  //   info.type = 'secondary'
-  //   info.text = t('quality_lossless_atmos')
-  // } else
-  if (qualitys.hires) {
-    info.type = 'secondary'
-    info.text = t('quality_lossless_24bit')
-  } else if (qualitys.flac) {
-    // info.type = 'secondary'
-    info.type = 'sq'
-    info.text = t('quality_lossless')
-  } else if (qualitys['320k']) {
-    info.type = 'hq'
-    info.text = t('quality_high_quality')
-  }
-
-  return info
-}
 
 export default memo(
   ({
@@ -60,7 +22,6 @@ export default memo(
     isShowAlbumName,
     playingId,
     isShowInterval,
-    listId,
     showCover = true,
     hideMenu = false,
   }: {
@@ -68,7 +29,7 @@ export default memo(
     index: number
     showSource?: boolean
     onPress: (item: LX.Music.MusicInfoOnline, index: number) => void
-    onLongPress: (item: LX.Music.MusicInfoOnline, index: number) => void
+    onLongPress?: (item: LX.Music.MusicInfoOnline, index: number) => void
     onShowMenu: (
       item: LX.Music.MusicInfoOnline,
       index: number,
@@ -78,145 +39,52 @@ export default memo(
     rowInfo: RowInfo
     isShowAlbumName: boolean
     isShowInterval: boolean
-    playingId?: string | null;
+    playingId?: string | null
     listId?: string
     showCover?: boolean
     hideMenu?: boolean
   }) => {
-    const theme = useTheme()
-    // 展示换源结果，但播放、菜单和多选仍定位原列表条目。
-    const rank = useContext(RankContext)?.get(item.id)
-    const translate = useI18n()
+    // 换源仅改变展示，菜单和多选仍使用原始条目。
     const displayInfo = item.meta.toggleMusicInfo ?? item
-    const isPlaying = playingId === item.id;
-    const isSelected = selectedList.includes(item)
+    const rank = useContext(RankContext)?.get(item.id)
     const isLiked = useIsWyLiked(displayInfo.meta.songId)
-    const selectedBackground = theme.isDark
-      ? theme['c-primary-alpha-600']
-      : theme['c-primary-background-active']
-
-    const moreButtonRef = useRef<TouchableOpacity>(null)
-    const handleShowMenu = () => {
-      if (moreButtonRef.current?.measure) {
-        moreButtonRef.current.measure((fx, fy, width, height, px, py) => {
-          onShowMenu(item, index, {
-            x: Math.ceil(px),
-            y: Math.ceil(py),
-            w: Math.ceil(width),
-            h: Math.ceil(height),
-          })
-        })
-      }
-    }
-
-    const showLikeButton = displayInfo.source === 'wy'
-
-    const handleLike = () => {
-      handleLikeMusic(displayInfo)
-    }
-
-    const tagInfo = useQualityTag(displayInfo)
     const historySource = (item as LX.Music.MusicInfoOnline & { playHistorySource?: LX.Player.PlayHistorySource }).playHistorySource
-    const singer = `${displayInfo.singer}${isShowAlbumName && displayInfo.meta.albumName ? `·${displayInfo.meta.albumName}` : ''}`
 
     return (
-      <View
-        style={{
-          ...styles.listItem,
-          width: rowInfo.rowWidth,
-          height: ITEM_HEIGHT,
-          backgroundColor: isSelected
-            ? selectedBackground
-            : isPlaying
-              ? theme['c-primary-background-hover']
-              : 'rgba(0,0,0,0)',
-        }}
-      >
-        <TouchableOpacity
-          style={styles.listItemLeft}
-          onPress={() => onPress(item, index)}
-          onLongPress={() => onLongPress(item, index)}
-        >
-
-
-          {rank && (
-            <View style={styles.snIndex}>
-              <Text size={12} color={rank.position <= 3 ? theme['c-primary-font'] : theme['c-font-label']}>{rank.position}</Text>
-            </View>
-          )}
-          {(!rank || showCover) && <View style={showCover ? styles.sn : styles.snIndex}>
-            {showCover ? (
-              <Image url={displayInfo.meta.picUrl} style={styles.albumArt} />
-            ) : isPlaying ? (
-              <PlayingIcon />
-            ) : (
-              <Text color={theme['c-font']} size={12}>
-                {index + 1}
-              </Text>
-            )}
-          </View>}
-          <View style={styles.itemInfo}>
-            <Text
-              numberOfLines={1}
-              size={14}
-              style={isPlaying ? styles.playingTitle : styles.songTitle}
-              color={isPlaying ? theme['c-primary-font'] : theme['c-font']}
-            >
-              {displayInfo.name}
-              {displayInfo.alias ? <Text size={13} color={theme['c-font-label']}> ({displayInfo.alias})</Text> : null}
-            </Text>
-            <View style={styles.listItemSingle}>
-              {showSource ? <Badge type="tertiary">{displayInfo.source.toUpperCase()}</Badge> : null}
-              {tagInfo.type ? <Badge type={tagInfo.type}>{tagInfo.text}</Badge> : null}
-              {displayInfo.meta.fee === 1 ? <Badge type="vip">VIP</Badge> : null}
-              {displayInfo.source === 'wy' && displayInfo.meta.originCoverType === 2 ? <Badge type="normal">cover</Badge> : null}
-              {historySource ? <Badge type="normal">{historySource}</Badge> : null}
-              <Text
-                style={styles.listItemSingleText}
-                size={11}
-                color={isPlaying ? theme['c-primary-alpha-200'] : theme['c-500']}
-                numberOfLines={1}
-              >
-                {singer}
-              </Text>
-            </View>
-          </View>
-          {rank ? (
-            <View style={styles.rankStats}>
-              {rank.count != null && <Text size={11} color={theme['c-500']} numberOfLines={1}>{translate('rank_count', { count: rank.count })}</Text>}
-              {rank.score > 0 && <View style={{ height: 3, marginTop: 3, borderRadius: 2, backgroundColor: theme['c-primary-font-active'], width: `${rank.score}%` }} />}
-            </View>
-          ) : isShowInterval ? (
-            <Text size={11} color={isPlaying ? theme['c-primary-alpha-200'] : theme['c-500']} numberOfLines={1}>
-              {displayInfo.interval}
-            </Text>
-          ) : null}
-        </TouchableOpacity>
-
-        {showLikeButton ? (
-          <TouchableOpacity onPress={handleLike} style={styles.likeButton}>
-            <Icon name={isLiked ? "love-filled" : "love"} size={16} color={isLiked ? theme['c-liked'] : theme['c-350']} />
-          </TouchableOpacity>
-        ) : null}
-
-        {hideMenu ? null : (
-          <TouchableOpacity onPress={handleShowMenu} ref={moreButtonRef} style={styles.moreButton}>
-            <Icon name="dots-vertical" style={{ color: theme['c-350'] }} size={12} />
-          </TouchableOpacity>
-        )}
-      </View>
+      <SongRow
+        item={displayInfo}
+        index={index}
+        width={rowInfo.rowWidth}
+        selected={selectedList.includes(item)}
+        playing={playingId === item.id}
+        showCover={showCover}
+        showSource={showSource}
+        isShowAlbumName={isShowAlbumName}
+        isShowInterval={isShowInterval}
+        rank={rank}
+        historySource={historySource}
+        liked={isLiked}
+        onLike={displayInfo.source === 'wy' ? () => handleLikeMusic(displayInfo) : undefined}
+        onPress={() => onPress(item, index)}
+        onLongPress={onLongPress && (() => onLongPress(item, index))}
+        onShowMenu={hideMenu ? undefined : position => onShowMenu(item, index, position)}
+      />
     )
   },
   (prevProps, nextProps) => {
     return !!(
+      prevProps.rowInfo.rowWidth === nextProps.rowInfo.rowWidth &&
       prevProps.item === nextProps.item &&
       prevProps.index === nextProps.index &&
       prevProps.showSource === nextProps.showSource &&
       prevProps.isShowAlbumName === nextProps.isShowAlbumName &&
       prevProps.isShowInterval === nextProps.isShowInterval &&
       prevProps.listId === nextProps.listId &&
-      prevProps.playingId === nextProps.playingId &&
+      (prevProps.playingId === prevProps.item.id) === (nextProps.playingId === nextProps.item.id) &&
       prevProps.hideMenu === nextProps.hideMenu &&
+      prevProps.onPress === nextProps.onPress &&
+      prevProps.onLongPress === nextProps.onLongPress &&
+      prevProps.onShowMenu === nextProps.onShowMenu &&
       (prevProps.item as any).playHistorySource === (nextProps.item as any).playHistorySource &&
       nextProps.selectedList.includes(nextProps.item) ==
       prevProps.selectedList.includes(nextProps.item) &&
@@ -224,90 +92,3 @@ export default memo(
     )
   }
 )
-
-const styles = createStyle({
-  listItem: {
-    flexDirection: 'row',
-    flexWrap: 'nowrap',
-    paddingLeft: 4,
-    paddingRight: 2,
-    borderRadius: 10,
-    alignItems: 'center',
-  },
-  listItemLeft: {
-    flex: 1,
-    flexGrow: 1,
-    flexShrink: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  rankStats: { width: 64, alignItems: 'flex-end' },
-  sn: {
-    width: 66,
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingLeft: 6,
-    paddingRight: 8,
-  },
-  snIndex: {
-    width: 40,
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingLeft: 5,
-    paddingRight: 5,
-  },
-  albumArt: {
-    width: 48,
-    height: 48,
-    borderRadius: 8,
-  },
-  itemInfo: {
-    flexGrow: 1,
-    flexShrink: 1,
-    paddingLeft: 2,
-    paddingRight: 4,
-  },
-  songTitle: {
-    fontWeight: '500',
-  },
-  playingTitle: {
-    fontWeight: '600',
-  },
-  listItemSingle: {
-    paddingTop: 3,
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  listItemTimeLabel: {
-    marginRight: 5,
-    fontWeight: '400',
-  },
-  listItemSingleText: {
-    flexGrow: 0,
-    flexShrink: 1,
-    fontWeight: '300',
-  },
-  listItemBadge: {
-    paddingLeft: 5,
-    paddingTop: 2,
-    alignSelf: 'flex-start',
-  },
-  listItemRight: {
-    flexGrow: 0,
-    flexShrink: 0,
-    flexBasis: 'auto',
-    justifyContent: 'center',
-  },
-  likeButton: {
-    height: '80%',
-    paddingHorizontal: 8,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  moreButton: {
-    height: '80%',
-    paddingLeft: 10,
-    paddingRight: 16,
-    justifyContent: 'center',
-  },
-})
