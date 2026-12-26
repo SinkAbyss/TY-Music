@@ -120,9 +120,8 @@ export function pushPlayDetailScreen(componentId: string, skipAnimation = false)
   requestAnimationFrame(() => {
     const theme = themeState.theme
     const hasPic = !!playerState.musicInfo.pic
-    const isImmersiveDark =
-      settingState.setting['theme.playerBackground'] === 'flow' ||
-      theme.isDark
+    const background = settingState.setting['theme.playerBackground']
+    const isImmersiveDark = background === 'darkFlow' || (background !== 'lightFlow' && theme.isDark)
     const playDetailBg = isImmersiveDark ? '#0c111a' : theme['c-content-background']
 
     void Navigation.push(componentId, {

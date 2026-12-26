@@ -17,7 +17,8 @@ export default memo(({ componentId }: { componentId: string }) => {
   const { width: winWidth, height: winHeight } = useWindowSize();
   const statusBarHeight = useStatusbarHeight();
   const isPlay = useIsPlay();
-  const isCoverSpin = useSettingValue('playDetail.isCoverSpin');
+  const circle = useSettingValue('playDetail.style') === 'circle';
+  const isCoverSpin = useSettingValue('playDetail.isCoverSpin') && circle;
   const spinValue = useRef(new Animated.Value(0)).current;
   const animationRef = useRef<Animated.CompositeAnimation | null>(null);
   const isAnimating = useRef(false);
@@ -101,17 +102,17 @@ export default memo(({ componentId }: { componentId: string }) => {
     return {
       width: imgWidth,
       height: imgWidth,
-      borderRadius: isCoverSpin ? imgWidth / 2 : 4,
+      borderRadius: circle ? imgWidth / 2 : 4,
       elevation: 3,
       opacity: 1, // 直接设置为1，让动画引擎控制可见性
     };
-  }, [winWidth, winHeight, statusBarHeight, isCoverSpin]);
+  }, [winWidth, winHeight, statusBarHeight, circle]);
 
   const imageStyle = useMemo(() => ({
     width: '100%',
     height: '100%',
     borderRadius: imageContainerStyle.borderRadius,
-  }), [imageContainerStyle.borderRadius]);
+  } as const), [imageContainerStyle.borderRadius]);
 
   let contentHeight = (winHeight - statusBarHeight - HEADER_HEIGHT) * 0.66;
   contentHeight -= contentHeight * (global.lx.fontSize - 1) * 0.2;

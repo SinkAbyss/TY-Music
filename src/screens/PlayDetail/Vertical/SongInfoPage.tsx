@@ -16,7 +16,7 @@ import TimeoutExitEditModal, {
   type TimeoutExitEditModalType,
   useTimeInfo,
 } from '@/components/TimeoutExitEditModal'
-import { createStyle } from '@/utils/tools'
+import { createStyle, toast } from '@/utils/tools'
 import { usePlayDetailPalette } from './components/CoverBackdrop'
 
 const SOURCE_I18N_KEYS: Record<string, string> = {
@@ -55,7 +55,8 @@ export default memo(({ onOpenSetting }: { onOpenSetting: () => void }) => {
   const t = useI18n()
   const playMusicInfo = usePlayMusicInfo()
   const playerMusicInfo = usePlayerMusicInfo()
-  const isCoverSpin = useSettingValue('playDetail.isCoverSpin')
+  const circle = useSettingValue('playDetail.style') === 'circle'
+  const isCoverSpin = useSettingValue('playDetail.isCoverSpin') && circle
   const desktopLyricEnabled = useSettingValue('desktopLyric.enable')
   const timeInfo = useTimeInfo()
   const desktopLyricRef = useRef<DesktopLyricEnableType>(null)
@@ -222,7 +223,10 @@ export default memo(({ onOpenSetting }: { onOpenSetting: () => void }) => {
           <View style={styles.quickGrid}>
             <TouchableOpacity
               activeOpacity={0.75}
-              onPress={() => updateSetting({ 'playDetail.isCoverSpin': !isCoverSpin })}
+              onPress={() => {
+                if (!circle) return toast(t('play_detail_spin_circle_only'))
+                updateSetting({ 'playDetail.isCoverSpin': !isCoverSpin })
+              }}
               style={[
                 styles.quickTile,
                 {

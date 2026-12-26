@@ -7,53 +7,70 @@ import { setNavActiveId } from '@/core/common'
 import { getBackTargetNavId } from '@/screens/Home/tabs'
 import Vertical from './Vertical'
 import Horizontal from './Horizontal'
-import { pages, type SettingScreenIds } from './Main'
+import { type SettingScreenIds, type SubPage } from './Main'
 
 export type { SettingScreenIds } from './Main'
 
-let pendingSettingScreen: SettingScreenIds | null = null
-let selectMountedScreen: ((id: SettingScreenIds) => void) | null = null
+interface SettingStack {
+  root: SettingScreenIds | null
+  direct: boolean
+  children: SubPage[]
+}
+
+// 横竖屏切换会重挂载 Settings，保留本次进入设置后的完整返回路径。
+let savedSettingStack: SettingStack | null = null
+let selectMountedScreen: ((stack: SettingStack) => void) | null = null
 
 export const setPendingSettingScreen = (id: SettingScreenIds | null) => {
-  if (id && commonState.navActiveId === 'nav_setting' && selectMountedScreen) {
-    pendingSettingScreen = null
-    selectMountedScreen(id)
-    return
-  }
-  pendingSettingScreen = id
+  savedSettingStack = { root: id, direct: !!id, children: [] }
+  if (commonState.navActiveId === 'nav_setting') selectMountedScreen?.(savedSettingStack)
 }
 
 export default function Settings() {
   const wide = useHorizontalMode()
-  const [selected, select] = useState<SettingScreenIds | null>(() => {
-    const preset = pendingSettingScreen
-    return commonState.navActiveId === 'nav_setting' && preset && pages[preset] ? preset : null
-  })
+  const [stack, setStack] = useState<SettingStack>(() =>
+    commonState.navActiveId === 'nav_setting' && savedSettingStack
+      ? savedSettingStack
+      : { root: null, direct: false, children: [] },
+  )
   useLayoutEffect(() => {
-    pendingSettingScreen = null
-    selectMountedScreen = select
+    savedSettingStack = stack
+  }, [stack])
+  useLayoutEffect(() => {
+    selectMountedScreen = setStack
     return () => {
       selectMountedScreen = null
+      if (commonState.navActiveId !== 'nav_setting') savedSettingStack = null
     }
   }, [])
 
-  const open = (id: SettingScreenIds) => {
+  const selected = stack.root ?? (wide ? global.lx.settingActiveId : null)
+  const page = stack.children[stack.children.length - 1]
+  const select = (id: SettingScreenIds) => {
     global.lx.settingActiveId = id
-    select(id)
+    setStack({ root: id, direct: false, children: [] })
+  }
+  const open = (child: SubPage) => {
+    setStack({ ...stack, root: selected, children: [...stack.children, child] })
   }
   const back = useCallback(() => {
-    if (!wide && selected) {
-      select(null)
+    if (stack.children.length) {
+      setStack({ ...stack, children: stack.children.slice(0, -1) })
+    } else if (!wide && stack.root && !stack.direct) {
+      setStack({ root: null, direct: false, children: [] })
     } else {
       const target = getBackTargetNavId('nav_setting', commonState.lastNavActiveId) ?? 'nav_mine'
       setNavActiveId(target)
     }
-  }, [wide, selected])
+  }, [wide, stack])
 
   const t = useI18n()
-  useHomeHeader({ showBack: selected !== null, title: selected ? t(`setting_${selected}`) : undefined })
+  const title = typeof page === 'object'
+    ? t(`setting_style_${page.style}`)
+    : selected ? t(`setting_${page ?? selected}`) : undefined
+  useHomeHeader({ showBack: selected !== null, title })
   useHomeBack(true, back)
 
   const Layout = wide ? Horizontal : Vertical
-  return <Layout selected={selected} onSelect={open} onBack={back} />
+  return <Layout selected={selected} onSelect={select} page={page} open={open} />
 }

@@ -1,7 +1,6 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react'
 import {
   Animated,
-  Easing,
   PanResponder,
   StyleSheet,
   TouchableWithoutFeedback,
@@ -39,17 +38,23 @@ import {
   type DrawerCategoryId,
 } from '../tabs'
 
-const SALT_EASING = Easing.bezier(0.32, 0.72, 0, 1)
-
 const lastPlayerPage = () => settingState.setting['playDetail.lastPage'] === 1 ? PAGE_LYRIC : PAGE_COVER
 
 function motionDriver(value: Animated.Value) {
   return {
     stopAnimation: (read?: (v: number) => void) => value.stopAnimation(read),
     setValue: (v: number) => value.setValue(v),
-    animate(toValue: number, duration: number, done: (finished: boolean) => void) {
-      Animated.timing(value, {
-        toValue, duration, easing: SALT_EASING, useNativeDriver: true,
+    animate(toValue: number, _duration: number, done: (finished: boolean) => void, velocity?: number) {
+      Animated.spring(value, {
+        toValue,
+        velocity: velocity ?? 0,
+        stiffness: 185,
+        damping: 27.2,
+        mass: 1,
+        overshootClamping: true,
+        restDisplacementThreshold: 0.002,
+        restSpeedThreshold: 0.002,
+        useNativeDriver: true,
       }).start(({ finished }) => done(finished))
     },
   }
@@ -79,13 +84,23 @@ export default memo(({ componentId }: { componentId: string }) => {
   const [drawerX] = useState(() => new Animated.Value(0))
   const [expandProgress] = useState(() => new Animated.Value(0))
   const [presentation] = useState(() => createPresentation(lastPlayerPage()))
-  const [drawer] = useState(() => {
-    const driver = motionDriver(drawerX)
-    return createDrawerMotion(drawerWidth, {
-      ...driver,
-      animate: (to, done) => driver.animate(to, 380, done),
-    }, redraw)
-  })
+  const [drawer] = useState(() => createDrawerMotion(drawerWidth, {
+    stopAnimation: read => drawerX.stopAnimation(read),
+    setValue: value => drawerX.setValue(value),
+    animate(toValue, done, velocity) {
+      Animated.spring(drawerX, {
+        toValue,
+        velocity: velocity ?? 0,
+        stiffness: 210,
+        damping: 29,
+        mass: 1,
+        overshootClamping: true,
+        restDisplacementThreshold: 0.5,
+        restSpeedThreshold: 0.5,
+        useNativeDriver: true,
+      }).start(({ finished }) => done(finished))
+    },
+  }, redraw))
   const [player] = useState(() => createPlayerOverlay(
     motionDriver(expandProgress),
     () => layout.current.height - MINI_CAPSULE_BOTTOM - MINI_CAPSULE_HEIGHT,

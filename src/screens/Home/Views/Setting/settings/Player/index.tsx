@@ -7,7 +7,6 @@ import IsHandleAudioFocus from './IsHandleAudioFocus'
 import IsEnableAudioOffload from './IsEnableAudioOffload'
 import IsAutoCleanPlayedList from './IsAutoCleanPlayedList'
 import IsShowBluetoothLyric from './IsShowBluetoothLyric'
-import IsShowNotificationImage from './IsShowNotificationImage'
 import IsShowLyricTranslation from './IsShowLyricTranslation'
 import IsShowLyricRoma from './IsShowLyricRoma'
 import IsS2T from './IsS2T'
@@ -19,18 +18,22 @@ export default memo(() => {
   const t = useI18n()
 
   return (
-    <Section title={t('setting_player')}>
+    <>
       <PlayDetailShortcuts />
-      <IsSavePlayTime />
-      <IsAutoCleanPlayedList />
-      <IsHandleAudioFocus />
-      <IsEnableAudioOffload />
-      <IsShowBluetoothLyric />
-      <IsShowLyricTranslation />
-      <IsShowLyricRoma />
-      <IsS2T />
-      <MaxCache />
-      <PlayHighQuality />
-    </Section>
+      <Section title={t('setting_audio_engine')}>
+        <PlayHighQuality />
+        <IsSavePlayTime />
+        <IsAutoCleanPlayedList />
+        <IsHandleAudioFocus />
+        <IsEnableAudioOffload />
+        <IsShowBluetoothLyric />
+        <MaxCache />
+      </Section>
+      <Section title={t('setting_lyrics_display')}>
+        <IsShowLyricTranslation />
+        <IsShowLyricRoma />
+        <IsS2T />
+      </Section>
+    </>
   )
 })

@@ -10,8 +10,12 @@ const filePath = (uri: string) => uri.replace(/^file:\/\//, '')
 export async function replaceBackgroundImage(forPlayer: boolean, uri: string) {
   const { setting } = settingState
   const previous = setting[forPlayer ? 'theme.playerBgPicPath' : 'theme.customBgPicPath']
+  const playerMode = setting['theme.playerBackground']
   const change: Partial<LX.AppSetting> = forPlayer
-    ? { 'theme.playerBgPicPath': uri, 'theme.playerBackground': uri ? 'custom' : 'flow' }
+    ? {
+        'theme.playerBgPicPath': uri,
+        'theme.playerBackground': uri ? 'custom' : playerMode === 'custom' ? 'followUi' : playerMode,
+      }
     : { 'theme.customBgPicPath': uri, 'theme.background': uri ? 'custom' : 'default' }
 
   // 先更新内存，让其他待保存的设置也使用新路径。写入成功后才能清理旧文件。

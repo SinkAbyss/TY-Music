@@ -122,11 +122,10 @@ const hexToRgba = (hex: string, alpha: number, fallback = 'rgba(20, 26, 38, 1)')
 
 export const usePlayDetailPalette = (): PlayDetailPalette => {
   const theme = useTheme()
-  const useAdaptiveFlow = useSettingValue('theme.playerBackground') === 'flow'
   const coverColors = useContext(CoverColorsContext)
 
   return useMemo<PlayDetailPalette>(() => {
-    if (useAdaptiveFlow) {
+    if (coverColors) {
       const isLightCover = Boolean(coverColors?.isLight)
       if (isLightCover) {
         const ink = coverColors?.inkPrimary || '#261C3D'
@@ -210,52 +209,52 @@ export const usePlayDetailPalette = (): PlayDetailPalette => {
       heartColor: '#D6336C',
       starColor: '#D97706',
     }
-  }, [useAdaptiveFlow, theme, coverColors])
+  }, [theme, coverColors])
 }
 
-export default memo(
-  ({
-    children,
-    paused = false,
-    backdropOpacity,
-  }: {
-    children: React.ReactNode
-    paused?: boolean
-    backdropOpacity?: Animated.AnimatedInterpolation<number> | Animated.Value
-  }) => {
-  const theme = useTheme()
+// 原生取色返回匹配封面明暗的整套颜色。强制切换基调时同时调整底色、文字和进度条。
+function tint(color: string, light: boolean, amount: number) {
+  const rgb = parseInt(color.slice(1), 16)
+  const channels = [rgb >> 16, (rgb >> 8) & 255, rgb & 255]
+  return '#' + channels.map(channel =>
+    Math.round(channel * (1 - amount) + (light ? 255 : 0) * amount).toString(16).padStart(2, '0')
+  ).join('')
+}
+
+function toneColors(colors: ExtractedCoverColors, light: boolean): ExtractedCoverColors {
+  if (colors.isLight === light) return colors
+  return {
+    isLight: light,
+    primary: tint(colors.primary, light, light ? 0.68 : 0.54),
+    secondary: tint(colors.secondary, light, light ? 0.68 : 0.56),
+    accent: tint(colors.accent, light, light ? 0.62 : 0.45),
+    deep: tint(colors.primary, light, light ? 0.8 : 0.86),
+    highlight: tint(colors.primary, !light, light ? 0.36 : 0.45),
+    inkPrimary: tint(colors.primary, !light, light ? 0.78 : 0.87),
+  }
+}
+
+export function usesImmersiveBackdropCover(
+  style: LX.AppSetting['playDetail.style'],
+  background: LX.AppSetting['theme.playerBackground'],
+  playerBgPicPath: string,
+  coverUrl: string | null | undefined,
+) {
+  return style === 'immersive' && !(background === 'custom' && playerBgPicPath) && !!coverUrl
+}
+
+// 同一页的预览共用一次封面取色。
+export function usePlayerArtwork() {
   const background = useSettingValue('theme.playerBackground')
   const playerBgPath = useSettingValue('theme.playerBgPicPath')
   const customBgPicPath = background === 'custom' ? playerBgPath : ''
-  const picOpacity = useSettingValue('theme.picOpacity')
-  const blur = useSettingValue('theme.blur')
+  const useAmbientCover = !customBgPicPath
   const playMusicInfo = usePlayMusicInfo()
   const playerMusicInfo = usePlayerMusicInfo()
-  const { width, height } = useWindowSize()
-
-  const svgIds = useRef<null | {
-    base: string
-    orb1: string
-    orb2: string
-    orb3: string
-    scrim: string
-  }>(null)
-  if (!svgIds.current) {
-    const seq = ++backdropSvgSeq
-    svgIds.current = {
-      base: `pdBaseGrad_${seq}`,
-      orb1: `pdOrb1_${seq}`,
-      orb2: `pdOrb2_${seq}`,
-      orb3: `pdOrb3_${seq}`,
-      scrim: `pdScrim_${seq}`,
-    }
-  }
-
   const musicInfo = playMusicInfo.musicInfo
     ? ('progress' in playMusicInfo.musicInfo ? playMusicInfo.musicInfo.metadata.musicInfo : playMusicInfo.musicInfo)
     : null
   const coverUrl = playerMusicInfo.pic || musicInfo?.meta?.picUrl || ''
-  const useAmbientCover = background === 'flow'
   const fallbackPalette = useMemo(
     () => pickFallbackPalette(musicInfo?.id || musicInfo?.name || ''),
     [musicInfo?.id, musicInfo?.name],
@@ -294,13 +293,74 @@ export default memo(
     }
   }, [useAmbientCover, coverUrl])
 
-  const activeColors = extractedColors ?? fallbackPalette
-  const isLightCover = Boolean(activeColors.isLight)
+  return { musicInfo, coverUrl, background, customBgPicPath, extractedColors, fallbackPalette }
+}
+
+interface BackdropProps {
+  children: React.ReactNode
+  paused?: boolean
+  backdropOpacity?: Animated.AnimatedInterpolation<number> | Animated.Value
+}
+
+export default memo((props: BackdropProps) => {
+  const artwork = usePlayerArtwork()
+  const style = useSettingValue('playDetail.style')
+  const { width, height } = useWindowSize()
+  return <PlayerBackdrop {...props} artwork={artwork} style={style} width={width} height={height} />
+})
+
+export function PlayerBackdrop({
+  children, artwork, style, width, height, paused = false, backdropOpacity,
+  dynamicFlow, immersiveAutoTone,
+}: BackdropProps & {
+  artwork: ReturnType<typeof usePlayerArtwork>
+  style: LX.AppSetting['playDetail.style']
+  width: number
+  height: number
+  dynamicFlow?: boolean
+  immersiveAutoTone?: boolean
+}) {
+  const theme = useTheme()
+  const { background, customBgPicPath, coverUrl, extractedColors, fallbackPalette } = artwork
+  const useAmbientCover = !customBgPicPath
+  const picOpacity = useSettingValue('theme.playerPicOpacity')
+  const blur = useSettingValue('theme.playerBlur')
+  const savedFlow = useSettingValue('playDetail.dynamicFlow')
+  const savedAutoTone = useSettingValue('playDetail.immersiveAutoTone')
+  const immersive = usesImmersiveBackdropCover(style, background, customBgPicPath, coverUrl)
+  const flowPaused = paused || !(dynamicFlow ?? savedFlow)
+  const autoTone = immersiveAutoTone ?? savedAutoTone
+  const lightFlow = background === 'lightFlow' || (background !== 'darkFlow' && !theme.isDark)
+  const isLightCover = immersive && autoTone ? extractedColors?.isLight ?? lightFlow : lightFlow
+  const activeColors = useMemo(
+    () => toneColors(extractedColors ?? fallbackPalette, isLightCover),
+    [extractedColors, fallbackPalette, isLightCover],
+  )
+
+  const svgIds = useRef<null | {
+    base: string
+    orb1: string
+    orb2: string
+    orb3: string
+    edges: string
+    scrim: string
+  }>(null)
+  if (!svgIds.current) {
+    const seq = ++backdropSvgSeq
+    svgIds.current = {
+      base: `pdBaseGrad_${seq}`,
+      orb1: `pdOrb1_${seq}`,
+      orb2: `pdOrb2_${seq}`,
+      orb3: `pdOrb3_${seq}`,
+      edges: `pdEdges_${seq}`,
+      scrim: `pdScrim_${seq}`,
+    }
+  }
 
   // JS SVG 兜底动效（仅在原生 AGSL Shader 不可用时运行）
   const driftAnim = useRef(new Animated.Value(0)).current
   useEffect(() => {
-    if (!useAmbientCover || NativeFlowBackgroundView || paused) return
+    if (!useAmbientCover || NativeFlowBackgroundView || flowPaused) return
     const loop = Animated.loop(
       Animated.sequence([
         Animated.timing(driftAnim, {
@@ -319,7 +379,7 @@ export default memo(
     )
     loop.start()
     return () => loop.stop()
-  }, [useAmbientCover, paused, driftAnim])
+  }, [useAmbientCover, flowPaused, driftAnim])
 
   const orbTranslateX = driftAnim.interpolate({
     inputRange: [0, 1],
@@ -375,7 +435,7 @@ export default memo(
                   <NativeFlowBackgroundView
                     colors={flowColors}
                     isLight={isLightCover}
-                    paused={paused}
+                    paused={flowPaused}
                     style={StyleSheet.absoluteFill}
                   />
                   {/* 2. 极轻柔封面散景融合层：浅色封面柔和通透，深色封面丰富光影 */}
@@ -475,12 +535,37 @@ export default memo(
               />
             </View>
           ) : null}
+          {immersive && imageSource && (
+            <>
+              <Image
+                source={imageSource}
+                resizeMode="cover"
+                blurRadius={1}
+                style={{ width, height: height * 0.58 }}
+              />
+              <Svg width={width} height={height} style={StyleSheet.absoluteFill}>
+                <Defs>
+                  <LinearGradient id={svgIds.current.edges} x1="0" y1="0" x2="0" y2="1">
+                    <Stop offset="0" stopColor={rootBg} stopOpacity="0.92" />
+                    <Stop offset="0.08" stopColor={rootBg} stopOpacity="0.62" />
+                    <Stop offset="0.21" stopColor={rootBg} stopOpacity="0" />
+                    <Stop offset="0.35" stopColor={rootBg} stopOpacity="0" />
+                    <Stop offset="0.47" stopColor={rootBg} stopOpacity="0.36" />
+                    <Stop offset="0.55" stopColor={rootBg} stopOpacity="0.94" />
+                    <Stop offset="0.58" stopColor={rootBg} stopOpacity="1" />
+                    <Stop offset="0.78" stopColor={rootBg} stopOpacity="0" />
+                  </LinearGradient>
+                </Defs>
+                <Rect width={width} height={height} fill={`url(#${svgIds.current.edges})`} />
+              </Svg>
+            </>
+          )}
         </Animated.View>
         {children}
       </View>
     </CoverColorsContext.Provider>
   )
-})
+}
 
 const styles = StyleSheet.create({
   root: {

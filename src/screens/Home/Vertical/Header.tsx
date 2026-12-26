@@ -1,9 +1,9 @@
 import { memo } from 'react'
-import { TouchableOpacity, View } from 'react-native'
+import { StyleSheet, TouchableOpacity, View } from 'react-native'
+import { useSettingValue } from '@/store/setting/hook'
 import { useTheme } from '@/store/theme/hook'
 import { useNavActiveId, useStatusbarHeight } from '@/store/common/hook'
 import { useI18n } from '@/lang'
-import { createStyle } from '@/utils/tools'
 import FrostedGlass from '@/components/common/FrostedGlass'
 import { SvgIcon } from '@/components/common/SvgIcon'
 import Text from '@/components/common/Text'
@@ -28,6 +28,7 @@ export default memo(
     onToggleDrawer?: () => void
   }) => {
   const theme = useTheme()
+  const floating = useSettingValue('theme.headerStyle') === 'floating'
   const navId = useNavActiveId()
   const t = useI18n()
   const statusBarHeight = useStatusbarHeight()
@@ -38,6 +39,25 @@ export default memo(
   const title = pageTitle || (activeCat && !isHeaderBackNavId(navId)
     ? t(CATEGORY_LABEL_KEY.get(activeCat)!)
     : t(navId as Parameters<typeof t>[0]))
+
+  const button = (icon: string, label: string, onPress?: () => void) => {
+    const glyph = <SvgIcon name={icon} rawSize={20} color={theme['c-font']} />
+    return (
+      <TouchableOpacity
+        style={styles.circleBtn}
+        activeOpacity={0.78}
+        onPress={onPress}
+        accessibilityRole="button"
+        accessibilityLabel={label}
+      >
+        {floating ? (
+          <FrostedGlass cornerRadius={20} style={[styles.circleBtn, styles.raised]}>
+            {glyph}
+          </FrostedGlass>
+        ) : glyph}
+      </TouchableOpacity>
+    )
+  }
 
   return (
     <>
@@ -51,59 +71,29 @@ export default memo(
           },
         ]}
       >
-        <View style={styles.left} pointerEvents="box-none">
-          {showBack ? (
-            <TouchableOpacity
-              activeOpacity={0.78}
-              onPress={back}
-              accessibilityRole="button"
-              accessibilityLabel={t('back')}
-            >
-              <FrostedGlass cornerRadius={20} style={styles.circleBtn}>
-                <SvgIcon name="back-arrow" size={20} color={theme['c-font']} />
-              </FrostedGlass>
-            </TouchableOpacity>
-          ) : (
-            <TouchableOpacity
-              activeOpacity={0.78}
-              onPress={onToggleDrawer}
-              accessibilityRole="button"
-              accessibilityLabel={t('drawer_open_menu')}
-            >
-              <FrostedGlass cornerRadius={20} style={styles.circleBtn}>
-                <SvgIcon name="menu-hamburger" size={19} color={theme['c-font']} />
-              </FrostedGlass>
-            </TouchableOpacity>
-          )}
-          <Text
-            style={showBack ? styles.overlayTitle : styles.tabTitle}
-            size={showBack ? 17 : 18}
-            numberOfLines={1}
-          >
-            {title}
-          </Text>
+        <View pointerEvents="box-none" style={floating && !showSearchTypes && styles.side}>
+          {showBack
+            ? button('back-arrow', t('back'), back)
+            : button('menu-hamburger', t('drawer_open_menu'), onToggleDrawer)}
         </View>
-
-        {showSearchTypes ? (
-          <SearchTypeSelector />
-        ) : onSearch ? (
-          <TouchableOpacity
-            activeOpacity={0.78}
-            onPress={onSearch}
-            accessibilityRole="button"
-            accessibilityLabel={t('nav_search')}
-          >
-            <FrostedGlass cornerRadius={20} style={styles.circleBtn}>
-              <SvgIcon name="search-glass" size={19} color={theme['c-font']} />
-            </FrostedGlass>
-          </TouchableOpacity>
-        ) : null}
+        <Text
+          style={[styles.title, floating ? styles.center : styles.classicTitle, { fontWeight: showBack ? '600' : '700' }]}
+          size={showBack ? 17 : 18}
+          numberOfLines={1}
+        >
+          {title}
+        </Text>
+        <View pointerEvents="box-none" style={[floating ? styles.side : styles.classicRight, styles.right]}>
+          {showSearchTypes ? <SearchTypeSelector /> : onSearch
+            ? button('search-glass', t('nav_search'), onSearch)
+            : null}
+        </View>
       </View>
     </>
   )
 })
 
-const styles = createStyle({
+const styles = StyleSheet.create({
   container: {
     position: 'absolute',
     top: 0,
@@ -115,25 +105,17 @@ const styles = createStyle({
     paddingHorizontal: 14,
     zIndex: 18,
   },
-  left: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
+  side: { flex: 1, minWidth: 40 },
+  classicRight: { maxWidth: '60%' },
+  right: { flexDirection: 'row', justifyContent: 'flex-end', height: '100%', alignItems: 'center' },
+  title: { flexShrink: 1, marginHorizontal: 8 },
+  center: { textAlign: 'center' },
+  classicTitle: { flexGrow: 1, textAlign: 'left' },
+  raised: { elevation: 3 },
   circleBtn: {
     width: 40,
     height: 40,
     alignItems: 'center',
     justifyContent: 'center',
-    elevation: 3,
-  },
-  tabTitle: {
-    flexShrink: 1,
-    fontWeight: '700',
-  },
-  overlayTitle: {
-    flexShrink: 1,
-    fontWeight: '600',
   },
 })

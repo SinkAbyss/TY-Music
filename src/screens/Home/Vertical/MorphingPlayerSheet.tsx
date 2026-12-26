@@ -27,6 +27,7 @@ import MorphClip from '@/components/common/MorphClip'
 import Text from '@/components/common/Text'
 import { SvgIcon } from '@/components/common/SvgIcon'
 import PlayDetailVertical from '@/screens/PlayDetail/Vertical'
+import { usesImmersiveBackdropCover } from '@/screens/PlayDetail/Vertical/components/CoverBackdrop'
 import { PAGE_COVER, type PlayerPresentation } from '@/screens/PlayDetail/presentation'
 import {
   derivePlayerView, type PlayerPhase, type PlayerOverlay, type DragHandle, type DragKind,
@@ -219,7 +220,9 @@ export default memo(
     const { keyboardShown } = useKeyboard()
     const playMusicInfo = usePlayMusicInfo()
     const playerMusicInfo = usePlayerMusicInfo()
-    const isCoverSpin = useSettingValue('playDetail.isCoverSpin')
+    const playerStyle = useSettingValue('playDetail.style')
+    const background = useSettingValue('theme.playerBackground')
+    const playerBgPicPath = useSettingValue('theme.playerBgPicPath')
 
     const rawMusicInfo = playMusicInfo.musicInfo
     const metaPic = rawMusicInfo
@@ -228,6 +231,7 @@ export default memo(
         : rawMusicInfo.meta?.picUrl
       : undefined
     const coverUrl = playerMusicInfo.pic || metaPic || ''
+    const immersive = usesImmersiveBackdropCover(playerStyle, background, playerBgPicPath, coverUrl)
     const hasTrack = Boolean(playerMusicInfo.id || rawMusicInfo)
 
     const [coverError, setCoverError] = useState(false)
@@ -391,13 +395,23 @@ export default memo(
         coverGeom.expanded.size / 2,
         MINI_COVER_RADIUS / Math.max(coverGeom.minScale, 0.01),
       )
-      const endR = isCoverSpin ? coverGeom.expanded.size / 2 : PLAY_DETAIL_COVER_RADIUS
+      const endR = playerStyle === 'circle' ? coverGeom.expanded.size / 2 : PLAY_DETAIL_COVER_RADIUS
       return expandProgress.interpolate({
         inputRange: [0, 1],
         outputRange: [startR, endR],
         extrapolate: 'clamp',
       })
-    }, [expandProgress, coverGeom.expanded.size, coverGeom.minScale, isCoverSpin])
+    }, [expandProgress, coverGeom.expanded.size, coverGeom.minScale, playerStyle])
+
+    const coverOpacity = useMemo(() => {
+      if (!showSharedCover) return 0
+      if (!immersive) return 1
+      return expandProgress.interpolate({
+        inputRange: [0, 0.18, 0.72],
+        outputRange: [1, 1, 0],
+        extrapolate: 'clamp',
+      })
+    }, [showSharedCover, immersive, expandProgress])
 
     const coverElevation = useMemo(
       () =>
@@ -487,7 +501,7 @@ export default memo(
                   width: coverGeom.expanded.size,
                   height: coverGeom.expanded.size,
                   borderRadius: coverBorderRadius,
-                  opacity: showSharedCover ? 1 : 0,
+                  opacity: coverOpacity,
                   elevation: showSharedCover ? coverElevation : 0,
                   shadowOpacity: showSharedCover ? 0.36 : 0,
                   transform: [

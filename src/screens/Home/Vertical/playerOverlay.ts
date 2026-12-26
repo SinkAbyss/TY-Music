@@ -22,7 +22,7 @@ interface ActiveDrag {
 interface ProgressDriver {
   stopAnimation: (read?: (value: number) => void) => void
   setValue: (value: number) => void
-  animate: (to: number, duration: number, done: (finished: boolean) => void) => void
+  animate: (to: number, duration: number, done: (finished: boolean) => void, velocity?: number) => void
 }
 
 export function derivePlayerView(
@@ -83,7 +83,7 @@ export function createPlayerOverlay(driver: ProgressDriver, travel: () => number
   }
 
   // 调用方先使旧会话失效。stopAnimation 可同步触发上一段动画的完成回调。
-  function settle(target: Stable, animated = true, rebound = false) {
+  function settle(target: Stable, animated = true, rebound = false, velocity = 0) {
     const token = animToken
     const opening = target === 'open'
     const { isAnimating } = derivePlayerView(phase)
@@ -97,7 +97,7 @@ export function createPlayerOverlay(driver: ProgressDriver, travel: () => number
       const p = Number.isFinite(value) ? clamp(value) : lastProgress
       lastProgress = p
       const to = opening ? 1 : 0
-      if (!animated || (!opening && p <= 0.005) || (rebound && p >= 0.995)) {
+      if (!animated || (opening ? p >= 0.995 : p <= 0.005)) {
         write(to)
         setPhase(target)
         return
@@ -112,7 +112,7 @@ export function createPlayerOverlay(driver: ProgressDriver, travel: () => number
         if (finished) lastProgress = to
         else write(to)
         setPhase(target)
-      })
+      }, (to - p) * velocity < 0 ? 0 : velocity)
     }
 
     if (needRead && animated) driver.stopAnimation(run)
@@ -135,12 +135,16 @@ export function createPlayerOverlay(driver: ProgressDriver, travel: () => number
   }
 
   function apply(drag: ActiveDrag) {
-    write(clamp(drag.startP - drag.latestDy / Math.max(1, travel())))
+    const distance = Math.max(1, travel())
+    write(clamp(drag.startP - drag.latestDy / distance))
     if (!drag.pendingRelease) return
     const { vy } = drag.pendingRelease
+    // 手势向下为正，展开进度向上为正。将 dp/ms 换成每秒进度。
+    const rawVel = (-vy * 1000) / distance
+    const velocity = Math.max(-6, Math.min(6, rawVel))
     const dy = drag.latestDy
     if (drag.kind === 'interrupt' && Math.abs(dy) < 8 && Math.abs(vy) < 0.25) {
-      settle(origin, true, origin === 'open')
+      settle(origin, true, origin === 'open', velocity)
       return
     }
     const open = drag.kind === 'mini'
@@ -148,7 +152,7 @@ export function createPlayerOverlay(driver: ProgressDriver, travel: () => number
       : drag.kind === 'dismiss'
         ? !(dy > 80 || vy > 0.42)
         : vy < -0.42 ? true : vy > 0.42 ? false : lastProgress > 0.45
-    settle(open ? 'open' : 'closed', true, drag.kind === 'dismiss' && open)
+    settle(open ? 'open' : 'closed', true, drag.kind === 'dismiss' && open, velocity)
   }
 
   function startDrag(kind: DragKind): DragHandle | null {

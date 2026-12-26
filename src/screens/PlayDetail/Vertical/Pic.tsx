@@ -5,6 +5,7 @@ import { useIsPlay, usePlayMusicInfo, usePlayerMusicInfo } from '@/store/player/
 import { useWindowSize } from '@/utils/hooks';
 import { NAV_SHEAR_NATIVE_IDS } from '@/config/constant';
 import { HEADER_HEIGHT } from './components/Header';
+import { usesImmersiveBackdropCover } from './components/CoverBackdrop';
 import Image from '@/components/common/Image';
 import { SvgIcon } from '@/components/common/SvgIcon';
 import { useStatusbarHeight } from '@/store/common/hook';
@@ -33,7 +34,10 @@ export default memo(
   const { width: winWidth, height: winHeight } = useWindowSize();
   const statusBarHeight = useStatusbarHeight();
   const isPlay = useIsPlay();
-  const isCoverSpin = useSettingValue('playDetail.isCoverSpin');
+  const style = useSettingValue('playDetail.style');
+  const background = useSettingValue('theme.playerBackground');
+  const playerBgPicPath = useSettingValue('theme.playerBgPicPath');
+  const isCoverSpin = useSettingValue('playDetail.isCoverSpin') && style === 'circle';
   const spinValue = useRef(new Animated.Value(0)).current;
   const animationRef = useRef<Animated.CompositeAnimation | null>(null);
   const isAnimating = useRef(false);
@@ -120,7 +124,7 @@ export default memo(
     return {
       width: imgWidth,
       height: imgWidth,
-      borderRadius: isCoverSpin ? imgWidth / 2 : PLAY_DETAIL_COVER_RADIUS,
+      borderRadius: style === 'circle' ? imgWidth / 2 : PLAY_DETAIL_COVER_RADIUS,
       elevation: hidden ? 0 : 14,
       shadowColor: '#000',
       shadowOffset: { width: 0, height: 12 },
@@ -128,7 +132,7 @@ export default memo(
       shadowRadius: 20,
       opacity: hidden ? 0 : 1,
     };
-  }, [coverSize, hidden, statusBarHeight, winHeight, winWidth, isCoverSpin]);
+  }, [coverSize, hidden, statusBarHeight, winHeight, winWidth, style]);
 
   const imageStyle = useMemo(() => ({
     width: '100%',
@@ -208,34 +212,43 @@ export default memo(
         ? musicInfo.musicInfo.metadata.musicInfo.meta?.picUrl
         : musicInfo.musicInfo.meta?.picUrl
       : undefined);
+  const immersive = usesImmersiveBackdropCover(style, background, playerBgPicPath, coverUrl);
 
   return (
     <View style={[styles.container, coverSize ? styles.containerExact : null]}>
       <TouchableWithoutFeedback onLongPress={handleLongPress} disabled={hidden}>
-        <View ref={coverRef} style={[styles.shadowWrap, imageContainerStyle]}>
-          <View style={[styles.clipWrap, { borderRadius: imageContainerStyle.borderRadius }]}>
-            <Animated.View
-              style={{
-                width: '100%',
-                height: '100%',
-                alignItems: 'center',
-                justifyContent: 'center',
-                transform: isCoverSpin ? [{ rotate: spin }] : [],
-              }}
-            >
-              {coverUrl || !coverSize ? (
-                <Image
-                  url={coverUrl}
-                  transition="none"
-                  priority={FastImage.priority.high}
-                  nativeID={NAV_SHEAR_NATIVE_IDS.playDetail_pic}
-                  style={imageStyle}
-                />
-              ) : (
-                <SvgIcon name="album-disc" size={56} color="rgba(255,255,255,0.68)" />
-              )}
-            </Animated.View>
-          </View>
+        <View
+          ref={coverRef}
+          collapsable={false}
+          style={immersive
+            ? { width: imageContainerStyle.width, height: imageContainerStyle.height }
+            : [styles.shadowWrap, imageContainerStyle]}
+        >
+          {!immersive && (
+            <View style={[styles.clipWrap, { borderRadius: imageContainerStyle.borderRadius }]}>
+              <Animated.View
+                style={{
+                  width: '100%',
+                  height: '100%',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  transform: isCoverSpin ? [{ rotate: spin }] : [],
+                }}
+              >
+                {coverUrl ? (
+                  <Image
+                    url={coverUrl}
+                    transition="none"
+                    priority={FastImage.priority.high}
+                    nativeID={NAV_SHEAR_NATIVE_IDS.playDetail_pic}
+                    style={imageStyle}
+                  />
+                ) : (
+                  <SvgIcon name="album-disc" size={56} color="rgba(255,255,255,0.68)" />
+                )}
+              </Animated.View>
+            </View>
+          )}
         </View>
       </TouchableWithoutFeedback>
       {menuVisible && <Menu ref={menuRef} menus={menus} onPress={handleMenuPress} onHide={() => setMenuVisible(false)} />}

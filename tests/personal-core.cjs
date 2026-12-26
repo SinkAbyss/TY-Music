@@ -539,6 +539,7 @@ async function test(){
   const defaultSettingMod = load('../config/defaultSetting', {})
   const themes = load('../theme/themes/themes')
   const migrateSettingMod = load('../config/migrateSetting', {
+    '@/config/defaultSetting': defaultSettingMod,
     '@/utils': { compareVer },
     '@/theme/themes/themes': themes,
     '@/theme/themes/presets': load('../theme/themes/presets', { './themes': themes }),
@@ -548,6 +549,43 @@ async function test(){
     '@/config/defaultSetting': defaultSettingMod,
     '@/config/migrateSetting': migrateSettingMod,
   })
+  const wallpaperPaths = {
+    'theme.customBgPicPath': '/test/global.jpg',
+    'theme.playerBgPicPath': '/test/player.jpg',
+  }
+  for (const oldMode of ['flow', 'theme']) {
+    const legacy = {
+      version: '2.2', ...wallpaperPaths, 'theme.background': 'cover',
+      'theme.playerBackground': oldMode, 'theme.blur': 9, 'theme.picOpacity': 0,
+    }
+    for (const migrated of [
+      migrateSettingMod.default(legacy),
+      backupDataMod.normalizeBackupSettingsForRestore(legacy).settings,
+      backupDataMod.normalizeBackupSettingsForRestore({ ...legacy, version: undefined }).settings,
+    ]) {
+      assert.equal(migrated['theme.background'], 'default')
+      assert.equal(migrated['theme.playerBackground'], 'followUi')
+      for (const [key, value] of Object.entries(wallpaperPaths)) assert.equal(migrated[key], value)
+      assert.equal(migrated['theme.headerStyle'], 'floating')
+      assert.equal(migrated['playDetail.style'], 'default')
+      assert.equal(migrated['playDetail.dynamicFlow'], true)
+      assert.equal(migrated['playDetail.immersiveAutoTone'], true)
+      assert.equal(migrated['theme.playerBlur'], 9)
+      assert.equal(migrated['theme.playerPicOpacity'], 0)
+    }
+  }
+  assert.match(backupActionsSrc, /fullSettings: Partial<LX.AppSetting> = \{ \.\.\.settingState.setting \}[\s\S]*?settings: fullSettings,/)
+  const fullSettings = {
+    ...defaultSettingMod.default, ...wallpaperPaths,
+    'theme.headerStyle': 'classic', 'theme.playerBackground': 'darkFlow',
+    'playDetail.style': 'immersive', 'playDetail.dynamicFlow': false,
+    'playDetail.immersiveAutoTone': false, 'theme.playerBlur': 31, 'theme.playerPicOpacity': 55,
+  }
+  const roundTrip = backupDataMod.normalizeBackupSettingsForRestore(JSON.parse(JSON.stringify(fullSettings)))
+  for (const key of Object.keys(fullSettings).filter(key => /^(theme|playDetail)\./.test(key))) {
+    assert.equal(roundTrip.settings[key], fullSettings[key], key)
+  }
+
   const restoredSettings = backupDataMod.normalizeBackupSettingsForRestore({
     version: '2.0',
     'playDetail.isCoverSpin': true,
@@ -561,7 +599,9 @@ async function test(){
   })
   assert.equal(restoredSettings.settings['common.wy_cookie'], 'MUSIC_U=secret_local_only;')
   assert.equal(restoredSettings.settings['sync.webdav.password'], 'wd_pass')
-  assert.equal(restoredSettings.settings['playDetail.isCoverSpin'], false)
+  assert.equal(restoredSettings.settings['playDetail.isCoverSpin'], true)
+  assert.equal(restoredSettings.settings['playDetail.style'], 'circle')
+  assert.equal(migrateSettingMod.default({ version: '2.0' })['playDetail.isCoverSpin'], false)
   assert.equal('version' in restoredSettings.settings, false)
   assert.deepEqual(JSON.parse(restoredSettings.settings['localMusic.paths']), [
     '/storage/emulated/0/Music/Flac',
@@ -573,6 +613,10 @@ async function test(){
     'playDetail.isCoverSpin': true,
   })
   assert.equal(restoredV21.settings['playDetail.isCoverSpin'], true)
+  assert.equal(restoredV21.settings['playDetail.style'], 'circle')
+  const spinning = { version: '2.2', 'playDetail.isCoverSpin': true }
+  assert.equal(migrateSettingMod.default(spinning)['playDetail.style'], 'circle')
+  assert.equal(migrateSettingMod.default({ ...spinning, 'playDetail.style': 'immersive' })['playDetail.style'], 'immersive')
   assert.throws(() => backupDataMod.normalizeBackupSettingsForRestore({ 'theme.playerBgPicPath': null }), /背景图片路径/)
   assert.throws(() => backupDataMod.normalizeBackupSettingsForRestore({ 'theme.accentColor': 123 }), /主题颜色/)
   assert.equal('version' in restoredV21.settings, false)

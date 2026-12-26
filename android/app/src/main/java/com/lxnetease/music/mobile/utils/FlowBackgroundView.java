@@ -201,6 +201,7 @@ public class FlowBackgroundView extends View {
   public void setPaused(boolean isPaused) {
     if (this.paused == isPaused) return;
     this.paused = isPaused;
+    if (paused && morphing) invalidate();
     updateRunningState();
   }
 
@@ -244,7 +245,9 @@ public class FlowBackgroundView extends View {
   }
 
   private void updateMorphedColors(long nowMs) {
-    if (!morphing) {
+    // Paused views have no frame callbacks to finish a color transition.
+    if (paused || !morphing) {
+      morphing = false;
       System.arraycopy(targetColors, 0, currentColors, 0, 4);
       currentIsLight = targetIsLight;
       return;

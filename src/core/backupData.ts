@@ -45,8 +45,11 @@ export const normalizeBackupSettingsForRestore = (
   }
 
   let finalSettings: Record<string, unknown> = nextSettings
-  if (typeof nextSettings.version === 'string' && nextSettings.version !== defaultSetting.version) {
-    finalSettings = migrateSetting(nextSettings, userThemes) as Record<string, unknown>
+  if (nextSettings.version !== defaultSetting.version) {
+    finalSettings = migrateSetting(
+      { ...nextSettings, version: nextSettings.version ?? defaultSetting.version },
+      userThemes
+    )
   }
   delete finalSettings.version
   for (const key of ['theme.customBgPicPath', 'theme.playerBgPicPath']) {

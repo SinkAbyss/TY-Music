@@ -3,14 +3,14 @@ export type DrawerPhase = 'closed' | 'opening' | 'open' | 'dragging' | 'closing'
 interface DrawerDriver {
   stopAnimation: (read?: (value: number) => void) => void
   setValue: (value: number) => void
-  animate: (to: number, done: (finished: boolean) => void) => void
+  animate: (to: number, done: (finished: boolean) => void, velocity?: number) => void
 }
 
 interface DrawerDrag {
   startX: number
   latestDx: number
   reading: boolean
-  pendingRelease: { vx: number } | null
+  pendingRelease: { velocity: number } | null
 }
 
 export function deriveDrawerView(phase: DrawerPhase, pauseHomeGlass: boolean) {
@@ -30,37 +30,52 @@ export function createDrawerMotion(width: number, driver: DrawerDriver, changed:
   let drag: DrawerDrag | null = null
   const clamp = (x: number) => Math.max(0, Math.min(width, x))
 
-  function settle(open: boolean, resize = false) {
+  function settle(open: boolean, resize = false, velocity = 0) {
     if (phase === 'disposed') return
     const revision = ++token
+    const needRead = phase === 'opening' || phase === 'closing' || drag?.reading
     targetOpen = open
     drag = null
     const to = open ? width : 0
     const target = open ? 'open' : 'closed'
     phase = open ? 'opening' : 'closing'
-    driver.stopAnimation()
-    if (resize) {
-      lastX = to
-      driver.setValue(to)
-      phase = target
-    } else {
+
+    function run(value: number) {
+      if (token !== revision) return
+      if (Number.isFinite(value)) lastX = clamp(value)
+      if (resize || Math.abs(to - lastX) <= 0.5) {
+        lastX = to
+        driver.setValue(to)
+        phase = target
+        changed()
+        return
+      }
       driver.animate(to, finished => {
         if (token !== revision) return
         lastX = to
         if (!finished) driver.setValue(to)
         phase = target
         changed()
-      })
+      }, (to - lastX) * velocity < 0 ? 0 : velocity)
+      changed()
     }
-    changed()
+
+    if (needRead && !resize) {
+      changed()
+      driver.stopAnimation(run)
+    } else {
+      driver.stopAnimation()
+      run(lastX)
+    }
   }
 
   function apply(active: DrawerDrag) {
     lastX = clamp(active.startX + active.latestDx)
     driver.setValue(lastX)
     if (active.pendingRelease) {
-      const { vx } = active.pendingRelease
-      settle(vx > 0.35 ? true : vx < -0.35 ? false : lastX > width * 0.42)
+      const { velocity } = active.pendingRelease
+      const open = velocity > 350 ? true : velocity < -350 ? false : lastX > width * 0.42
+      settle(open, false, velocity)
     }
   }
 
@@ -101,7 +116,7 @@ export function createDrawerMotion(width: number, driver: DrawerDriver, changed:
     releaseDrag(session: number, dx: number, vx: number) {
       if (session !== token || !drag || drag.pendingRelease) return
       drag.latestDx = dx
-      drag.pendingRelease = { vx }
+      drag.pendingRelease = { velocity: Math.max(-2400, Math.min(2400, vx * 1000)) }
       if (!drag.reading) apply(drag)
     },
     terminateDrag(session: number) {

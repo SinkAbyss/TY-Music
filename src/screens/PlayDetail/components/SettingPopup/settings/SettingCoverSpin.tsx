@@ -7,6 +7,7 @@ import styles from './style';
 
 export default () => {
   const t = useI18n();
+  const circle = useSettingValue('playDetail.style') === 'circle';
   const isCoverSpin = useSettingValue('playDetail.isCoverSpin');
   const setCoverSpin = (isSpin: boolean) => {
     updateSetting({ 'playDetail.isCoverSpin': isSpin });
@@ -16,8 +17,9 @@ export default () => {
     <View style={styles.container}>
       <View style={styles.content}>
         <CheckBox
-          check={isCoverSpin}
-          label={t('play_detail_setting_cover_spin')}
+          check={circle && isCoverSpin}
+          disabled={!circle}
+          label={t(circle ? 'play_detail_setting_cover_spin' : 'play_detail_spin_circle_only')}
           onChange={setCoverSpin}
         />
       </View>

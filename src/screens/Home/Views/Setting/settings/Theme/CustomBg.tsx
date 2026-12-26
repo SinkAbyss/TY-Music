@@ -46,7 +46,7 @@ function ImageControls({
   )
 }
 
-function ImageSlider({ name, label }: { name: 'theme.blur' | 'theme.picOpacity'; label: string }) {
+function ImageSlider({ name, label }: { name: 'theme.blur' | 'theme.picOpacity' | 'theme.playerBlur' | 'theme.playerPicOpacity'; label: string }) {
   const theme = useTheme()
   const value = useSettingValue(name)
   const [draft, setDraft] = useState<number | null>(null)
@@ -71,15 +71,14 @@ function ImageSlider({ name, label }: { name: 'theme.blur' | 'theme.picOpacity';
   )
 }
 
-export default function CustomBg() {
+export default function CustomBg({ forPlayer = false }: { forPlayer?: boolean }) {
   const t = useI18n()
   const background = useSettingValue('theme.background')
   const player = useSettingValue('theme.playerBackground')
-  const appImage = useSettingValue('theme.customBgPicPath')
-  const playerImage = useSettingValue('theme.playerBgPicPath')
+  const uri = useSettingValue(forPlayer ? 'theme.playerBgPicPath' : 'theme.customBgPicPath')
   const picking = useRef(false)
 
-  const changeImage = async (forPlayer: boolean, action: 'pick' | 'clear') => {
+  const changeImage = async (action: 'pick' | 'clear') => {
     if (picking.current) return
     picking.current = true
     try {
@@ -92,61 +91,45 @@ export default function CustomBg() {
     }
   }
 
-  const usesImage =
-    background === 'cover' ||
-    (background === 'custom' && !!appImage) ||
-    (player === 'custom' && !!playerImage)
-
   return (
     <>
-      <SubTitle title={t('setting_theme_background')}>
-        <Segments
-          value={background}
-          options={[
-            { value: 'default', label: t('setting_theme_default') },
-            { value: 'custom', label: t('setting_theme_image') },
-            { value: 'cover', label: t('setting_theme_cover') },
-          ]}
-          onChange={(next) => {
-            if (next === 'custom' && !appImage) void changeImage(false, 'pick')
-            else updateSetting({ 'theme.background': next })
-          }}
-        />
-        {background === 'custom' && (
-          <ImageControls
-            uri={appImage}
-            onPick={() => void changeImage(false, 'pick')}
-            onClear={() => void changeImage(false, 'clear')}
+      <SubTitle title={t(forPlayer ? 'setting_player_wallpaper' : 'setting_theme_background')}>
+        {!forPlayer && (
+          <Segments
+            value={background}
+            options={[
+              { value: 'default', label: t('setting_theme_default') },
+              { value: 'custom', label: t('setting_theme_image') },
+            ]}
+            onChange={next => {
+              if (next === 'custom' && !uri) void changeImage('pick')
+              else updateSetting({ 'theme.background': next })
+            }}
           />
         )}
-      </SubTitle>
-      <SubTitle title={t('setting_theme_player_background')}>
-        <Segments
-          value={player}
-          options={[
-            { value: 'flow', label: t('setting_theme_flow') },
-            { value: 'theme', label: t('setting_theme_follow') },
-            { value: 'custom', label: t('setting_theme_image') },
-          ]}
-          onChange={(next) => {
-            if (next === 'custom' && !playerImage) void changeImage(true, 'pick')
-            else updateSetting({ 'theme.playerBackground': next })
-          }}
-        />
-        {player === 'custom' && (
+        {(forPlayer || background === 'custom') && (
           <ImageControls
-            uri={playerImage}
-            onPick={() => void changeImage(true, 'pick')}
-            onClear={() => void changeImage(true, 'clear')}
+            uri={uri}
+            onPick={() => void changeImage('pick')}
+            onClear={() => void changeImage('clear')}
           />
         )}
+        {forPlayer && !!uri && player !== 'custom' && (
+          <TouchableOpacity
+            accessibilityRole="button"
+            style={styles.action}
+            onPress={() => updateSetting({ 'theme.playerBackground': 'custom' })}
+          >
+            <Text>{t('setting_use_wallpaper')}</Text>
+          </TouchableOpacity>
+        )}
       </SubTitle>
-      {usesImage ? (
+      {!!uri && (forPlayer || background === 'custom') && (
         <SubTitle title={t('setting_theme_image_effects')}>
-          <ImageSlider name="theme.blur" label={t('setting_theme_blur')} />
-          <ImageSlider name="theme.picOpacity" label={t('setting_theme_mask')} />
+          <ImageSlider name={forPlayer ? 'theme.playerBlur' : 'theme.blur'} label={t('setting_theme_blur')} />
+          <ImageSlider name={forPlayer ? 'theme.playerPicOpacity' : 'theme.picOpacity'} label={t('setting_theme_mask')} />
         </SubTitle>
-      ) : null}
+      )}
     </>
   )
 }

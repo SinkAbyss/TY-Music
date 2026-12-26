@@ -11,7 +11,6 @@ import {
 import {
   Animated,
   BackHandler,
-  Easing,
   type GestureResponderHandlers,
   PanResponder,
   TouchableOpacity,
@@ -88,8 +87,6 @@ import Pic from './Pic'
 import Lyric from './Lyric'
 import SongInfoPage from './SongInfoPage'
 import QueueSheet from './QueueSheet'
-
-const SALT_EASING = Easing.bezier(0.32, 0.72, 0, 1)
 
 export interface PlayDetailVerticalProps {
   componentId: string
@@ -765,7 +762,9 @@ export default memo(
     const pageOffset = useRef(-pageIndex * safeWidth)
     const pageDragStart = useRef(pageOffset.current)
     const queueOffset = useRef(queuePhase === 'shown' ? -safeHeight : 0)
+    const queueReleaseVyRef = useRef(0)
     const internalDismissY = useRef(new Animated.Value(0)).current
+    const dismissOffset = useRef(0)
 
     const dismissingRef = useRef(false)
     const [isDraggingDismiss, updateDraggingDismiss] = useState(false)
@@ -781,11 +780,13 @@ export default memo(
     useLayoutEffect(() => {
       const pageListener = pagerX.addListener(({ value }) => { pageOffset.current = value })
       const queueListener = queueTrackY.addListener(({ value }) => { queueOffset.current = value })
+      const dismissListener = internalDismissY.addListener(({ value }) => { dismissOffset.current = value })
       return () => {
         pagerX.removeListener(pageListener)
         queueTrackY.removeListener(queueListener)
+        internalDismissY.removeListener(dismissListener)
       }
-    }, [pagerX, queueTrackY])
+    }, [pagerX, queueTrackY, internalDismissY])
 
     useLayoutEffect(() => {
       pageOffset.current = -presentation.getSnapshot().pageIndex * safeWidth
@@ -794,17 +795,28 @@ export default memo(
 
     useLayoutEffect(() => {
       if (queuePhase === 'hidden' || queuePhase === 'shown') {
-        queueOffset.current = queuePhase === 'shown' ? -safeHeight : 0
-        queueTrackY.setValue(queueOffset.current)
+        queueTrackY.setValue(queuePhase === 'shown' ? -safeHeight : 0)
         return
       }
       if (queuePhase !== 'showing' && queuePhase !== 'hiding') return
       const toValue = queuePhase === 'showing' ? -safeHeight : 0
-      const remaining = Math.min(1, Math.abs(toValue - queueOffset.current) / safeHeight)
-      const animation = Animated.timing(queueTrackY, {
+      const delta = toValue - queueOffset.current
+      const velocity = queueReleaseVyRef.current
+      queueReleaseVyRef.current = 0
+      if (Math.abs(delta) <= 0.5) {
+        queueTrackY.setValue(toValue)
+        presentation.finishQueueAnimation(snapshot)
+        return
+      }
+      const animation = Animated.spring(queueTrackY, {
         toValue,
-        duration: 360 + Math.round(120 * remaining),
-        easing: SALT_EASING,
+        velocity: delta * velocity < 0 ? 0 : velocity,
+        stiffness: 190,
+        damping: 27.6,
+        mass: 1,
+        overshootClamping: true,
+        restDisplacementThreshold: 0.5,
+        restSpeedThreshold: 0.5,
         useNativeDriver: true,
       })
       animation.start(({ finished }) => {
@@ -815,7 +827,10 @@ export default memo(
       return () => animation.stop()
     }, [safeHeight, queueTrackY, queuePhase, presentation, snapshot])
 
-    const setQueueState = presentation.setQueue
+    const setQueueState = useCallback((open: boolean, vy = 0) => {
+      queueReleaseVyRef.current = Math.max(-2800, Math.min(2800, vy * 1000))
+      presentation.setQueue(open)
+    }, [presentation])
     const handleOpenQueue = useCallback(() => setQueueState(true), [setQueueState])
     const handleCloseQueue = useCallback(() => setQueueState(false), [setQueueState])
 
@@ -834,8 +849,42 @@ export default memo(
       internalDismissY.setValue(0)
     }, [internalDismissY, updateDraggingDismiss])
 
+    const animateDismiss = useCallback(
+      (dismiss: boolean, vy = 0) => {
+        internalDismissY.stopAnimation()
+        const toValue = dismiss ? winHeightRef.current : 0
+        const delta = toValue - dismissOffset.current
+        const finish = () => {
+          if (dismiss) {
+            void pop(componentId, { animations: { pop: { enabled: false } } }).catch(
+              resetDismissVisual,
+            )
+          } else if (!dismissingRef.current) {
+            updateDraggingDismiss(false)
+          }
+        }
+        if (Math.abs(delta) <= 0.5) {
+          internalDismissY.setValue(toValue)
+          finish()
+          return
+        }
+        Animated.spring(internalDismissY, {
+          toValue,
+          velocity: delta * vy < 0 ? 0 : Math.max(-2800, Math.min(2800, vy * 1000)),
+          stiffness: 195,
+          damping: 27.9,
+          mass: 1,
+          overshootClamping: true,
+          useNativeDriver: true,
+        }).start(({ finished }) => {
+          if (finished) finish()
+        })
+      },
+      [componentId, internalDismissY, resetDismissVisual],
+    )
+
     const handleDismiss = useCallback(
-      (animatedSlide = true) => {
+      (animatedSlide = true, vy = 0) => {
         if (overlayMode) {
           onRequestCloseOverlay?.(animatedSlide)
           return
@@ -847,18 +896,9 @@ export default memo(
           void pop(componentId).catch(resetDismissVisual)
           return
         }
-        Animated.timing(internalDismissY, {
-          toValue: winHeightRef.current,
-          duration: 420,
-          easing: SALT_EASING,
-          useNativeDriver: true,
-        }).start(() => {
-          void pop(componentId, { animations: { pop: { enabled: false } } }).catch(
-            resetDismissVisual,
-          )
-        })
+        animateDismiss(true, vy)
       },
-      [componentId, internalDismissY, resetDismissVisual, overlayMode, onRequestCloseOverlay, updateDraggingDismiss],
+      [componentId, animateDismiss, resetDismissVisual, overlayMode, onRequestCloseOverlay],
     )
 
     const handleOpenSetting = useCallback(() => {
@@ -871,16 +911,27 @@ export default memo(
     }, [onOverlayScrubChange])
 
     const commitPage = useCallback(
-      (pos: number) => {
+      (pos: number, vx = 0) => {
         const clamped = Math.max(PAGE_INFO, Math.min(PAGE_LYRIC, pos))
         const toValue = -clamped * winWidthRef.current
-        const remaining = Math.min(1, Math.abs(toValue - pageOffset.current) / winWidthRef.current)
-        Animated.timing(pagerX, {
-          toValue,
-          duration: 360 + Math.round(100 * remaining),
-          easing: SALT_EASING,
-          useNativeDriver: true,
-        }).start()
+        // 避免连续切页时上一段弹簧的速度覆盖本次松手或点击的初速度。
+        pagerX.stopAnimation()
+        const delta = toValue - pageOffset.current
+        if (Math.abs(delta) <= 0.5) {
+          pagerX.setValue(toValue)
+        } else {
+          Animated.spring(pagerX, {
+            toValue,
+            velocity: delta * vx < 0 ? 0 : Math.max(-2600, Math.min(2600, vx * 1000)),
+            stiffness: 200,
+            damping: 28.3,
+            mass: 1,
+            overshootClamping: true,
+            restDisplacementThreshold: 0.5,
+            restSpeedThreshold: 0.5,
+            useNativeDriver: true,
+          }).start()
+        }
         if (clamped !== presentation.getSnapshot().pageIndex) {
           presentation.setPage(clamped)
           if (clamped === PAGE_COVER) {
@@ -951,7 +1002,6 @@ export default memo(
         if (presentation.getSnapshot().queuePhase !== 'dragHiding') return
         const h = winHeightRef.current
         const next = Math.max(-h, Math.min(0, -h + Math.max(0, dy)))
-        queueOffset.current = next
         queueTrackY.setValue(next)
       },
       [presentation, queueTrackY],
@@ -960,7 +1010,7 @@ export default memo(
     const handleQueueDragEnd = useCallback(
       (dy: number, vy: number) => {
         if (presentation.getSnapshot().queuePhase !== 'dragHiding') return
-        setQueueState(!(dy > 75 || vy > 0.42))
+        setQueueState(!(dy > 75 || vy > 0.42), vy)
       },
       [presentation, setQueueState],
     )
@@ -1033,14 +1083,12 @@ export default memo(
               const w = winWidthRef.current
               const x = pageDragStart.current + gs.dx
               const clamped = Math.max(-PAGE_LYRIC * w, Math.min(-PAGE_INFO * w, x))
-              pageOffset.current = clamped + (x - clamped) * 0.25
-              pagerX.setValue(pageOffset.current)
+              pagerX.setValue(clamped)
             } else if (mode === 'dismiss') {
-              internalDismissY.setValue(Math.max(0, gs.dy))
+              internalDismissY.setValue(Math.max(0, Math.min(winHeightRef.current, gs.dy)))
             } else if (mode === 'queue' && presentation.getSnapshot().queuePhase === 'dragShowing') {
               const h = winHeightRef.current
-              queueOffset.current = Math.max(-h, Math.min(0, gs.dy))
-              queueTrackY.setValue(queueOffset.current)
+              queueTrackY.setValue(Math.max(-h, Math.min(0, gs.dy)))
             }
           },
           onPanResponderRelease: (_evt, gs) => {
@@ -1057,23 +1105,16 @@ export default memo(
               ) {
                 target -= 1
               }
-              commitPage(target)
+              commitPage(target, gs.vx)
             } else if (mode === 'dismiss') {
               if (gs.dy > 80 || gs.vy > 0.42) {
-                handleDismiss(true)
+                handleDismiss(true, gs.vy)
               } else {
-                Animated.timing(internalDismissY, {
-                  toValue: 0,
-                  duration: 420,
-                  easing: SALT_EASING,
-                  useNativeDriver: true,
-                }).start(({ finished }) => {
-                  if (finished && !dismissingRef.current) updateDraggingDismiss(false)
-                })
+                animateDismiss(false, gs.vy)
               }
             } else if (mode === 'queue') {
               if (presentation.getSnapshot().queuePhase === 'dragShowing') {
-                setQueueState(gs.dy < -72 || gs.vy < -0.42)
+                setQueueState(gs.dy < -72 || gs.vy < -0.42, gs.vy)
               }
             }
           },
@@ -1085,18 +1126,11 @@ export default memo(
             } else if (mode === 'queue') {
               if (presentation.getSnapshot().queuePhase === 'dragShowing') setQueueState(false)
             } else if (mode === 'dismiss') {
-              Animated.timing(internalDismissY, {
-                toValue: 0,
-                duration: 420,
-                easing: SALT_EASING,
-                useNativeDriver: true,
-              }).start(({ finished }) => {
-                if (finished && !dismissingRef.current) updateDraggingDismiss(false)
-              })
+              animateDismiss(false)
             }
           },
         }),
-      [commitPage, handleDismiss, internalDismissY, pagerX, queueTrackY, setQueueState, updateDraggingDismiss, overlayMode, presentation],
+      [commitPage, handleDismiss, animateDismiss, internalDismissY, pagerX, queueTrackY, setQueueState, updateDraggingDismiss, overlayMode, presentation],
     )
 
     const handleShowMenu = useCallback(() => {

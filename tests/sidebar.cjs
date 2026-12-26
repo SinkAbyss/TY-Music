@@ -143,10 +143,16 @@ assert.equal(byFolders[0].title, 'Vocaloid')
 assert.equal(byFolders[0].count, 2)
 assert.equal(byFolders[1].title, 'Folk')
 
-// Settings visibility check: sync hidden from visible groups.
+// Settings directory and localized titles/subtitles.
 const settingMain = fs.readFileSync('src/screens/Home/Views/Setting/Main.tsx', 'utf8')
 const groupsBlock = settingMain.match(/export const groups = \[[\s\S]*?\] as const/)[0]
-assert.equal(groupsBlock.includes("'sync'"), false)
+const { groups } = load(groupsBlock)
+assert.deepEqual(groups, [
+  ['setting_group_app', ['appearance', 'list', 'lyric_desktop']],
+  ['setting_group_music', ['player', 'netease', 'sources']],
+  ['setting_group_data', ['download', 'backup', 'advanced']],
+  ['setting_group_about', ['version']],
+])
 
 // OneDrive UI entry points removed.
 assert.equal(fs.existsSync('src/screens/Home/Views/OneDrive/index.tsx'), false)
@@ -155,6 +161,14 @@ assert.equal(dlSelector.includes('下载到 OneDrive'), false)
 
 // i18n keys check across zh-cn, zh-tw, en-us.
 const requiredKeys = [
+  ...groups.flatMap(([key, ids]) => [key, ...ids.flatMap(id => [`setting_${id}`, `setting_h_${id}`])]),
+  'setting_player_style',
+  'setting_player_wallpaper',
+  'setting_style_default',
+  'setting_style_circle',
+  'setting_style_immersive',
+  'setting_style_portrait_hint',
+  'play_detail_spin_circle_only',
   'tab_discover',
   'tab_netease',
   'tab_library',
@@ -366,6 +380,7 @@ for (const file of [
   'src/screens/Home/Views/Setting/settings/Basic/IsHideStatusBar.tsx',
   'src/screens/Home/Views/Setting/settings/Basic/index.tsx',
   'src/screens/Home/Views/Setting/settings/Theme/CustomBg.tsx',
+  'src/screens/Home/Views/Setting/settings/Theme/PlayerStyle.tsx',
   'src/screens/Home/Views/Setting/settings/Player/PlayDetailShortcuts.tsx',
   'src/components/PageContent.tsx',
   'src/components/SizeView.tsx',
@@ -416,8 +431,10 @@ assert.equal(fs.existsSync('src/screens/Home/Vertical/FloatingMiniPlayer.tsx'), 
 assert.ok(homeVerticalSrc.includes('PushDrawer'))
 assert.ok(homeVerticalSrc.includes('MorphingPlayerSheet'))
 assert.ok(homeVerticalSrc.includes('HomeExpandProgressContext'))
-assert.ok(homeVerticalSrc.includes('Easing.bezier(0.32, 0.72, 0, 1)'))
-assert.ok(homeVerticalSrc.includes('driver.animate(to, 380, done)'))
+assert.ok(homeVerticalSrc.includes('Animated.spring'))
+assert.ok(homeVerticalSrc.includes('stiffness: 185'))
+assert.ok(homeVerticalSrc.includes('stiffness: 210'))
+assert.ok(homeVerticalSrc.includes('overshootClamping: true'))
 assert.ok(homeVerticalSrc.includes('registerHomeOverlayHandlers'))
 
 const morphSheetSrc = fs.readFileSync('src/screens/Home/Vertical/MorphingPlayerSheet.tsx', 'utf8')
@@ -488,9 +505,9 @@ const picSrc = fs.readFileSync('src/screens/PlayDetail/Vertical/Pic.tsx', 'utf8'
 assert.ok(picSrc.includes('spinValue.setValue(0)'))
 assert.ok(picSrc.includes('transform: isCoverSpin ? [{ rotate: spin }] : []'))
 
-const migrateSrc = fs.readFileSync('src/config/migrateSetting.ts', 'utf8')
-assert.ok(migrateSrc.includes("compareVer((setting.version as string) || '2.0', '2.1') < 0"))
-assert.ok(migrateSrc.includes("setting['playDetail.isCoverSpin'] = false"))
+const horizontalPicSrc = fs.readFileSync('src/screens/PlayDetail/Horizontal/Pic.tsx', 'utf8')
+assert.ok(horizontalPicSrc.includes("useSettingValue('playDetail.style') === 'circle'"))
+assert.ok(horizontalPicSrc.includes('borderRadius: circle ? imgWidth / 2'))
 
 const progressBarSrc = fs.readFileSync('src/components/player/ProgressBar.tsx', 'utf8')
 assert.ok(progressBarSrc.includes('onPanResponderTerminate'))
@@ -503,6 +520,20 @@ assert.ok(coverBackdropSrc.includes('extractCoverColors'))
 assert.ok(coverBackdropSrc.includes('TYFlowBackgroundView'))
 assert.ok(coverBackdropSrc.includes('isLight={isLightCover}'))
 assert.ok(coverBackdropSrc.includes('backdropSvgSeq'))
+const { usesImmersiveBackdropCover } = load(coverBackdropSrc.match(/export function usesImmersiveBackdropCover[\s\S]*?\n\}/)[0])
+for (const [style, mode, path, url, expected] of [
+  ['immersive', 'followUi', '/old.jpg', '/cover.jpg', true],
+  ['immersive', 'custom', '', '/cover.jpg', true],
+  ['immersive', 'custom', '/wall.jpg', '/cover.jpg', false],
+  ['immersive', 'darkFlow', '', '', false],
+  ['immersive', 'followUi', '', null, false],
+  ['circle', 'followUi', '', '/cover.jpg', false],
+]) assert.equal(usesImmersiveBackdropCover(style, mode, path, url), expected)
+const styleSrc = fs.readFileSync('src/screens/Home/Views/Setting/settings/Theme/PlayerStyle.tsx', 'utf8')
+for (const source of [picSrc, morphSheetSrc, styleSrc]) assert.ok(source.includes('usesImmersiveBackdropCover('))
+assert.match(styleSrc, /if \(current\) updateSetting\(\{ 'playDetail.dynamicFlow': value \}\)\s+else setDraft/)
+assert.match(styleSrc, /if \(current\) updateSetting\(\{ 'playDetail.immersiveAutoTone': value \}\)\s+else setDraft/)
+assert.match(styleSrc, /updateSetting\(\{\s*'playDetail.style': style,\s*'playDetail.dynamicFlow': dynamicFlow,\s*\.\.\.\(style === 'immersive' && \{ 'playDetail.immersiveAutoTone': immersiveAutoTone \}\)/)
 
 assert.ok(fs.existsSync('android/app/src/main/java/com/lxnetease/music/mobile/utils/CoverColorExtractor.java'))
 assert.ok(fs.existsSync('android/app/src/main/java/com/lxnetease/music/mobile/utils/FlowBackgroundView.java'))
@@ -606,6 +637,9 @@ assert.equal(opticalBlurManagerJava.includes('view.setPointerEvents('), false, '
 // Review regression checks (H3, H4, M1, M2, M4, M5, M6, R-H2, R-M1).
 const settingIndexSrc = fs.readFileSync('src/screens/Home/Views/Setting/index.tsx', 'utf8')
 assert.ok(settingIndexSrc.includes('useHomeBack('))
+assert.match(settingIndexSrc, /commonState.navActiveId === 'nav_setting' && savedSettingStack\s*\? savedSettingStack/)
+assert.ok(settingIndexSrc.includes("if (commonState.navActiveId !== 'nav_setting') savedSettingStack = null"))
+assert.ok(fs.readFileSync('src/screens/Home/Vertical/Header.tsx', 'utf8').includes('floating && !showSearchTypes && styles.side'))
 const localMusicSrc = fs.readFileSync('src/screens/Home/Views/LocalMusic/index.tsx', 'utf8')
 assert.ok(localMusicSrc.includes('useHomeBack('))
 assert.ok(localMusicSrc.indexOf('styles.groupHeader') < localMusicSrc.indexOf('styles.listStage'))
@@ -630,9 +664,12 @@ assert.ok(utilsPkgJava.includes('new MorphClipViewManager()'))
 
 assert.ok(localMusicSrc.includes('HomeExpandProgressContext'))
 assert.ok(playDetailVerticalSrc.includes('computeMorphCoverGeometry'))
-assert.ok(playDetailVerticalSrc.includes('Easing.bezier(0.32, 0.72, 0, 1)'))
-assert.ok(playDetailVerticalSrc.includes('duration: 360 + Math.round(100 * remaining)'))
-assert.ok(playDetailVerticalSrc.includes('duration: 360 + Math.round(120 * remaining)'))
+assert.ok(playDetailVerticalSrc.includes('Animated.spring'))
+const springs = [...(homeVerticalSrc + playDetailVerticalSrc).matchAll(/stiffness: (\d+),\s+damping: ([\d.]+),/g)]
+assert.deepEqual(Object.fromEntries(springs.map(([, k, d]) => [k, Number(d)])), {
+  185: 27.2, 210: 29, 200: 28.3, 190: 27.6, 195: 27.9,
+})
+assert.ok(playDetailVerticalSrc.includes('overshootClamping: true'))
 assert.ok(coverBackdropSrc.includes('backdropOpacity'))
 assert.ok(picSrc.includes('coverSize'))
 assert.ok(picSrc.includes('hidden = false'))
@@ -681,8 +718,11 @@ function motion() {
     },
     setValue(value) { writes.push(value) },
     animate(to, ...args) {
-      running = args.pop()
-      animations.push({ to, duration: args[0], done: running })
+      const doneIdx = args.findIndex(arg => typeof arg === 'function')
+      running = doneIdx >= 0 ? args[doneIdx] : null
+      const duration = doneIdx > 0 ? args[0] : undefined
+      const velocity = doneIdx >= 0 ? args[doneIdx + 1] : undefined
+      animations.push({ to, duration, velocity, done: running })
     },
   }
   return { reads, writes, animations, driver }
@@ -690,6 +730,37 @@ function motion() {
 function playerCase() {
   const m = motion()
   return { ...m, player: createPlayerOverlay(m.driver, () => 500, () => {}) }
+}
+
+// 拖至端点直接结算。距离决定目标时，反向甩手不得把弹簧推向另一端。
+{
+  const { player, animations, writes } = playerCase()
+  player.releaseDrag(player.startDrag('mini'), -497.5, -2)
+  assert.equal(player.phase, 'open')
+  assert.equal(writes.at(-1), 1)
+  player.releaseDrag(player.startDrag('dismiss'), 500, 2)
+  assert.equal(player.phase, 'closed')
+  assert.equal(writes.at(-1), 0)
+  assert.equal(animations.length, 0)
+  player.releaseDrag(player.startDrag('mini'), -150, 1)
+  assert.equal(animations[0].velocity, 0)
+  animations[0].done(true)
+  player.releaseDrag(player.startDrag('dismiss'), 120, 1)
+  assert.equal(animations[1].velocity, -2)
+}
+
+{
+  const { driver, reads, writes, animations } = motion()
+  const drawer = createDrawerMotion(200, driver, () => {})
+  drawer.releaseDrag(drawer.startDrag(), 199.5, 2)
+  reads[0](0)
+  assert.equal(drawer.phase, 'open')
+  assert.equal(writes.at(-1), 200)
+  assert.equal(animations.length, 0)
+  drawer.releaseDrag(drawer.startDrag(), -150, 0.2)
+  reads[1](200)
+  assert.equal(animations[0].to, 0)
+  assert.equal(animations[0].velocity, 0)
 }
 
 {
@@ -862,6 +933,7 @@ for (const action of ['terminate', 'close', 'resize', 'dispose']) {
   if (action === 'resize') drawer.resize(180)
   if (action === 'dispose') drawer.dispose()
   reads[0](86)
+  if (action === 'terminate' || action === 'close') reads[1](86)
   drawer.releaseDrag(session, -50, -1)
   animations.forEach(animation => animation.done(true))
   assert.deepEqual(writes, action === 'resize' ? [180] : [])

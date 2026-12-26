@@ -293,24 +293,26 @@ const importBackupData = async (data: LX.ConfigFile.AllDataV3['data']) => {
     if (staged) {
       stagedPaths.push(staged.fsPath)
       nextSettings[key] = staged.uri
-      return
+      return true
     }
     const uri = nextSettings[key]
-    if (uri && !(await existsFile(uri.replace(/^file:\/\//, '')).catch(() => false))) {
-      nextSettings[key] = ''
-    }
+    return !!uri && existsFile(uri.replace(/^file:\/\//, '')).catch(() => false)
   }
 
   try {
-    await restoreImage(appKey, data.customBgPic)
+    const appReady = await restoreImage(appKey, data.customBgPic)
     // 旧备份只有一张图。两处共享时只恢复一次，避免重复解码和写盘。
-    if (sharedImage && !data.playerBgPic) nextSettings[playerKey] = nextSettings[appKey]
-    else await restoreImage(playerKey, data.playerBgPic)
-    if (nextSettings['theme.background'] === 'custom' && !nextSettings[appKey]) {
+    const reuseAppImage = sharedImage && !data.playerBgPic
+    if (reuseAppImage) nextSettings[playerKey] = nextSettings[appKey]
+    const playerReady = reuseAppImage ? appReady : await restoreImage(playerKey, data.playerBgPic)
+    // 只处理将要启用的缺失壁纸，旧模式迁移后保留未启用的选图路径。
+    if (nextSettings['theme.background'] === 'custom' && !appReady) {
+      nextSettings[appKey] = ''
       nextSettings['theme.background'] = 'default'
     }
-    if (nextSettings['theme.playerBackground'] === 'custom' && !nextSettings[playerKey]) {
-      nextSettings['theme.playerBackground'] = 'flow'
+    if (nextSettings['theme.playerBackground'] === 'custom' && !playerReady) {
+      nextSettings[playerKey] = ''
+      nextSettings['theme.playerBackground'] = 'followUi'
     }
 
     if (validLists) {

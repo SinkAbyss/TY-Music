@@ -1,5 +1,6 @@
 import { compareVer } from '@/utils'
 import { themeAccent } from '@/theme/themes/presets'
+import defaultSetting from '@/config/defaultSetting'
 import themes from '@/theme/themes/themes'
 
 export default (setting: any, userThemes: LX.Theme[] = []): Partial<LX.AppSetting> => {
@@ -48,9 +49,12 @@ export default (setting: any, userThemes: LX.Theme[] = []): Partial<LX.AppSettin
     setting['theme.id'] = setting.themeId
   }
 
-  // 2.1：竖屏播放页默认改用静止圆角专辑封面，旧版 2.0 升级时一次性关闭默认唱片旋转。
+  // 旧版未保存旋转设置时沿用静止默认值，已开启旋转的用户保留圆形唱片。
   if (compareVer((setting.version as string) || '2.0', '2.1') < 0) {
-    setting['playDetail.isCoverSpin'] = false
+    setting['playDetail.isCoverSpin'] ??= false
+  }
+  if (setting['playDetail.isCoverSpin'] === true) {
+    setting['playDetail.style'] ??= 'circle'
   }
 
   // 旧版的 theme.id 是日常选色，darkId 是系统入夜时的替代主题。
@@ -65,10 +69,25 @@ export default (setting: any, userThemes: LX.Theme[] = []): Partial<LX.AppSettin
   }
   if (!setting['theme.background'] && ('theme.dynamicBg' in setting || 'theme.customBgPicPath' in setting)) {
     const custom = setting['theme.customBgPicPath']
-    const dynamic = setting['theme.dynamicBg']
-    setting['theme.background'] = custom ? 'custom' : dynamic ? 'cover' : 'default'
-    setting['theme.playerBackground'] = custom ? 'custom' : dynamic ? 'flow' : 'theme'
-    setting['theme.playerBgPicPath'] = custom || ''
+    setting['theme.background'] = custom ? 'custom' : 'default'
+    setting['theme.playerBackground'] ??= custom ? 'custom' : 'followUi'
+    setting['theme.playerBgPicPath'] ??= custom || ''
   }
+
+  if (setting['theme.background'] === 'cover') setting['theme.background'] = 'default'
+  if (setting['theme.playerBackground'] === 'flow' || setting['theme.playerBackground'] === 'theme') {
+    setting['theme.playerBackground'] = 'followUi'
+  }
+  for (const key of [
+    'theme.headerStyle',
+    'playDetail.style',
+    'playDetail.dynamicFlow',
+    'playDetail.immersiveAutoTone',
+  ] as const) {
+    setting[key] ??= defaultSetting[key]
+  }
+  // 旧版两处壁纸共用效果，迁移后各自独立调整。
+  setting['theme.playerBlur'] ??= setting['theme.blur'] ?? defaultSetting['theme.playerBlur']
+  setting['theme.playerPicOpacity'] ??= setting['theme.picOpacity'] ?? defaultSetting['theme.playerPicOpacity']
   return setting
 }

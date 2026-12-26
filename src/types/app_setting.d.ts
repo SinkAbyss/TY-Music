@@ -93,8 +93,14 @@ declare global {
       'theme.mode': 'system' | 'light' | 'dark'
       'theme.colorSource': 'system' | 'custom'
       'theme.accentColor': string
-      'theme.background': 'default' | 'cover' | 'custom'
-      'theme.playerBackground': 'flow' | 'theme' | 'custom'
+      'theme.background': 'default' | 'custom'
+      'theme.playerBackground': 'lightFlow' | 'darkFlow' | 'followUi' | 'custom'
+      'theme.headerStyle': 'floating' | 'classic'
+      'playDetail.style': 'default' | 'circle' | 'immersive'
+      'playDetail.dynamicFlow': boolean
+      'playDetail.immersiveAutoTone': boolean
+      'theme.playerBlur': number
+      'theme.playerPicOpacity': number
       'theme.playerBgPicPath': string
 
       /**

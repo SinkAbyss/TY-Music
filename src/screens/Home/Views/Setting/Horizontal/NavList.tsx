@@ -22,7 +22,7 @@ export default function NavList({ selected, onSelect, compact }: Props) {
           </Text>
           <View style={[styles.card, { borderColor }, compact && styles.flat]}>
             {ids.map((id, index) => {
-              const [, icon, hint] = pages[id]
+              const [, icon] = pages[id]
               const active = selected === id
               const title = t(`setting_${id}`)
               return (
@@ -38,7 +38,7 @@ export default function NavList({ selected, onSelect, compact }: Props) {
                   <View style={[styles.body, { borderColor }, index > 0 && !compact && styles.divider]}>
                     <View style={styles.label}>
                       <Text size={compact ? 15 : 16} color={active ? accent : theme['c-font']}>{title}</Text>
-                      {!compact && hint && <Text size={12} style={styles.hint} color={theme['c-font-label']}>{t(hint)}</Text>}
+                      <Text size={12} style={styles.hint} color={theme['c-font-label']}>{t(`setting_h_${id}`)}</Text>
                     </View>
                     {!compact && id === 'version' && <Text size={13} color={theme['c-font-label']}>{process.versions.app}</Text>}
                     {!compact && <Icon name="chevron-right" size={14} color={theme['c-font-label']} />}

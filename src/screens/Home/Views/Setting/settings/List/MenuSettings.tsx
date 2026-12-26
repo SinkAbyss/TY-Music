@@ -32,12 +32,12 @@ const SettingItem = ({ settingKey, label }: { settingKey: MenuSettingKey; label:
 export default memo(() => {
   const t = useI18n();
   return (
-    <SubTitle title="菜单设置">
+    <SubTitle title={t('setting_song_menu')}>
       <View style={styles.content}>
         <SettingItem settingKey="menu.playLater" label={t('play_later')} />
-        <SettingItem settingKey="menu.share" label={t('copy_name')} />
-        <SettingItem settingKey="menu.playMV" label={'播放MV'} />
-        <SettingItem settingKey="menu.songDetail" label={t('music_source_detail')} />
+        <SettingItem settingKey="menu.share" label={t('setting_song_copy')} />
+        <SettingItem settingKey="menu.playMV" label={t('play_MV')} />
+        <SettingItem settingKey="menu.songDetail" label={t('song_info_details')} />
         <SettingItem settingKey="menu.dislike" label={t('dislike')} />
       </View>
     </SubTitle>
