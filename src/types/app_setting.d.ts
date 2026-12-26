@@ -95,6 +95,7 @@ declare global {
       'theme.accentColor': string
       'theme.background': 'default' | 'custom'
       'theme.playerBackground': 'lightFlow' | 'darkFlow' | 'followUi' | 'custom'
+      'theme.surfaceMaterial': 'solid' | 'blur' | 'regular' | 'transparent'
       'theme.headerStyle': 'floating' | 'classic'
       'theme.headerBackdrop': 'none' | 'mask' | 'progressive'
       'playDetail.style': 'default' | 'circle' | 'immersive'

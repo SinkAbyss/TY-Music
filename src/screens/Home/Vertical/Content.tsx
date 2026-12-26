@@ -13,11 +13,18 @@ const Content = memo(
     onToggleDrawer?: () => void
   }) => {
     const floating = useSettingValue('theme.headerStyle') === 'floating'
+    const backdrop = useSettingValue('theme.headerBackdrop')
+    const clipBelowHeader = floating && backdrop === 'none'
     const headerHeight = useStatusbarHeight() + FLOATING_HEADER_BAR_HEIGHT
     return (
       <View style={styles.root}>
-        <View style={[styles.body, !floating && { paddingTop: headerHeight }]}>
-          <HomeTopInsetContext.Provider value={floating ? headerHeight : 0}>
+        {/* Android 在 View 边界裁切，padding 无法阻止子页滚入标题区。 */}
+        <View style={[
+          styles.body,
+          !floating && { paddingTop: headerHeight },
+          clipBelowHeader && { marginTop: headerHeight, overflow: 'hidden' },
+        ]}>
+          <HomeTopInsetContext.Provider value={floating && !clipBelowHeader ? headerHeight : 0}>
             <Main />
           </HomeTopInsetContext.Provider>
         </View>

@@ -537,6 +537,7 @@ async function test(){
     return 0
   }
   const defaultSettingMod = load('../config/defaultSetting', {})
+  assert.equal(defaultSettingMod.default['theme.surfaceMaterial'], 'transparent')
   const themes = load('../theme/themes/themes')
   const migrateSettingMod = load('../config/migrateSetting', {
     '@/config/defaultSetting': defaultSettingMod,
@@ -567,6 +568,7 @@ async function test(){
       assert.equal(migrated['theme.playerBackground'], 'followUi')
       for (const [key, value] of Object.entries(wallpaperPaths)) assert.equal(migrated[key], value)
       assert.equal(migrated['theme.headerStyle'], 'floating')
+      assert.equal(migrated['theme.surfaceMaterial'], 'transparent')
       assert.equal(migrated['theme.headerBackdrop'], 'progressive')
       assert.equal(migrated['playDetail.style'], 'default')
       assert.equal(migrated['playDetail.dynamicFlow'], true)
@@ -578,12 +580,25 @@ async function test(){
   assert.match(backupActionsSrc, /fullSettings: Partial<LX.AppSetting> = \{ \.\.\.settingState.setting \}[\s\S]*?settings: fullSettings,/)
   const fullSettings = {
     ...defaultSettingMod.default, ...wallpaperPaths,
+    'theme.surfaceMaterial': 'regular',
     'theme.headerBackdrop': 'mask',
     'theme.headerStyle': 'classic', 'theme.playerBackground': 'darkFlow',
     'playDetail.style': 'immersive', 'playDetail.dynamicFlow': false,
     'playDetail.immersiveAutoTone': false, 'theme.playerBlur': 31, 'theme.playerPicOpacity': 55,
   }
   const oldHeader = { version: '2.3', 'theme.headerStyle': 'floating' }
+  const previousSettings = { version: '2.4', 'theme.headerBackdrop': 'none' }
+  const restored = backupDataMod.normalizeBackupSettingsForRestore(previousSettings).settings
+  assert.equal(restored['theme.surfaceMaterial'], 'transparent')
+  assert.equal(restored['theme.headerBackdrop'], 'none')
+  const migratedSolid = migrateSettingMod.default({ ...previousSettings, 'theme.surfaceMaterial': 'solid' })
+  assert.equal(migratedSolid['theme.surfaceMaterial'], 'solid')
+  const invalidMaterial = { ...previousSettings, 'theme.surfaceMaterial': 1 }
+  assert.deepEqual([
+    migrateSettingMod.default(invalidMaterial),
+    backupDataMod.normalizeBackupSettingsForRestore(invalidMaterial).settings,
+    backupDataMod.normalizeBackupSettingsForRestore({ ...invalidMaterial, version: defaultSettingMod.default.version }).settings,
+  ].map(settings => settings['theme.surfaceMaterial']), ['transparent', 'transparent', 'transparent'])
   assert.equal(backupDataMod.normalizeBackupSettingsForRestore(oldHeader).settings['theme.headerBackdrop'], 'progressive')
   assert.equal(migrateSettingMod.default({ ...oldHeader, 'theme.headerBackdrop': 'none' })['theme.headerBackdrop'], 'none')
   const roundTrip = backupDataMod.normalizeBackupSettingsForRestore(JSON.parse(JSON.stringify(fullSettings)))

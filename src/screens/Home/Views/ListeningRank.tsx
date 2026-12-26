@@ -1,5 +1,5 @@
 import { HomeToolbar } from '@/screens/Home/HomeToolbar'
-import { useHeaderTopInset } from '@/screens/Home/Vertical/homeOverlayBridge'
+import { useFloatingHomeHeader } from '@/screens/Home/Vertical/homeOverlayBridge'
 import { useCallback, useEffect, useRef, useState, type ContextType } from 'react'
 import { ActivityIndicator, TouchableOpacity, View } from 'react-native'
 import OnlineList, { type OnlineListType } from '@/components/OnlineList'
@@ -18,7 +18,7 @@ type Period = 0 | 1
 type Status = 'loading' | 'ready' | 'rank_empty' | 'rank_login' | 'rank_error' | 'rank_denied'
 
 function RankList({ cookie, period }: { cookie: string, period: Period }) {
-  const floating = useHeaderTopInset() > 0
+  const floating = useFloatingHomeHeader()
   const t = useI18n()
   const theme = useTheme()
   const player = usePlayerMusicInfo()

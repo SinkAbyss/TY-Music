@@ -1,5 +1,5 @@
 const defaultSetting: LX.AppSetting = {
-  version: '2.4',
+  version: '2.5',
   'version.autoCheckUpdate': false,
   'common.langId': null,
   'common.apiSource': '',
@@ -139,6 +139,7 @@ const defaultSetting: LX.AppSetting = {
   'theme.accentColor': '#66CCFF',
   'theme.background': 'default',
   'theme.playerBackground': 'followUi',
+  'theme.surfaceMaterial': 'transparent',
   'theme.headerStyle': 'floating',
   'theme.headerBackdrop': 'progressive',
   'playDetail.style': 'default',

@@ -1,13 +1,11 @@
 import { useState, type ReactNode } from 'react'
 import { View, type LayoutChangeEvent } from 'react-native'
 import { HeaderBackdrop } from '@/components/common/FrostedGlass'
-import { useSettingValue } from '@/store/setting/hook'
 import { HomeTopInsetContext, useHeaderTopInset } from './Vertical/homeOverlayBridge'
 
-// 悬浮模式下逐层累加工具栏实高，列表始终占满舞台。经典和横屏仍按正常文档流布局。
+// 只有内容滚入标题栏时才逐层累加工具栏实高。无效果、经典和横屏按正常布局排列。
 export function useHomeToolbar() {
   const top = useHeaderTopInset()
-  const backdrop = useSettingValue('theme.headerBackdrop')
   const [height, setHeight] = useState(0)
   const onLayout = (event: LayoutChangeEvent) => {
     const { height } = event.nativeEvent.layout
@@ -15,7 +13,7 @@ export function useHomeToolbar() {
   }
   return {
     contentInset: top && height ? top + height : 0,
-    toolbarBackdrop: top && height ? <HeaderBackdrop mode="toolbar" blur={backdrop !== 'none'} /> : null,
+    toolbarBackdrop: top && height ? <HeaderBackdrop mode="toolbar" /> : null,
     toolbarProps: top ? {
       nativeID: 'ty-header-foreground',
       onLayout,

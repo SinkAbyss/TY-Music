@@ -577,6 +577,7 @@ public class FrostedGlassView extends ReactViewGroup {
   private static final float[] RIM_STOPS = { 0.15f, 0.5f, 0.85f };
 
   private float blurRadiusDp = 2.5f;
+  private String surfaceMaterial = "transparent";
   @Nullable private String headerBackdrop;
   private float cornerRadiusDp = 20f;
   private float borderWidthDp = 1f;
@@ -619,8 +620,8 @@ public class FrostedGlassView extends ReactViewGroup {
     private int nodeW = 0;
     private int nodeH = 0;
 
-    BackdropBlurRenderer() {
-      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+    BackdropBlurRenderer(boolean useLens) {
+      if (useLens && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
         try {
           refraction = new Refraction();
         } catch (Throwable ignored) {
@@ -761,17 +762,15 @@ public class FrostedGlassView extends ReactViewGroup {
 
     private void updateEffect(int w, int h, RectF dst, float pxPerDp, FrostedGlassView view) {
       // w、h 已按快照比例缩放，所有 dp 参数也只换算一次到同一节点空间。
-      float blurPx = view.blurRadiusDp * pxPerDp;
       if (view.headerBackdrop != null) {
-        updateHeaderEffect(w, h, pxPerDp, blurPx, view.headerBackdrop);
+        updateHeaderEffect(w, h, pxPerDp, view.blurRadiusDp * pxPerDp, view.headerBackdrop);
         return;
       }
+      float blurPx = ("blur".equals(view.surfaceMaterial) ? 16f : 2.5f) * pxPerDp;
       if (appliedHeaderBackdrop != null) {
         appliedHeaderBackdrop = null;
         appliedBlurPx = -1f;
       }
-      // 纯模糊路径沿用原有最小半径，只有折射路径可以完全跳过柔焦。
-      if (refraction == null) blurPx = Math.max(0.6f, blurPx);
       float radius = Math.min(view.cornerRadiusDp * pxPerDp, Math.min(w, h) * 0.5f);
       float rim = view.resolveHighlightIntensity();
       boolean dark = view.isDark;
@@ -792,16 +791,12 @@ public class FrostedGlassView extends ReactViewGroup {
       );
       if (blurPx == appliedBlurPx && !lensChanged) return;
 
-      RenderEffect blurEffect = blurPx > 0.25f
-        ? RenderEffect.createBlurEffect(blurPx, blurPx, Shader.TileMode.MIRROR)
-        : null;
+      RenderEffect blurEffect = RenderEffect.createBlurEffect(blurPx, blurPx, Shader.TileMode.MIRROR);
       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && refraction != null) {
         try {
           appliedSampleBounds.set(sampleLoX, sampleLoY, sampleHiX, sampleHiY);
           RenderEffect refractEffect = refraction.createEffect(w, h, pxPerDp, radius, dark, rim, appliedSampleBounds);
-          node.setRenderEffect(blurEffect == null
-            ? refractEffect
-            : RenderEffect.createChainEffect(refractEffect, blurEffect));
+          node.setRenderEffect(RenderEffect.createChainEffect(refractEffect, blurEffect));
         } catch (Throwable ignored) {
           // 隔离 uniform 或效果链创建失败，后续快照不再尝试该着色器。
           refraction = null;
@@ -859,16 +854,17 @@ public class FrostedGlassView extends ReactViewGroup {
       }
     }
 
-    void draw(Canvas canvas, Path clipPath, int w, int h) {
-      if (nodeW <= 0 || nodeH <= 0 || !canvas.isHardwareAccelerated()) return;
-      if (!node.hasDisplayList()) return;
+    boolean draw(Canvas canvas, Path clipPath, int w, int h) {
+      if (nodeW <= 0 || nodeH <= 0 || !canvas.isHardwareAccelerated()) return false;
+      if (!node.hasDisplayList()) return false;
       int saveCount = canvas.save();
       try {
         canvas.clipPath(clipPath);
         canvas.scale(w / (float) nodeW, h / (float) nodeH);
         canvas.drawRenderNode(node);
+        return true;
       } catch (Throwable ignored) {
-        // 极端情况下回退至半透明玻璃层，绝不闪退
+        return false;
       } finally {
         canvas.restoreToCount(saveCount);
       }
@@ -893,14 +889,6 @@ public class FrostedGlassView extends ReactViewGroup {
     borderPaint.setStyle(Paint.Style.STROKE);
     borderPaint.setStrokeWidth(dpToPx(borderWidthDp));
     edgePaint.setStrokeWidth(borderPaint.getStrokeWidth());
-
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-      try {
-        backdropRenderer = new BackdropBlurRenderer();
-      } catch (Throwable ignored) {
-        backdropRenderer = null;
-      }
-    }
 
     setOutlineProvider(new ViewOutlineProvider() {
       @Override
@@ -993,11 +981,12 @@ public class FrostedGlassView extends ReactViewGroup {
   }
 
   private boolean needsBackdrop() {
-    if (headerBackdrop != null) return blurRadiusDp > 0f;
-    return blurRadiusDp > 0.25f || (
-      Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && backdropRenderer != null &&
-      ((BackdropBlurRenderer) backdropRenderer).refraction != null
-    );
+    return headerBackdrop != null ? blurRadiusDp > 0f : !"solid".equals(surfaceMaterial);
+  }
+
+  private boolean usesLens() {
+    return headerBackdrop == null &&
+      ("regular".equals(surfaceMaterial) || "transparent".equals(surfaceMaterial));
   }
 
   private boolean applySharedSnapshot(
@@ -1054,6 +1043,18 @@ public class FrostedGlassView extends ReactViewGroup {
       return false;
     }
     return super.dispatchGenericPointerEvent(ev);
+  }
+
+  public void setSurfaceMaterial(@Nullable String material) {
+    boolean hadLens = usesLens();
+    boolean neededBackdrop = needsBackdrop();
+    surfaceMaterial = material != null ? material : "transparent";
+    // 标准与通透玻璃只换底色，复用同一折射节点。切到固态时退出窗口抓取。
+    if (isAttachedToWindow() && (hadLens != usesLens() || neededBackdrop != needsBackdrop())) {
+      releaseBackdrop();
+      attachBackdrop();
+      invalidate();
+    }
   }
 
   public void setHeaderBackdrop(@Nullable String mode) {
@@ -1132,26 +1133,38 @@ public class FrostedGlassView extends ReactViewGroup {
   @Override
   protected void onAttachedToWindow() {
     super.onAttachedToWindow();
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && backdropRenderer != null) {
-      coordinator = attachToCoordinator(this);
-      if (!paused) {
-        post(this::invalidate);
-      }
+    attachBackdrop();
+  }
+
+  private void attachBackdrop() {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || !needsBackdrop()) return;
+    try {
+      backdropRenderer = new BackdropBlurRenderer(usesLens());
+    } catch (Throwable ignored) {
+      return;
     }
+    coordinator = attachToCoordinator(this);
+    if (coordinator != null) coordinator.resetThrottle();
+    if (!paused) post(this::invalidate);
   }
 
   @Override
   protected void onDetachedFromWindow() {
+    releaseBackdrop();
+    super.onDetachedFromWindow();
+  }
+
+  private void releaseBackdrop() {
     // 先释放 RenderNode DisplayList，再解绑协调器引用（绝不手动 recycle Bitmap）。
     hasSnapshot = false;
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && backdropRenderer != null) {
       ((BackdropBlurRenderer) backdropRenderer).release();
+      backdropRenderer = null;
     }
     if (coordinator != null) {
       coordinator.removeView(this);
       coordinator = null;
     }
-    super.onDetachedFromWindow();
   }
 
   @Override
@@ -1189,14 +1202,15 @@ public class FrostedGlassView extends ReactViewGroup {
       needsBackdrop() &&
       canvas.isHardwareAccelerated()
     ) {
-      ((BackdropBlurRenderer) backdropRenderer).draw(canvas, clipPath, w, h);
-      drewBlur = true;
+      drewBlur = ((BackdropBlurRenderer) backdropRenderer).draw(canvas, clipPath, w, h);
     }
 
     if (headerBackdrop != null) {
-      // Android 12 以下或快照尚未就绪时仅保留较浓的渐隐主题色。
-      tintPaint.setAlpha(drewBlur ? 64 : "toolbar".equals(headerBackdrop) ? 244 : 196);
-      canvas.drawRect(boundsRect, tintPaint);
+      // 快照已包含全屏底色或壁纸，只有无模糊时才需要渐隐衬底。
+      if (!drewBlur) {
+        tintPaint.setAlpha("toolbar".equals(headerBackdrop) ? 244 : 196);
+        canvas.drawRect(boundsRect, tintPaint);
+      }
       return;
     }
 

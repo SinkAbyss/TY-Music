@@ -1,4 +1,5 @@
 import { createContext, useContext } from 'react'
+import { useSettingValue } from '@/store/setting/hook'
 import { type HomeLayers } from '../homeBack'
 import { type Animated } from 'react-native'
 
@@ -9,6 +10,12 @@ export function useHeaderTopInset() {
 }
 
 export const HomeExpandProgressContext = createContext<Animated.Value | null>(null)
+
+// 竖屏悬浮的「无效果」由外层裁剪，列表顶部留白为零，页头仍随列表滚动。
+export function useFloatingHomeHeader() {
+  const verticalHome = useContext(HomeExpandProgressContext) !== null
+  return useSettingValue('theme.headerStyle') === 'floating' && verticalHome
+}
 
 // 只有竖屏首页提供展开进度，横屏和独立详情页不需要为胶囊留白。
 export function useMiniPlayerInset() {

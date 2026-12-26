@@ -8,6 +8,7 @@ import Theme from './Theme'
 
 export default function ThemeSettings() {
   const t = useI18n()
+  const material = useSettingValue('theme.surfaceMaterial')
   const header = useSettingValue('theme.headerStyle')
   const backdrop = useSettingValue('theme.headerBackdrop')
   return (
@@ -17,6 +18,18 @@ export default function ThemeSettings() {
       </SubTitle>
       <Theme />
       <CustomBg />
+      <SubTitle title={t('setting_surface_material')}>
+        <Segments
+          value={material}
+          options={[
+            { value: 'solid', label: t('setting_surface_solid') },
+            { value: 'blur', label: t('setting_surface_blur') },
+            { value: 'regular', label: t('setting_surface_regular') },
+            { value: 'transparent', label: t('setting_surface_transparent') },
+          ]}
+          onChange={value => updateSetting({ 'theme.surfaceMaterial': value })}
+        />
+      </SubTitle>
       <SubTitle title={t('setting_header_style')}>
         <Segments
           value={header}

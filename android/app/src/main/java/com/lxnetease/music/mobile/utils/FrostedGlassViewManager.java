@@ -24,6 +24,11 @@ public class FrostedGlassViewManager extends ViewGroupManager<FrostedGlassView> 
     return new FrostedGlassView(reactContext);
   }
 
+  @ReactProp(name = "surfaceMaterial")
+  public void setSurfaceMaterial(FrostedGlassView view, @Nullable String material) {
+    view.setSurfaceMaterial(material);
+  }
+
   @ReactProp(name = "headerBackdrop")
   public void setHeaderBackdrop(FrostedGlassView view, @Nullable String mode) {
     view.setHeaderBackdrop(mode);

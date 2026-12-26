@@ -3,6 +3,23 @@ import { themeAccent } from '@/theme/themes/presets'
 import defaultSetting from '@/config/defaultSetting'
 import themes from '@/theme/themes/themes'
 
+export function normalizeGlassSettings(setting: Record<string, unknown>) {
+  const material = setting['theme.surfaceMaterial']
+  if (
+    'theme.surfaceMaterial' in setting &&
+    material !== 'solid' && material !== 'blur' && material !== 'regular' && material !== 'transparent'
+  ) {
+    setting['theme.surfaceMaterial'] = defaultSetting['theme.surfaceMaterial']
+  }
+  const backdrop = setting['theme.headerBackdrop']
+  if (
+    'theme.headerBackdrop' in setting &&
+    backdrop !== 'none' && backdrop !== 'mask' && backdrop !== 'progressive'
+  ) {
+    setting['theme.headerBackdrop'] = defaultSetting['theme.headerBackdrop']
+  }
+}
+
 export default (setting: any, userThemes: LX.Theme[] = []): Partial<LX.AppSetting> => {
   setting = { ...setting }
 
@@ -79,6 +96,7 @@ export default (setting: any, userThemes: LX.Theme[] = []): Partial<LX.AppSettin
     setting['theme.playerBackground'] = 'followUi'
   }
   for (const key of [
+    'theme.surfaceMaterial',
     'theme.headerStyle',
     'theme.headerBackdrop',
     'playDetail.style',
@@ -87,6 +105,7 @@ export default (setting: any, userThemes: LX.Theme[] = []): Partial<LX.AppSettin
   ] as const) {
     setting[key] ??= defaultSetting[key]
   }
+  normalizeGlassSettings(setting)
   // 旧版两处壁纸共用效果，迁移后各自独立调整。
   setting['theme.playerBlur'] ??= setting['theme.blur'] ?? defaultSetting['theme.playerBlur']
   setting['theme.playerPicOpacity'] ??= setting['theme.picOpacity'] ?? defaultSetting['theme.playerPicOpacity']

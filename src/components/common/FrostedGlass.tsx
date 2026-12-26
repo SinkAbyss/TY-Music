@@ -10,13 +10,14 @@ import {
   type ViewStyle,
 } from 'react-native'
 import { useTheme } from '@/store/theme/hook'
-import { useBgPic } from '@/store/common/hook'
+import { useSettingValue } from '@/store/setting/hook'
 
 export const FrostedGlassPauseContext = createContext(false)
 
 type HeaderBackdropMode = Exclude<LX.AppSetting['theme.headerBackdrop'], 'none'>
 
 interface NativeFrostedGlassProps extends ViewProps {
+  surfaceMaterial?: LX.AppSetting['theme.surfaceMaterial']
   headerBackdrop?: HeaderBackdropMode | 'toolbar'
   blurRadius?: number
   cornerRadius?: number
@@ -34,102 +35,78 @@ const NativeFrostedGlassView =
     ? requireNativeComponent<NativeFrostedGlassProps>('TYFrostedGlassView')
     : null
 
-export function HeaderBackdrop(props: { mode: HeaderBackdropMode; height: number } | { mode: 'toolbar'; blur: boolean }) {
+export function HeaderBackdrop(props: { mode: HeaderBackdropMode; height: number } | { mode: 'toolbar' }) {
   const theme = useTheme()
   const paused = useContext(FrostedGlassPauseContext)
   if (!NativeFrostedGlassView) return null
+  const mode = 'height' in props
+    ? props.mode === 'mask' ? 'mask' : 'progressive'
+    : 'toolbar'
   return (
     <NativeFrostedGlassView
       pointerEvents="none"
-      headerBackdrop={props.mode}
+      headerBackdrop={mode}
       cornerRadius={0}
       borderWidth={0}
-      blurRadius={props.mode === 'toolbar' && !props.blur ? 0 : 9}
+      blurRadius={mode === 'mask' ? 8 : 9}
       tintColor={theme['c-main-background']}
       paused={paused}
-      style={props.mode === 'toolbar'
-        ? styles.toolbarBackdrop
-        : { position: 'absolute', top: 0, left: 0, right: 0, height: props.height, zIndex: 17 }}
+      style={'height' in props
+        ? { position: 'absolute', top: 0, left: 0, right: 0, height: props.height, zIndex: 17 }
+        : styles.toolbarBackdrop}
     />
   )
 }
 
 export interface FrostedGlassProps extends ViewProps {
-  blurRadius?: number
   cornerRadius?: number
-  borderWidth?: number
-  downsampleFactor?: number
-  tintColor?: string
-  borderColor?: string
-  highlightIntensity?: number
   paused?: boolean
   style?: StyleProp<ViewStyle>
   children?: React.ReactNode
 }
 
-/**
- * 实时柔光玻璃胶囊容器：
- * - Android 12+ 共享双缓冲快照并柔焦，Android 13+ 叠加 AGSL 边缘折射与色散；
- * - 默认采用通透玻璃底色（自定义背景启用时进一步提高通透度），让背后封面与滚动文字清晰柔化透过；
- * - 继承 ReactViewGroup 完整保留 Yoga 布局，并支持 FrostedGlassPauseContext 变形/遮挡期自动暂停省电。
- */
+// SaltUI 的底色与白点按顺序合成一次：0x4DFFFFFF + 20% 白，0x3D666666 + 5% 白。
+const regularLight = '#FFFFFF71'
+const regularDark = '#82828247'
+
 export default memo(
   ({
-    blurRadius = 2.5,
     cornerRadius = 20,
-    borderWidth = 1,
-    downsampleFactor = 4,
-    tintColor,
-    borderColor,
-    highlightIntensity,
     paused,
     style,
     children,
     ...rest
   }: FrostedGlassProps) => {
     const theme = useTheme()
-    const hasCustomBg = Boolean(useBgPic() || theme['bg-image'])
+    const value = useSettingValue('theme.surfaceMaterial')
+    const material = value === 'solid' || value === 'blur' || value === 'regular' ? value : 'transparent'
     const contextPaused = useContext(FrostedGlassPauseContext)
-    const effectivePaused = Boolean(paused ?? contextPaused)
+    const glass = material === 'regular' || material === 'transparent'
+    const tint = material === 'solid'
+      ? theme['c-content-background']
+      : material === 'transparent'
+        ? 'transparent'
+        : theme.isDark ? regularDark : regularLight
+    const border = theme.isDark ? 'rgba(255,255,255,0.14)' : 'rgba(0,0,0,0.09)'
 
-    const defaultTint = hasCustomBg
-      ? theme.isDark
-        ? 'rgba(16, 22, 30, 0.14)'
-        : 'rgba(255, 255, 255, 0.06)'
-      : theme.isDark
-        ? 'rgba(20, 26, 34, 0.18)'
-        : 'rgba(255, 255, 255, 0.08)'
-
-    const resolvedTint = tintColor ?? defaultTint
-    const defaultHighlight = theme.isDark ? 0.25 : hasCustomBg ? 0.58 : 0.70
-
-    if (NativeFrostedGlassView) {
+    if (NativeFrostedGlassView && Number(Platform.Version) >= 31) {
       return (
         <NativeFrostedGlassView
-          blurRadius={blurRadius}
           cornerRadius={cornerRadius}
-          borderWidth={borderWidth}
-          downsampleFactor={downsampleFactor}
-          tintColor={resolvedTint}
-          borderColor={borderColor}
+          borderWidth={1}
+          tintColor={tint}
+          borderColor={glass ? undefined : border}
           isDark={theme.isDark}
-          highlightIntensity={highlightIntensity ?? defaultHighlight}
-          paused={effectivePaused}
+          paused={paused ?? contextPaused}
           style={[styles.base, style]}
           {...rest}
+          surfaceMaterial={material}
+          headerBackdrop={undefined}
         >
           {children}
         </NativeFrostedGlassView>
       )
     }
-
-    const defaultBorder = hasCustomBg
-      ? theme.isDark
-        ? 'rgba(255, 255, 255, 0.26)'
-        : 'rgba(255, 255, 255, 0.44)'
-      : theme.isDark
-        ? 'rgba(255, 255, 255, 0.22)'
-        : 'rgba(255, 255, 255, 0.80)'
 
     return (
       <View
@@ -137,9 +114,11 @@ export default memo(
           styles.base,
           {
             borderRadius: cornerRadius,
-            backgroundColor: resolvedTint,
-            borderWidth,
-            borderColor: borderColor ?? defaultBorder,
+            backgroundColor: material === 'transparent'
+              ? theme.isDark ? 'rgba(20,26,34,0.18)' : 'rgba(255,255,255,0.08)'
+              : tint,
+            borderWidth: 1,
+            borderColor: border,
           },
           style,
         ]}

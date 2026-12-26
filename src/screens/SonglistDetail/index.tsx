@@ -1,4 +1,4 @@
-import { HomeTopInsetContext, useHeaderTopInset } from '@/screens/Home/Vertical/homeOverlayBridge'
+import { HomeTopInsetContext, useFloatingHomeHeader, useHeaderTopInset } from '@/screens/Home/Vertical/homeOverlayBridge'
 import { useHomeToolbar } from '@/screens/Home/HomeToolbar'
 import { useEffect, useRef, useState, useMemo, useCallback } from 'react'
 import { View, TouchableOpacity, StyleSheet } from 'react-native'
@@ -170,6 +170,7 @@ export default ({ componentId, info, onBack, initialScrollToInfo }: {
   initialScrollToInfo?: MusicInfoOnline | null
 }) => {
   const topInset = useHeaderTopInset()
+  const floating = useFloatingHomeHeader()
   const { toolbarProps, toolbarBackdrop, contentInset } = useHomeToolbar()
   const musicListRef = useRef<MusicListType>(null)
   const [detailInfo, setDetailInfo] = useState<DetailInfo>({
@@ -280,12 +281,12 @@ export default ({ componentId, info, onBack, initialScrollToInfo }: {
     <View style={{ flex: 1 }}>
       <ListInfoContext.Provider value={info}>
         {bar && <View {...toolbarProps}>{toolbarBackdrop}{bar}</View>}
-        {!bar && !topInset && ListHeaderComponent}
+        {!bar && !floating && ListHeaderComponent}
         <HomeTopInsetContext.Provider value={bar ? contentInset : topInset}>
           <SongFilterContext.Provider value={{ query, close }}>
             <MusicList
               ref={musicListRef}
-              ListHeaderComponent={!bar && topInset ? ListHeaderComponent : null}
+              ListHeaderComponent={!bar && floating ? ListHeaderComponent : null}
               playingId={playerMusicInfo.id}
               componentId={commonState.componentIds[commonState.componentIds.length - 1]?.id}
               isCreator={isCreator}
