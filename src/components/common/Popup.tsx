@@ -1,5 +1,5 @@
 import { forwardRef, useImperativeHandle, useMemo, useRef } from 'react'
-import { View, TouchableOpacity } from 'react-native'
+import { View, TouchableOpacity, TouchableWithoutFeedback } from 'react-native'
 
 import Modal, { type ModalType } from './Modal'
 import { Icon } from '@/components/common/Icon'
@@ -14,6 +14,9 @@ const styles = createStyle({
     flex: 1,
     // justifyContent: 'flex-end',
     // alignItems: 'center',
+  },
+  backdrop: {
+    flex: 1,
   },
   modalView: {
     elevation: 6,
@@ -179,11 +182,20 @@ export default forwardRef<PopupType, PopupProps>(
       }
     }, [position, statusBarHeight])
 
+    const backdrop = bgHide ? (
+      <TouchableWithoutFeedback onPress={() => modalRef.current?.setVisible(false)}>
+        <View style={styles.backdrop} />
+      </TouchableWithoutFeedback>
+    ) : (
+      <View style={styles.backdrop} />
+    )
+    const contentAfterBackdrop = position === 'bottom' || position === 'right'
+
     return (
       <Modal
         onHide={onHide}
         keyHide={keyHide}
-        bgHide={bgHide}
+        bgHide={false}
         bgColor="rgba(50,50,50,.2)"
         ref={modalRef}
       >
@@ -194,13 +206,13 @@ export default forwardRef<PopupType, PopupProps>(
             paddingBottom: keyboardShown ? keyboardHeight : 0,
           }}
         >
+          {contentAfterBackdrop ? backdrop : null}
           <View
             style={{
               ...styles.modalView,
               ...modalViewStyle,
               backgroundColor: theme['c-content-background'],
             }}
-            onStartShouldSetResponder={() => true}
           >
             <View style={styles.header}>
               <Text size={13} style={styles.title} numberOfLines={1}>
@@ -210,6 +222,7 @@ export default forwardRef<PopupType, PopupProps>(
             </View>
             {children}
           </View>
+          {contentAfterBackdrop ? null : backdrop}
         </View>
       </Modal>
     )

@@ -91,7 +91,7 @@ function ReportContent({ report }: { report: Report }) {
     { title: text.artists, items: report.topArtists },
   ]
   return (
-    <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
+    <ScrollView style={styles.scroll} contentContainerStyle={styles.content} nestedScrollEnabled>
       <ListeningStats overview={report} />
       <View style={[styles.highlight, { backgroundColor: theme['c-primary-background-active'] }]}>
         <Text size={13}>{yearly ? text.peakMonth : text.peakDay}</Text>
@@ -267,6 +267,7 @@ export default memo(function ListeningMemories({
             <SectionList
               style={styles.scroll}
               contentContainerStyle={styles.records}
+              nestedScrollEnabled
               sections={groups.map(group => ({ ...group, key: group.year, data: group.records }))}
               keyExtractor={record => record.id}
               renderItem={({ item }) => <ListeningRow record={item} />}
