@@ -21,24 +21,32 @@ export default memo(() => {
   const singleLine = useSettingValue('desktopLyric.isSingleLine')
 
   return (
-    <Section title={t('setting_lyric_desktop')}>
-      <IsShowLyric />
-      <IsShowToggleAnima />
-      <IsSingleLine />
+    <>
+      <Section title={t('setting_lyric_desktop')}>
+        <IsShowLyric />
+        <IsShowToggleAnima />
+        <IsSingleLine />
+      </Section>
       {singleLine ? (
-        <StatusBar />
+        <Section title={t('setting_lyric_desktop_single_line')}>
+          <StatusBar />
+        </Section>
       ) : (
         <>
-          <IsLockLyric />
-          <Theme />
-          <TextSize />
-          <ViewWidth />
-          <MaxLineNum />
-          <TextOpacity />
-          <TextPositionX />
-          <TextPositionY />
+          <Section title={t('setting_desktop_layout')}>
+            <IsLockLyric />
+            <Theme />
+            <TextSize />
+            <TextOpacity />
+          </Section>
+          <Section>
+            <ViewWidth />
+            <MaxLineNum />
+            <TextPositionX />
+            <TextPositionY />
+          </Section>
         </>
       )}
-    </Section>
+    </>
   )
 })

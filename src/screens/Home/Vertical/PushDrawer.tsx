@@ -1,6 +1,6 @@
 import { memo, useCallback } from 'react'
-import { Animated, TouchableOpacity, View } from 'react-native'
-import { useTheme } from '@/store/theme/hook'
+import { StyleSheet, Animated, ScrollView, TouchableOpacity, View } from 'react-native'
+import { useCardSurface, useTheme } from '@/store/theme/hook'
 import { useNavActiveId, useStatusbarHeight } from '@/store/common/hook'
 import { useSettingValue } from '@/store/setting/hook'
 import { useI18n } from '@/lang'
@@ -10,7 +10,6 @@ import { setPendingSettingScreen } from '@/screens/Home/Views/Setting'
 import FrostedGlass from '@/components/common/FrostedGlass'
 import { SvgIcon } from '@/components/common/SvgIcon'
 import Text from '@/components/common/Text'
-import { createStyle } from '@/utils/tools'
 import {
   DRAWER_CATEGORIES,
   getDrawerCategoryForNavId,
@@ -58,11 +57,8 @@ export default memo(
       onClose()
     }, [onClose])
 
-    const cardBg = transparentBg
-      ? theme.isDark
-        ? 'rgba(0, 0, 0, 0.56)'
-        : 'rgba(255, 255, 255, 0.68)'
-      : theme['c-content-background']
+    const backgroundColor = useCardSurface()
+    const card = [styles.card, { backgroundColor, borderColor: theme['c-border-background'] }]
     const activeBg = theme['c-primary-background-active']
 
     const renderCategoryItem = (cat: (typeof DRAWER_CATEGORIES)[number]) => {
@@ -79,15 +75,14 @@ export default memo(
           <View style={styles.itemIcon}>
             <SvgIcon
               name={cat.icon}
-              size={18}
+              rawSize={25}
               color={active ? theme['c-primary-font'] : cat.accentColor}
             />
           </View>
           <Text
-            size={14}
+            size={17}
             color={active ? theme['c-primary-font'] : theme['c-font']}
-            style={active ? styles.activeText : styles.normalText}
-            numberOfLines={1}
+            style={[styles.label, active ? styles.activeText : styles.normalText]}
           >
             {t(cat.labelKey)}
           </Text>
@@ -116,17 +111,17 @@ export default memo(
             accessibilityLabel={t('drawer_account_entry')}
             onPress={handleOpenAccount}
           >
-            <FrostedGlass cornerRadius={20} paused={paused} style={styles.circleBtn}>
+            <FrostedGlass cornerRadius={23} paused={paused} style={styles.circleBtn}>
               <SvgIcon
-                name="album-disc"
-                size={18}
+                name="tab-mine"
+                rawSize={24}
                 color={wyCookie ? '#E54D42' : theme['c-font-label']}
               />
             </FrostedGlass>
           </TouchableOpacity>
 
           <FrostedGlass
-            cornerRadius={20}
+            cornerRadius={23}
             paused={paused}
             accessibilityLabel={t('drawer_toggle_theme')}
             style={styles.themeCapsule}
@@ -135,21 +130,16 @@ export default memo(
           </FrostedGlass>
         </View>
 
-        {/* 主分组：发现 / 网易云 / 音乐库 */}
-        <View style={[styles.card, { backgroundColor: cardBg }]}>
-          {mainCategories.map(renderCategoryItem)}
-        </View>
-
-        {/* 次分组：我的 / 设置 */}
-        <View style={[styles.card, { backgroundColor: cardBg }]}>
-          {secondaryCategories.map(renderCategoryItem)}
-        </View>
+        <ScrollView contentContainerStyle={styles.groups} showsVerticalScrollIndicator={false}>
+          <View style={card}>{mainCategories.map(renderCategoryItem)}</View>
+          <View style={card}>{secondaryCategories.map(renderCategoryItem)}</View>
+        </ScrollView>
       </Animated.View>
     )
   },
 )
 
-const styles = createStyle({
+const styles = StyleSheet.create({
   container: {
     position: 'absolute',
     left: 0,
@@ -157,10 +147,10 @@ const styles = createStyle({
     bottom: 0,
     paddingLeft: 12,
     paddingRight: 8,
-    paddingBottom: 96,
-    gap: 12,
+    gap: 22,
     zIndex: 6,
   },
+  groups: { gap: 24, paddingBottom: 104 },
   topRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -168,34 +158,37 @@ const styles = createStyle({
     marginBottom: 4,
   },
   circleBtn: {
-    width: 38,
-    height: 38,
+    width: 46,
+    height: 46,
     alignItems: 'center',
     justifyContent: 'center',
   },
   themeCapsule: {
     flex: 1,
-    maxWidth: 128,
+    maxWidth: 144,
     marginLeft: 6,
   },
   card: {
-    borderRadius: 20,
-    padding: 5,
-    gap: 2,
+    borderRadius: 24,
+    borderWidth: 1,
+    padding: 9,
+    gap: 5,
   },
   item: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 11,
-    paddingVertical: 10,
+    gap: 14,
+    minHeight: 60,
+    paddingVertical: 14,
     paddingHorizontal: 11,
     borderRadius: 15,
   },
   itemIcon: {
-    width: 20,
+    width: 28,
     alignItems: 'center',
     justifyContent: 'center',
   },
+  label: { flex: 1 },
   normalText: {
     fontWeight: '500',
   },

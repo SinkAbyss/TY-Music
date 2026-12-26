@@ -19,38 +19,23 @@ export default memo(() => {
     <>
       <SubTitle title={t('setting_backup_part')}>
         <View style={styles.list}>
-          <Button onPress={() => listImportExportRef.current?.import()}>
-            {t('setting_backup_part_import_list')}
-          </Button>
-          <Button onPress={() => listImportExportRef.current?.export()}>
+          <Button icon="upload" onPress={() => listImportExportRef.current?.export()}>
             {t('setting_backup_part_export_list')}
           </Button>
-          <Text style={styles.tip} size={12} color={theme['c-font-label']}>
-            {t('setting_backup_all_tip')}
-          </Text>
-          {/* <Button onPress={() => importAndExportData('import', 'setting')}>{t('setting_backup_part_import_setting')}</Button>
-          <Button onPress={() => importAndExportData('export', 'setting')}>{t('setting_backup_part_export_setting')}</Button> */}
+          <Button icon="download-tray" onPress={() => listImportExportRef.current?.import()}>
+            {t('setting_backup_part_import_list')}
+          </Button>
         </View>
+        <Text size={13} color={theme['c-font-label']} style={[styles.tip, { backgroundColor: theme['c-button-background'] }]}>
+          {t('setting_backup_all_tip')}
+        </Text>
       </SubTitle>
-      {/* <SubTitle title={t('setting_backup_all')}>
-        <View style={styles.list}>
-          <Button onPress={() => importAndExportData('import', 'all')}>{t('setting_backup_all_import')}</Button>
-          <Button onPress={() => importAndExportData('export', 'all')}>{t('setting_backup_all_export')}</Button>
-        </View>
-      </SubTitle> */}
       <ListImportExport ref={listImportExportRef} />
     </>
   )
 })
 
 const styles = StyleSheet.create({
-  list: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flexWrap: 'wrap',
-  },
-  tip: {
-    flexShrink: 1,
-    marginLeft: 12,
-  },
+  list: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  tip: { marginTop: 16, padding: 14, borderRadius: 14 },
 })

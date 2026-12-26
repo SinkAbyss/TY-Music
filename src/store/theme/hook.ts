@@ -1,4 +1,7 @@
 import { useContext, useEffect, useState } from 'react'
+import { useBgPic } from '@/store/common/hook'
+import { useSettingValue } from '@/store/setting/hook'
+import { wallpaperCard } from '@/theme/themes'
 import { ThemeContext } from './state'
 import settingState from '@/store/setting/state'
 
@@ -36,6 +39,13 @@ import settingState from '@/store/setting/state'
 // }
 
 export const useTheme = () => useContext(ThemeContext)
+
+export function useCardSurface() {
+  const theme = useTheme()
+  const image = useBgPic()
+  const mask = useSettingValue('theme.picOpacity')
+  return image ? wallpaperCard(theme.isDark, mask) : theme['c-content-background']
+}
 
 export const useTextShadow = () => {
   const [value, update] = useState(settingState.setting['theme.fontShadow'])

@@ -100,10 +100,10 @@ export default forwardRef<DislikeEditModalType, DislikeEditModalProps>(({ onSave
   }
 
   return visible ? (
-    <Dialog height="80%" ref={dialogRef} bgHide={false}>
+    <Dialog title={t('setting__other_dislike_list')} height="80%" ref={dialogRef} bgHide={false}>
       <View style={styles.content}>
         <RuleInput ref={inputRef} />
-        <Text style={styles.inputTipText} size={13} color={theme['c-600']}>
+        <Text style={styles.inputTipText} size={13} color={theme['c-font-label']}>
           {t('setting_dislike_list_tips')}
         </Text>
       </View>
@@ -152,7 +152,8 @@ const styles = createStyle({
     // backgroundColor: 'rgba(0, 0, 0, 0.2)',
   },
   input: {
-    minWidth: 290,
+    borderRadius: 14,
+    paddingHorizontal: 12,
     // borderRadius: 4,
     // borderTopRightRadius: 4,
     // borderBottomRightRadius: 4,
@@ -176,7 +177,9 @@ const styles = createStyle({
     flex: 1,
     padding: 10,
     alignItems: 'center',
-    borderRadius: 4,
+    borderRadius: 14,
+    minHeight: 46,
+    justifyContent: 'center',
     marginRight: 15,
   },
 })

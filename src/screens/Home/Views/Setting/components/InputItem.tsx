@@ -68,8 +68,9 @@ export default memo(({ value, label, onChanged, ...props }: InputItemProps) => {
         value={text}
         ref={inputRef}
         onChangeText={handleSetSelectMode}
-        style={{ ...styles.input, backgroundColor: theme['c-primary-input-background'] }}
+        placeholderTextColor={theme['c-font-label']}
         {...props}
+        style={[styles.input, { backgroundColor: theme['c-primary-input-background'] }, props.style]}
         onBlur={saveValue}
       />
     </View>
@@ -77,20 +78,7 @@ export default memo(({ value, label, onChanged, ...props }: InputItemProps) => {
 })
 
 const styles = StyleSheet.create({
-  container: {
-    paddingLeft: 25,
-    marginBottom: 15,
-  },
-  label: {
-    marginBottom: 2,
-  },
-  input: {
-    backgroundColor: 'rgba(0,0,0,0.2)',
-    flexGrow: 1,
-    flexShrink: 1,
-    borderRadius: 4,
-    // paddingTop: 3,
-    // paddingBottom: 3,
-    maxWidth: 300,
-  },
+  container: { marginVertical: 9 },
+  label: { marginBottom: 7, fontWeight: '600' },
+  input: { width: '100%', minHeight: 48, paddingHorizontal: 14, borderRadius: 14 },
 })

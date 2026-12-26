@@ -1,11 +1,9 @@
 import { memo } from 'react';
-import { View } from 'react-native';
-import SubTitle from '../../components/SubTitle';
-import CheckBox from '@/components/common/CheckBox';
+import Section from '../../components/Section';
+import CheckBoxItem from '../../components/CheckBoxItem';
 import { useI18n } from '@/lang';
 import { useSettingValue } from '@/store/setting/hook';
 import { updateSetting } from '@/core/common';
-import { createStyle } from '@/utils/tools';
 
 type MenuSettingKey =
   | 'menu.playLater'
@@ -21,7 +19,7 @@ const SettingItem = ({ settingKey, label }: { settingKey: MenuSettingKey; label:
   };
 
   return (
-    <CheckBox
+    <CheckBoxItem
       check={value}
       onChange={handleChange}
       label={label}
@@ -32,23 +30,12 @@ const SettingItem = ({ settingKey, label }: { settingKey: MenuSettingKey; label:
 export default memo(() => {
   const t = useI18n();
   return (
-    <SubTitle title={t('setting_song_menu')}>
-      <View style={styles.content}>
-        <SettingItem settingKey="menu.playLater" label={t('play_later')} />
-        <SettingItem settingKey="menu.share" label={t('setting_song_copy')} />
-        <SettingItem settingKey="menu.playMV" label={t('play_MV')} />
-        <SettingItem settingKey="menu.songDetail" label={t('song_info_details')} />
-        <SettingItem settingKey="menu.dislike" label={t('dislike')} />
-      </View>
-    </SubTitle>
+    <Section title={t('setting_song_menu')}>
+      <SettingItem settingKey="menu.playLater" label={t('play_later')} />
+      <SettingItem settingKey="menu.share" label={t('setting_song_copy')} />
+      <SettingItem settingKey="menu.playMV" label={t('play_MV')} />
+      <SettingItem settingKey="menu.songDetail" label={t('song_info_details')} />
+      <SettingItem settingKey="menu.dislike" label={t('dislike')} />
+    </Section>
   );
-});
-
-const styles = createStyle({
-  content: {
-    marginTop: 5,
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    paddingLeft: -25,
-  },
 });

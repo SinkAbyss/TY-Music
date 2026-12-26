@@ -149,5 +149,6 @@ const styles = createStyle({
     width: '100%',
     height: 520,
     maxHeight: '100%',
+    flexShrink: 1,
   },
 })

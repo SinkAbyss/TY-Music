@@ -8,7 +8,6 @@ import IsFontShadow from '../Theme/IsFontShadow'
 import IsShowAlbumName from '../List/IsShowAlbumName'
 import IsShowInterval from '../List/IsShowInterval'
 import IsAutoSaveDailyRec from '../List/IsAutoSaveDailyRec'
-import Maintenance from '../Other'
 import CheckBoxItem from '../../components/CheckBoxItem'
 import { type OpenSubPage } from '../../Main'
 import { updateSetting } from '@/core/common'
@@ -34,8 +33,8 @@ export const Appearance = memo(({ open }: { open: OpenSubPage }) => {
   const showCover = useSettingValue('list.isShowCover')
   return (
     <>
-      <Section title={t('setting_global_appearance')}>
-        <Theme />
+      <Theme />
+      <Section>
         <FontSize />
         <IsFontShadow />
         <IsHideStatusBar />
@@ -59,11 +58,13 @@ export const Appearance = memo(({ open }: { open: OpenSubPage }) => {
 export const Sources = memo(() => {
   const t = useI18n()
   return (
-    <Section title={t('setting_sources')}>
-      <Source />
-      <MergeSources />
-      <SourceName />
-    </Section>
+    <>
+      <Section title={t('setting_sources')}>
+        <Source />
+        <SourceName />
+      </Section>
+      <Section><MergeSources /></Section>
+    </>
   )
 })
 
@@ -81,7 +82,6 @@ export const Advanced = memo(() => {
   const t = useI18n()
   return (
     <>
-      <Maintenance />
       <Section title={t('setting_automation')}>
         <StartupTab />
         <IsStartupAutoPlay />

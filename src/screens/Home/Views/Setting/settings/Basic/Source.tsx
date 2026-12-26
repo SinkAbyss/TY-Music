@@ -3,7 +3,7 @@ import { memo, useCallback, useMemo, useRef } from 'react'
 import { View } from 'react-native'
 
 import SubTitle from '../../components/SubTitle'
-import CheckBox from '@/components/common/CheckBox'
+import CheckBoxItem from '../../components/CheckBoxItem'
 import { createStyle } from '@/utils/tools'
 import { setApiSource } from '@/core/apiSource'
 import { useI18n } from '@/lang'
@@ -45,8 +45,7 @@ const Item = ({
   const theme = useTheme()
   // const [toggleCheckBox, setToggleCheckBox] = useState(false)
   return (
-    <CheckBox
-      marginBottom={5}
+    <CheckBoxItem
       check={isActive}
       onChange={() => {
         change(id)
@@ -56,7 +55,7 @@ const Item = ({
       <Text style={styles.sourceLabel}>
         {name}
         {desc ? (
-          <Text style={styles.sourceDesc} color={theme['c-500']} size={13}>
+          <Text style={styles.sourceDesc} color={theme['c-font-label']} size={13}>
             {' '}
             {desc}
           </Text>
@@ -68,7 +67,7 @@ const Item = ({
           </Text>
         ) : null}
       </Text>
-    </CheckBox>
+    </CheckBoxItem>
   )
 }
 
@@ -146,12 +145,7 @@ export default memo(() => {
 })
 
 const styles = createStyle({
-  list: {
-    flexGrow: 0,
-    flexShrink: 1,
-    // flexDirection: 'row',
-    // flexWrap: 'wrap',
-  },
+  list: { gap: 6 },
   btn: {
     marginTop: 10,
     flexDirection: 'row',

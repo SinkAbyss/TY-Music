@@ -1,5 +1,6 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { Animated, Easing, Image, StyleSheet, Switch, TouchableOpacity, View } from 'react-native'
+import { Animated, Easing, Image, StyleSheet, TouchableOpacity, View } from 'react-native'
+import CheckBoxItem from '../../components/CheckBoxItem'
 import Text from '@/components/common/Text'
 import { SvgIcon } from '@/components/common/SvgIcon'
 import { defaultHeaders } from '@/components/common/Image'
@@ -49,7 +50,7 @@ export function PlayerAppearance({ open }: { open: OpenSubPage }) {
               accessibilityState={{ checked: active }}
               onPress={() => updateSetting({ 'theme.playerBackground': tone })}
               style={[styles.tone, {
-                borderColor: active ? theme['c-primary'] : theme['c-border-background'],
+                borderColor: active ? theme['c-primary-font'] : theme['c-border-background'],
                 backgroundColor: active ? theme['c-primary-background-active'] : theme['c-button-background'],
               }]}
             >
@@ -148,7 +149,7 @@ function PreviewContent({ artwork, style, width, small, coverSpin }: {
                 ))}
                 {spinPreview && <View style={styles.discMark} />}
                 <View style={[styles.label, { width: size * 0.33, height: size * 0.33, borderRadius: size }]}>
-                  <SvgIcon name="album-disc" rawSize={size * 0.18} color="#143857" />
+                  <SvgIcon name="album-disc" rawSize={size * 0.22} color="#143857" />
                 </View>
               </View>
             )}
@@ -222,12 +223,12 @@ export function StylePicker({ open }: { open: OpenSubPage }) {
             accessibilityLabel={t(`setting_style_${style}`)}
             accessibilityState={{ selected: active }}
             onPress={() => open({ style })}
-            style={[styles.card, { borderColor: active ? theme['c-primary'] : theme['c-border-background'] }]}
+            style={[styles.card, { backgroundColor: theme[active ? 'c-primary-background' : 'c-button-background'], borderColor: active ? theme['c-primary-font'] : theme['c-border-background'] }]}
           >
             <Preview artwork={artwork} style={style} small />
             <View style={styles.caption}>
-              <Text color={active ? theme['c-primary-font'] : theme['c-font']}>{t(`setting_style_${style}`)}</Text>
-              {active && <Text color={theme['c-primary-font']} size={18}>✓</Text>}
+              <Text size={14} style={{ flexShrink: 1 }} color={active ? theme['c-primary-font'] : theme['c-font']}>{t(`setting_style_${style}`)}</Text>
+              {active && <SvgIcon name="check" rawSize={19} color={theme['c-primary-font']} />}
             </View>
           </TouchableOpacity>
         )
@@ -274,46 +275,38 @@ export function StyleDetail({ style }: { style: PlayerStyle }) {
         }}
         style={[styles.apply, { backgroundColor: current ? theme['c-button-background'] : theme['c-primary-background-active'] }]}
       >
+        {current && <SvgIcon name="check" rawSize={18} color={theme['c-primary-font']} />}
         <Text color={theme['c-primary-font']}>
-          {current && '✓  '}{t(current ? 'setting_style_current' : 'setting_style_apply')}
+          {t(current ? 'setting_style_current' : 'setting_style_apply')}
         </Text>
       </TouchableOpacity>
-      <View style={styles.row}>
-        <Text style={styles.fill}>{t('setting_dynamic_flow')}</Text>
-        <Switch
-          accessibilityLabel={t('setting_dynamic_flow')}
-          value={dynamicFlow}
-          onValueChange={value => {
-            if (current) updateSetting({ 'playDetail.dynamicFlow': value })
-            else setDraft(prev => ({ ...prev, dynamicFlow: value }))
+      <CheckBoxItem
+        label={t('setting_dynamic_flow')}
+        check={dynamicFlow}
+        onChange={value => {
+          if (current) updateSetting({ 'playDetail.dynamicFlow': value })
+          else setDraft(prev => ({ ...prev, dynamicFlow: value }))
+        }}
+      />
+      {style === 'circle' && (
+        <CheckBoxItem
+          label={t('play_detail_cover_spin')}
+          check={coverSpin}
+          onChange={value => {
+            if (current) updateSetting({ 'playDetail.isCoverSpin': value })
+            else setDraft(prev => ({ ...prev, coverSpin: value }))
           }}
         />
-      </View>
-      {style === 'circle' && (
-        <View style={styles.row}>
-          <Text style={styles.fill}>{t('play_detail_cover_spin')}</Text>
-          <Switch
-            accessibilityLabel={t('play_detail_cover_spin')}
-            value={coverSpin}
-            onValueChange={value => {
-              if (current) updateSetting({ 'playDetail.isCoverSpin': value })
-              else setDraft(prev => ({ ...prev, coverSpin: value }))
-            }}
-          />
-        </View>
       )}
       {style === 'immersive' && (
-        <View style={styles.row}>
-          <Text style={styles.fill}>{t('setting_auto_tone')}</Text>
-          <Switch
-            accessibilityLabel={t('setting_auto_tone')}
-            value={immersiveAutoTone}
-            onValueChange={value => {
-              if (current) updateSetting({ 'playDetail.immersiveAutoTone': value })
-              else setDraft(prev => ({ ...prev, immersiveAutoTone: value }))
-            }}
-          />
-        </View>
+        <CheckBoxItem
+          label={t('setting_auto_tone')}
+          check={immersiveAutoTone}
+          onChange={value => {
+            if (current) updateSetting({ 'playDetail.immersiveAutoTone': value })
+            else setDraft(prev => ({ ...prev, immersiveAutoTone: value }))
+          }}
+        />
       )}
     </>
   )
@@ -342,5 +335,5 @@ const styles = StyleSheet.create({
   progress: { height: 2, width: '36%', borderRadius: 1 },
   controls: { flexDirection: 'row', justifyContent: 'space-evenly', alignItems: 'center' },
   play: { alignItems: 'center', justifyContent: 'center', borderRadius: 64 },
-  apply: { minHeight: 48, alignItems: 'center', justifyContent: 'center', marginVertical: 16, borderRadius: 24 },
+  apply: { minHeight: 48, flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center', marginVertical: 16, borderRadius: 24 },
 })

@@ -40,7 +40,7 @@ export const LyricColors = ({ value, change }: { value: string; change: (color: 
           <View
             style={[
               styles.colorContent,
-              { borderColor: value === color[0] ? theme['c-primary'] : 'transparent' },
+              { borderColor: value === color[0] ? theme['c-primary-font'] : theme['c-border-background'] },
             ]}
           >
             <View style={[styles.image, { backgroundColor: color[0] }]} />
@@ -77,23 +77,23 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
   },
   item: {
-    marginRight: 15,
-    marginTop: 5,
     alignItems: 'center',
-    width: 26,
+    justifyContent: 'center',
+    width: 44,
+    height: 44,
   },
   colorContent: {
-    width: 26,
-    height: 26,
-    borderRadius: 4,
-    borderWidth: 1.5,
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    borderWidth: 2,
     alignItems: 'center',
     justifyContent: 'center',
   },
   image: {
-    width: 20,
-    height: 20,
-    borderRadius: 4,
+    width: 26,
+    height: 26,
+    borderRadius: 13,
     elevation: 1,
   },
 })

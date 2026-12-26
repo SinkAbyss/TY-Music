@@ -1,15 +1,15 @@
 import { forwardRef, useImperativeHandle, useMemo, useRef } from 'react'
-import { View, TouchableOpacity, TouchableWithoutFeedback } from 'react-native'
+import { StyleSheet, View, TouchableOpacity, TouchableWithoutFeedback } from 'react-native'
 
 import Modal, { type ModalType } from './Modal'
-import { Icon } from '@/components/common/Icon'
+import { SvgIcon } from './SvgIcon'
+import { useI18n } from '@/lang'
 import { useKeyboard } from '@/utils/hooks'
-import { createStyle } from '@/utils/tools'
 import { useTheme } from '@/store/theme/hook'
 import Text from './Text'
 import { useStatusbarHeight } from '@/store/common/hook'
 
-const styles = createStyle({
+const styles = StyleSheet.create({
   centeredView: {
     flex: 1,
     // justifyContent: 'flex-end',
@@ -19,35 +19,18 @@ const styles = createStyle({
     flex: 1,
   },
   modalView: {
+    overflow: 'hidden',
     elevation: 6,
     flexGrow: 0,
     flexShrink: 1,
   },
   header: {
-    flex: 0,
-    flexDirection: 'row',
-    borderTopLeftRadius: 8,
-    borderTopRightRadius: 8,
+    flexDirection: 'row', alignItems: 'center', paddingLeft: 20, paddingRight: 8,
+    minHeight: 52, flexShrink: 0,
   },
-  title: {
-    paddingLeft: 10,
-    paddingRight: 25,
-    paddingTop: 10,
-    paddingBottom: 10,
-    // lineHeight: 20,
-  },
-  closeBtn: {
-    position: 'absolute',
-    right: 0,
-    // borderTopRightRadius: 8,
-    flexGrow: 0,
-    flexShrink: 0,
-    height: 30,
-    width: 30,
-    justifyContent: 'center',
-    alignItems: 'center',
-    // backgroundColor: '#eee',
-  },
+  title: { flex: 1, fontWeight: '700', paddingVertical: 10 },
+  closeBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  handle: { width: 36, height: 4, borderRadius: 2, alignSelf: 'center', marginTop: 10 },
 })
 
 export interface PopupProps {
@@ -78,6 +61,7 @@ export default forwardRef<PopupType, PopupProps>(
     ref
   ) => {
     const theme = useTheme()
+    const t = useI18n()
     const { keyboardShown, keyboardHeight } = useKeyboard()
     const statusBarHeight = useStatusbarHeight()
 
@@ -89,17 +73,17 @@ export default forwardRef<PopupType, PopupProps>(
       },
     }))
 
-    const closeBtnComponent = useMemo(
-      () =>
-        closeBtn ? (
-          <TouchableOpacity
-            style={styles.closeBtn}
-            onPress={() => modalRef.current?.setVisible(false)}
-          >
-            <Icon name="close" style={{ color: theme['c-font-label'] }} size={12} />
-          </TouchableOpacity>
-        ) : null,
-      [closeBtn, theme]
+    const closeBtnComponent = closeBtn && (
+      <TouchableOpacity
+        accessibilityRole="button"
+        accessibilityLabel={t('close')}
+        style={styles.closeBtn}
+        onPress={() => modalRef.current?.setVisible(false)}
+      >
+        <View style={{ padding: 6, borderRadius: 16, backgroundColor: theme['c-button-background'] }}>
+          <SvgIcon name="close-x" rawSize={19} color={theme['c-font']} />
+        </View>
+      </TouchableOpacity>
     )
 
     const [centeredViewStyle, modalViewStyle] = useMemo(() => {
@@ -175,8 +159,8 @@ export default forwardRef<PopupType, PopupProps>(
               maxHeight: '78%',
               minHeight: '20%',
               // backgroundColor: 'white',
-              borderTopLeftRadius: 8,
-              borderTopRightRadius: 8,
+              borderTopLeftRadius: 28,
+              borderTopRightRadius: 28,
             },
           ] as const
       }
@@ -196,7 +180,7 @@ export default forwardRef<PopupType, PopupProps>(
         onHide={onHide}
         keyHide={keyHide}
         bgHide={false}
-        bgColor="rgba(50,50,50,.2)"
+        bgColor="rgba(10,20,36,0.42)"
         ref={modalRef}
       >
         <View
@@ -214,12 +198,15 @@ export default forwardRef<PopupType, PopupProps>(
               backgroundColor: theme['c-content-background'],
             }}
           >
-            <View style={styles.header}>
-              <Text size={13} style={styles.title} numberOfLines={1}>
-                {title}
-              </Text>
-              {closeBtnComponent}
-            </View>
+            {position === 'bottom' && (
+              <View style={[styles.handle, { backgroundColor: theme['c-border-background'] }]} />
+            )}
+            {!!(title || closeBtn) && (
+              <View style={styles.header}>
+                <Text size={17} style={styles.title} numberOfLines={2}>{title}</Text>
+                {closeBtnComponent}
+              </View>
+            )}
             {children}
           </View>
           {contentAfterBackdrop ? null : backdrop}

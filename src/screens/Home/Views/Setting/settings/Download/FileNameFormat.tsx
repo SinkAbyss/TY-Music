@@ -3,11 +3,10 @@ import { memo, useMemo } from 'react'
 import { StyleSheet, View } from 'react-native'
 
 import SubTitle from '../../components/SubTitle'
-import CheckBox from '@/components/common/CheckBox'
+import CheckBoxItem from '../../components/CheckBoxItem'
 import { useSettingValue } from '@/store/setting/hook'
 import { useI18n } from '@/lang'
 import { updateSetting } from '@/core/common'
-import { isEnabled } from 'react-native/Libraries/Performance/Systrace'
 
 const setdownloadFileNameFormat = (type: LX.DownloadFileNameFormat) => {
   updateSetting({ 'download.fileName': type })
@@ -23,7 +22,7 @@ const Item = ({ id, name }: { id: LX.DownloadFileNameFormat; name: string }) => 
   const isActive = useActive(id)
   // const isEnable = useSettingValue('download.enable')
   return (
-    <CheckBox
+    <CheckBoxItem
       check={isActive}
       label={name}
       onChange={() => {
@@ -50,8 +49,5 @@ export default memo(() => {
 })
 
 const styles = StyleSheet.create({
-  list: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-  },
+  list: { gap: 6 },
 })

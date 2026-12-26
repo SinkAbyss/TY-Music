@@ -19,7 +19,7 @@ export default memo(() => {
 
   return (
     <>
-      <PlayDetailShortcuts />
+      <Section><PlayDetailShortcuts /></Section>
       <Section title={t('setting_audio_engine')}>
         <PlayHighQuality />
         <IsSavePlayTime />

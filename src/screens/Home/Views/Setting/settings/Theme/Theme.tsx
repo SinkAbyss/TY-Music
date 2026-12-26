@@ -13,7 +13,6 @@ import Segments from './Segments'
 import ThemePreview from './ThemePreview'
 
 const supportsSystemColors = Platform.OS === 'android' && Platform.Version >= 31
-const rows = [ACCENT_PRESETS.slice(0, 6), ACCENT_PRESETS.slice(6)]
 
 function CustomColor() {
   const t = useI18n()
@@ -28,27 +27,25 @@ function CustomColor() {
   return (
     <>
       <View style={styles.palette}>
-        {rows.map((row, i) => (
-          <View key={i} style={styles.row}>
-            {row.map((hex) => {
-              const active = hex === color
-              return (
-                <TouchableOpacity
-                  key={hex}
-                  accessibilityRole="radio"
-                  accessibilityLabel={hex === ACCENT_PRESETS[0] ? t('theme_tianyi') : hex}
-                  accessibilityState={{ checked: active }}
-                  style={styles.touch}
-                  onPress={() => apply(hex)}
-                >
-                  <View style={[styles.ring, active && { borderColor: theme['c-primary-font'] }]}>
-                    <View style={[styles.swatch, { backgroundColor: hex }]} />
-                  </View>
-                </TouchableOpacity>
-              )
-            })}
-          </View>
-        ))}
+        <View style={styles.row}>
+          {ACCENT_PRESETS.map((hex) => {
+            const active = hex === color
+            return (
+              <TouchableOpacity
+                key={hex}
+                accessibilityRole="radio"
+                accessibilityLabel={hex === ACCENT_PRESETS[0] ? t('theme_tianyi') : hex}
+                accessibilityState={{ checked: active }}
+                style={styles.touch}
+                onPress={() => apply(hex)}
+              >
+                <View style={[styles.ring, active && { borderColor: theme['c-primary-font'] }]}>
+                  <View style={[styles.swatch, { backgroundColor: hex }]} />
+                </View>
+              </TouchableOpacity>
+            )
+          })}
+        </View>
       </View>
       {editing ? (
         <ColorPicker
@@ -112,8 +109,8 @@ export default function Theme() {
 const styles = StyleSheet.create({
   hint: { marginTop: 8 },
   palette: { marginVertical: 6 },
-  row: { flexDirection: 'row' },
-  touch: { flex: 1, minHeight: 46, alignItems: 'center', justifyContent: 'center' },
+  row: { flexDirection: 'row', flexWrap: 'wrap' },
+  touch: { flexGrow: 1, flexBasis: '16.66%', minWidth: 44, minHeight: 46, alignItems: 'center', justifyContent: 'center' },
   ring: { borderWidth: 2, borderColor: 'transparent', borderRadius: 21, padding: 3 },
   swatch: { width: 30, height: 30, borderRadius: 15 },
   edit: {

@@ -70,7 +70,7 @@ export default memo(() => {
 
   return (
     <>
-      <Text size={13} color={theme['c-font-label']} style={styles.tip}>
+      <Text size={13} color={theme['c-font-label']} style={[styles.tip, { backgroundColor: theme['c-primary-background'] }]}>
         {t('setting_lyric_desktop_status_tip')}
       </Text>
       <Adjustment
@@ -122,9 +122,9 @@ export default memo(() => {
 
 const styles = createStyle({
   tip: {
-    marginHorizontal: 15,
-    marginBottom: 18,
-    lineHeight: 20,
+    padding: 12,
+    borderRadius: 12,
+    marginVertical: 6,
   },
   row: {
     flexDirection: 'row',

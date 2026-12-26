@@ -1,16 +1,14 @@
-import { useImperativeHandle, forwardRef, useMemo, useRef } from 'react'
-import { View, TouchableHighlight } from 'react-native'
+import { useImperativeHandle, forwardRef, useRef } from 'react'
+import { StyleSheet, View, TouchableOpacity } from 'react-native'
 
 import Modal, { type ModalType } from './Modal'
-import { Icon } from '@/components/common/Icon'
+import { SvgIcon } from './SvgIcon'
+import { useI18n } from '@/lang'
 import { useKeyboard } from '@/utils/hooks'
-import { createStyle } from '@/utils/tools'
 import { useTheme } from '@/store/theme/hook'
 import Text from './Text'
-import { scaleSizeH } from '@/utils/pixelRatio'
 
-const HEADER_HEIGHT = 20
-const styles = createStyle({
+const styles = StyleSheet.create({
   centeredView: {
     flex: 1,
     justifyContent: 'center',
@@ -20,40 +18,17 @@ const styles = createStyle({
     maxWidth: '90%',
     minWidth: '60%',
     maxHeight: '78%',
-    // backgroundColor: 'white',
-    borderRadius: 4,
-    // shadowColor: '#000',
-    // shadowOffset: {
-    //   width: 0,
-    //   height: 2,
-    // },
-    // shadowOpacity: 0.25,
-    // shadowRadius: 4,
-    elevation: 3,
+    borderRadius: 24,
+    overflow: 'hidden',
+    elevation: 6,
+    paddingBottom: 6,
   },
   header: {
-    flexGrow: 0,
-    flexShrink: 0,
-    flexDirection: 'row',
-    borderTopLeftRadius: 4,
-    borderTopRightRadius: 4,
-    height: HEADER_HEIGHT,
+    flexDirection: 'row', alignItems: 'center', paddingLeft: 20, paddingRight: 8,
+    minHeight: 52, flexShrink: 0,
   },
-  title: {
-    paddingLeft: 5,
-    paddingRight: 25,
-    lineHeight: HEADER_HEIGHT,
-  },
-  closeBtn: {
-    position: 'absolute',
-    right: 0,
-    borderTopRightRadius: 4,
-    flexGrow: 0,
-    flexShrink: 0,
-    height: HEADER_HEIGHT,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
+  title: { flex: 1, fontWeight: '700', paddingVertical: 10 },
+  closeBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
 })
 
 export interface DialogProps {
@@ -84,6 +59,7 @@ export default forwardRef<DialogType, DialogProps>(
     ref
   ) => {
     const theme = useTheme()
+    const t = useI18n()
     const { keyboardShown, keyboardHeight } = useKeyboard()
     const modalRef = useRef<ModalType>(null)
 
@@ -93,24 +69,25 @@ export default forwardRef<DialogType, DialogProps>(
       },
     }))
 
-    const closeBtnComponent = useMemo(() => {
-      return closeBtn ? (
-        <TouchableHighlight
-          style={{ ...styles.closeBtn, width: scaleSizeH(HEADER_HEIGHT) }}
-          underlayColor={theme['c-primary-dark-200-alpha-600']}
-          onPress={() => modalRef.current?.setVisible(false)}
-        >
-          <Icon name="close" color={theme['c-primary-dark-500-alpha-500']} size={10} />
-        </TouchableHighlight>
-      ) : null
-    }, [closeBtn, theme])
+    const closeBtnComponent = closeBtn && (
+      <TouchableOpacity
+        accessibilityRole="button"
+        accessibilityLabel={t('close')}
+        style={styles.closeBtn}
+        onPress={() => modalRef.current?.setVisible(false)}
+      >
+        <View style={{ padding: 6, borderRadius: 16, backgroundColor: theme['c-button-background'] }}>
+          <SvgIcon name="close-x" rawSize={19} color={theme['c-font']} />
+        </View>
+      </TouchableOpacity>
+    )
 
     return (
       <Modal
         onHide={onHide}
         keyHide={keyHide}
         bgHide={bgHide}
-        bgColor="rgba(50,50,50,.3)"
+        bgColor="rgba(10,20,36,0.42)"
         ref={modalRef}
       >
         <View style={{ ...styles.centeredView, paddingBottom: keyboardShown ? keyboardHeight : 0 }}>
@@ -118,19 +95,12 @@ export default forwardRef<DialogType, DialogProps>(
             style={{ ...styles.modalView, height, backgroundColor: theme['c-content-background'] }}
             onStartShouldSetResponder={() => true}
           >
-            <View
-              style={{ ...styles.header, backgroundColor: theme['c-primary-light-100-alpha-100'] }}
-            >
-              <Text
-                style={styles.title}
-                size={13}
-                color={theme['c-primary-light-1000']}
-                numberOfLines={1}
-              >
-                {title}
-              </Text>
-              {closeBtnComponent}
-            </View>
+            {!!(title || closeBtn) && (
+              <View style={styles.header}>
+                <Text size={17} style={styles.title} numberOfLines={2}>{title}</Text>
+                {closeBtnComponent}
+              </View>
+            )}
             {children}
           </View>
         </View>

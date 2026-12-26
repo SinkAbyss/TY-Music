@@ -1,15 +1,14 @@
 import { useCallback } from 'react'
 import Text from '@/components/common/Text'
-import { View, TouchableOpacity, ScrollView } from 'react-native'
+import { View, TouchableOpacity } from 'react-native'
 import { confirmDialog, createStyle } from '@/utils/tools'
 import { useTheme } from '@/store/theme/hook'
 import { useI18n } from '@/lang'
 import { useUserApiList, state as userApiState } from '@/store/userApi'
 import { useSettingValue } from '@/store/setting/hook'
 import { removeUserApi, setUserApiAllowShowUpdateAlert } from '@/core/userApi'
-import { BorderRadius } from '@/theme'
-import CheckBox from '@/components/common/CheckBox'
-import { Icon } from '@/components/common/Icon'
+import CheckBoxItem from '../../../components/CheckBoxItem'
+import { SvgIcon } from '@/components/common/SvgIcon'
 import settingState from '@/store/setting/state'
 import apiSourceInfo from '@/utils/musicSdk/api-source-info'
 import { setApiSource } from '@/core/apiSource'
@@ -41,7 +40,7 @@ const ListItem = ({
     <View
       style={{
         ...styles.listItem,
-        backgroundColor: activeId == item.id ? theme['c-primary-background-active'] : 'transparent',
+        backgroundColor: activeId == item.id ? theme['c-primary-background-active'] : theme['c-button-background'],
       }}
     >
       <View style={styles.listItemLeft}>
@@ -63,7 +62,7 @@ const ListItem = ({
             {item.description}
           </Text>
         ) : null}
-        <CheckBox
+        <CheckBoxItem
           check={item.allowShowUpdateAlert}
           label={t('user_api_allow_show_update_alert')}
           onChange={changeAllowShowUpdateAlert}
@@ -71,8 +70,8 @@ const ListItem = ({
         />
       </View>
       <View style={styles.listItemRight}>
-        <TouchableOpacity style={styles.btn} onPress={handleRemove}>
-          <Icon name="close" color={theme['c-button-font']} />
+        <TouchableOpacity accessibilityLabel={t('delete')} style={styles.btn} onPress={handleRemove}>
+          <SvgIcon name="trash" rawSize={21} color={theme.isDark ? '#FFA9AC' : '#B72D3D'} />
         </TouchableOpacity>
       </View>
     </View>
@@ -114,42 +113,34 @@ export default () => {
   }, [])
 
   return (
-    <ScrollView style={styles.scrollView} keyboardShouldPersistTaps={'always'}>
-      <View onStartShouldSetResponder={() => true}>
-        {userApiList.length ? (
-          userApiList.map((item) => {
-            return (
-              <ListItem
-                key={item.id}
-                item={item}
-                activeId={apiSource}
-                onRemove={handleRemove}
-                onChangeAllowShowUpdateAlert={handleChangeAllowShowUpdateAlert}
-              />
-            )
-          })
-        ) : (
-          <Text style={styles.tipText} color={theme['c-font-label']}>
-            {t('user_api_empty')}
-          </Text>
-        )}
-      </View>
-    </ScrollView>
+    <View style={styles.list}>
+      {userApiList.length ? (
+        userApiList.map((item) => {
+          return (
+            <ListItem
+              key={item.id}
+              item={item}
+              activeId={apiSource}
+              onRemove={handleRemove}
+              onChangeAllowShowUpdateAlert={handleChangeAllowShowUpdateAlert}
+            />
+          )
+        })
+      ) : (
+        <Text style={styles.tipText} color={theme['c-font-label']}>
+          {t('user_api_empty')}
+        </Text>
+      )}
+    </View>
   )
 }
 
 const styles = createStyle({
-  scrollView: {
-    paddingHorizontal: 7,
-    flexGrow: 0,
-  },
-  list: {
-    paddingBottom: 15,
-    flexDirection: 'column',
-  },
+  list: { paddingHorizontal: 7 },
   listItem: {
     padding: 10,
-    borderRadius: BorderRadius.normal,
+    borderRadius: 16,
+    marginBottom: 10,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -167,7 +158,7 @@ const styles = createStyle({
   //   padding: 5,
   // },
   btn: {
-    padding: 10,
+    padding: 12,
     // backgroundColor: 'rgba(0, 0, 0, 0.2)',
   },
   tipText: {

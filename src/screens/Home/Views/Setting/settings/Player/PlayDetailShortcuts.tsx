@@ -1,5 +1,6 @@
 import { memo, useMemo, useState } from 'react'
 import { TouchableOpacity, View } from 'react-native'
+import Segments from '../Theme/Segments'
 import SubTitle from '../../components/SubTitle'
 import Button from '../../components/Button'
 import Text from '@/components/common/Text'
@@ -71,36 +72,16 @@ export default memo(() => {
 
         {/* 切换在线歌曲 / 本地歌曲配置 */}
         <View style={styles.scopeRow}>
-          {(['online', 'local'] as const).map(item => {
-            const active = scope === item
-            return (
-              <TouchableOpacity
-                key={item}
-                activeOpacity={0.75}
-                onPress={() => setScope(item)}
-                style={[
-                  styles.scopeChip,
-                  {
-                    backgroundColor: active
-                      ? theme['c-primary-background-active']
-                      : theme['c-button-background'],
-                  },
-                ]}
-              >
-                <Text
-                  size={13}
-                  color={active ? theme['c-primary-font'] : theme['c-font-label']}
-                  style={active ? styles.bold : undefined}
-                >
-                  {t(
-                    item === 'online'
-                      ? 'setting_play_detail_shortcuts_online'
-                      : 'setting_play_detail_shortcuts_local',
-                  )}
-                </Text>
-              </TouchableOpacity>
-            )
-          })}
+          <View style={{ flex: 1 }}>
+            <Segments
+              value={scope}
+              onChange={setScope}
+              options={[
+                { value: 'online', label: t('setting_play_detail_shortcuts_online') },
+                { value: 'local', label: t('setting_play_detail_shortcuts_local') },
+              ]}
+            />
+          </View>
           <View style={styles.countBadgeWrap}>
             <Text size={12} color={theme['c-font-label']}>
               {selected.length} / {MAX_PLAY_DETAIL_SHORTCUTS}
@@ -162,7 +143,7 @@ export default memo(() => {
                     onPress={() => handleMove(idx, -1)}
                     style={[styles.arrowBtn, idx === 0 ? styles.disabled : null]}
                   >
-                    <Text size={12} color={theme['c-font-label']}>‹</Text>
+                    <SvgIcon name="back-arrow" rawSize={18} color={theme['c-primary-font']} />
                   </TouchableOpacity>
                   <Text size={12} color={theme['c-font']}>
                     {t(meta.labelKey)}
@@ -172,7 +153,7 @@ export default memo(() => {
                     onPress={() => handleMove(idx, 1)}
                     style={[styles.arrowBtn, idx === selected.length - 1 ? styles.disabled : null]}
                   >
-                    <Text size={12} color={theme['c-font-label']}>›</Text>
+                    <SvgIcon name="chevron-right" rawSize={18} color={theme['c-primary-font']} />
                   </TouchableOpacity>
                 </View>
               )
@@ -197,7 +178,7 @@ export default memo(() => {
                     backgroundColor: checked
                       ? theme['c-primary-background-active']
                       : theme['c-button-background'],
-                    borderColor: checked ? theme['c-primary'] : theme['c-border-background'],
+                    borderColor: checked ? theme['c-primary-font'] : theme['c-border-background'],
                   },
                   disabled ? styles.disabled : null,
                 ]}
@@ -236,16 +217,8 @@ const styles = createStyle({
     alignItems: 'center',
     gap: 8,
   },
-  scopeChip: {
-    paddingHorizontal: 14,
-    paddingVertical: 6,
-    borderRadius: 16,
-  },
   countBadgeWrap: {
     marginLeft: 'auto',
-  },
-  bold: {
-    fontWeight: '600',
   },
   previewBox: {
     borderRadius: 14,
@@ -265,7 +238,7 @@ const styles = createStyle({
   previewItem: {
     alignItems: 'center',
     gap: 4,
-    maxWidth: 64,
+    flex: 1,
   },
   orderList: {
     flexDirection: 'row',
@@ -283,7 +256,7 @@ const styles = createStyle({
   },
   arrowBtn: {
     paddingHorizontal: 6,
-    paddingVertical: 2,
+    paddingVertical: 10,
   },
   grid: {
     flexDirection: 'row',
@@ -295,6 +268,7 @@ const styles = createStyle({
     alignItems: 'center',
     gap: 6,
     paddingHorizontal: 11,
+    minHeight: 44,
     paddingVertical: 8,
     borderRadius: 12,
     borderWidth: 1,

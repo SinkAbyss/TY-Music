@@ -130,8 +130,9 @@ const styles = createStyle({
   input: {
     flexGrow: 1,
     flexShrink: 1,
-    minWidth: 290,
-    borderRadius: 4,
+    minHeight: 48,
+    paddingHorizontal: 12,
+    borderRadius: 14,
     // paddingTop: 2,
     // paddingBottom: 2,
   },

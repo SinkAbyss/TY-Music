@@ -3,7 +3,7 @@ import { memo, useMemo } from 'react'
 import { StyleSheet, View } from 'react-native'
 
 import SubTitle from '../../components/SubTitle'
-import CheckBox from '@/components/common/CheckBox'
+import CheckBoxItem from '../../components/CheckBoxItem'
 import { useI18n } from '@/lang'
 import { setFontSize } from '@/core/common'
 import { useFontSize } from '@/store/common/hook'
@@ -52,7 +52,7 @@ const SizeText = () => {
   const theme = useTheme()
 
   return (
-    <Text style={{ fontSize: size }} color={theme['c-primary']}>
+    <Text style={{ fontSize: size }} color={theme['c-primary-font']}>
       {t('setting_basic_font_size_preview')}
     </Text>
   )
@@ -62,8 +62,7 @@ const Item = ({ size, label }: { size: SIZE_TYPE; label: string }) => {
   const isActive = useActive(size)
   // const [toggleCheckBox, setToggleCheckBox] = useState(false)
   return (
-    <CheckBox
-      marginRight={8}
+    <CheckBoxItem
       check={isActive}
       label={label}
       onChange={() => {
@@ -88,7 +87,9 @@ export default memo(() => {
       </View>
       <View style={styles.list}>
         {list.map(({ size, name }) => (
-          <Item key={size} size={size} label={name} />
+          <View key={size} style={{ width: '48%' }}>
+            <Item size={size} label={name} />
+          </View>
         ))}
       </View>
     </SubTitle>
@@ -102,8 +103,5 @@ const styles = StyleSheet.create({
     paddingBottom: 10,
     height: 45,
   },
-  list: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-  },
+  list: { gap: 6, flexWrap: 'wrap', flexDirection: 'row' },
 })

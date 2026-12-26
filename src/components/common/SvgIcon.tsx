@@ -59,9 +59,9 @@ const ArtistIcon = ({ size, color }: { size: number; color: string }) => (
 const AlbumDiscIcon = ({ size, color }: { size: number; color: string }) => (
   <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
     {/* 外圈 */}
-    <Circle cx="12" cy="12" r="11" stroke={color} strokeWidth="1.6" fill="none" />
+    <Circle cx="12" cy="12" r="11" stroke={color} strokeWidth="1.8" fill="none" />
     {/* 内圈（唱片中心孔） */}
-    <Circle cx="12" cy="12" r="3" stroke={color} strokeWidth="1.6" fill="none" />
+    <Circle cx="12" cy="12" r="3" stroke={color} strokeWidth="1.8" fill="none" />
     {/* 中心点 */}
     <Circle cx="12" cy="12" r="1" fill={color} />
   </Svg>
@@ -70,8 +70,8 @@ const AlbumDiscIcon = ({ size, color }: { size: number; color: string }) => (
 // 本地音乐使用手机轮廓，与导航栏现有线性图标保持一致。
 const PhoneIcon = ({ size, color }: { size: number; color: string }) => (
   <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-    <Rect x="5.5" y="1.5" width="13" height="21" rx="2.5" stroke={color} strokeWidth="1.6" />
-    <Line x1="10" y1="4.5" x2="14" y2="4.5" stroke={color} strokeWidth="1.6" strokeLinecap="round" />
+    <Rect x="5.5" y="1.5" width="13" height="21" rx="2.5" stroke={color} strokeWidth="1.8" />
+    <Line x1="10" y1="4.5" x2="14" y2="4.5" stroke={color} strokeWidth="1.8" strokeLinecap="round" />
     <Circle cx="12" cy="19.5" r="0.9" fill={color} />
   </Svg>
 )
@@ -95,11 +95,11 @@ const HeartbeatIcon = ({ size, color }: { size: number; color: string }) => (
 
 const TabDiscoverIcon = ({ size, color }: { size: number; color: string }) => (
   <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-    <Circle cx="12" cy="12" r="9.2" stroke={color} strokeWidth="1.75" />
+    <Circle cx="12" cy="12" r="9.2" stroke={color} strokeWidth="1.8" />
     <Path
       d="M15.4 8.6l-2.1 5.1-5.1 2.1 2.1-5.1 5.1-2.1z"
       stroke={color}
-      strokeWidth="1.7"
+      strokeWidth="1.8"
       strokeLinejoin="round"
     />
   </Svg>
@@ -110,14 +110,14 @@ const TabNeteaseIcon = ({ size, color }: { size: number; color: string }) => (
     <Path
       d="M6.8 18.8h10.8a4.2 4.2 0 0 0 .7-8.34A5.8 5.8 0 0 0 7.1 8.9a4.6 4.6 0 0 0-.3 9.9z"
       stroke={color}
-      strokeWidth="1.75"
+      strokeWidth="1.8"
       strokeLinecap="round"
       strokeLinejoin="round"
     />
     <Path
       d="M11.6 15.2v-4.1l3.2-.8v3.6"
       stroke={color}
-      strokeWidth="1.6"
+      strokeWidth="1.8"
       strokeLinecap="round"
       strokeLinejoin="round"
     />
@@ -127,27 +127,27 @@ const TabNeteaseIcon = ({ size, color }: { size: number; color: string }) => (
 
 const TabLibraryIcon = ({ size, color }: { size: number; color: string }) => (
   <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-    <Rect x="3.5" y="5" width="17" height="15" rx="3" stroke={color} strokeWidth="1.75" />
-    <Path d="M7.5 2.5h9" stroke={color} strokeWidth="1.75" strokeLinecap="round" />
+    <Rect x="3.5" y="5" width="17" height="15" rx="3" stroke={color} strokeWidth="1.8" />
+    <Path d="M7.5 2.5h9" stroke={color} strokeWidth="1.8" strokeLinecap="round" />
     <Path
       d="M10.5 15.2V9.8l5-1v4.8"
       stroke={color}
-      strokeWidth="1.65"
+      strokeWidth="1.8"
       strokeLinecap="round"
       strokeLinejoin="round"
     />
-    <Circle cx="9.2" cy="15.3" r="1.35" stroke={color} strokeWidth="1.5" />
-    <Circle cx="14.2" cy="13.9" r="1.35" stroke={color} strokeWidth="1.5" />
+    <Circle cx="9.2" cy="15.3" r="1.35" stroke={color} strokeWidth="1.8" />
+    <Circle cx="14.2" cy="13.9" r="1.35" stroke={color} strokeWidth="1.8" />
   </Svg>
 )
 
 const TabMineIcon = ({ size, color }: { size: number; color: string }) => (
   <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-    <Circle cx="12" cy="8.4" r="3.9" stroke={color} strokeWidth="1.75" />
+    <Circle cx="12" cy="8.4" r="3.9" stroke={color} strokeWidth="1.8" />
     <Path
       d="M4.8 19.6c1.2-3.4 3.9-5.2 7.2-5.2s6 1.8 7.2 5.2"
       stroke={color}
-      strokeWidth="1.75"
+      strokeWidth="1.8"
       strokeLinecap="round"
     />
   </Svg>
@@ -165,7 +165,7 @@ const BackArrowIcon = ({ size, color }: { size: number; color: string }) => (
     <Path
       d="M14.8 5.8L8.6 12l6.2 6.2"
       stroke={color}
-      strokeWidth="2"
+      strokeWidth="1.8"
       strokeLinecap="round"
       strokeLinejoin="round"
     />
@@ -189,7 +189,7 @@ const FolderIcon = ({ size, color }: { size: number; color: string }) => (
     <Path
       d="M3.5 6.8a2 2 0 0 1 2-2h4.2l2 2.2h6.8a2 2 0 0 1 2 2v8.2a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2V6.8z"
       stroke={color}
-      strokeWidth="1.7"
+      strokeWidth="1.8"
       strokeLinejoin="round"
     />
   </Svg>
@@ -208,11 +208,11 @@ const HeartOutlineIcon = ({ size, color }: { size: number; color: string }) => (
 
 const HistoryClockIcon = ({ size, color }: { size: number; color: string }) => (
   <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-    <Circle cx="12" cy="12" r="8.8" stroke={color} strokeWidth="1.75" />
+    <Circle cx="12" cy="12" r="8.8" stroke={color} strokeWidth="1.8" />
     <Path
       d="M12 7.5v4.8l3.2 1.9"
       stroke={color}
-      strokeWidth="1.75"
+      strokeWidth="1.8"
       strokeLinecap="round"
       strokeLinejoin="round"
     />
@@ -221,17 +221,17 @@ const HistoryClockIcon = ({ size, color }: { size: number; color: string }) => (
 
 const RankBarsIcon = ({ size, color }: { size: number; color: string }) => (
   <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-    <Path d="M6.5 18.5v-5.5M12 18.5v-12M17.5 18.5v-8.5" stroke={color} strokeWidth="2.1" strokeLinecap="round" />
+    <Path d="M6.5 18.5v-5.5M12 18.5v-12M17.5 18.5v-8.5" stroke={color} strokeWidth="1.8" strokeLinecap="round" />
   </Svg>
 )
 
 const SettingsGearIcon = ({ size, color }: { size: number; color: string }) => (
   <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-    <Circle cx="12" cy="12" r="3.2" stroke={color} strokeWidth="1.75" />
+    <Circle cx="12" cy="12" r="3.2" stroke={color} strokeWidth="1.8" />
     <Path
       d="M19.2 12a7.2 7.2 0 0 0-.1-1.1l2-1.5-1.9-3.3-2.4.8a7.4 7.4 0 0 0-1.9-1.1l-.4-2.5h-3.8l-.4 2.5a7.4 7.4 0 0 0-1.9 1.1l-2.4-.8-1.9 3.3 2 1.5a7.2 7.2 0 0 0 0 2.2l-2 1.5 1.9 3.3 2.4-.8a7.4 7.4 0 0 0 1.9 1.1l.4 2.5h3.8l.4-2.5a7.4 7.4 0 0 0 1.9-1.1l2.4.8 1.9-3.3-2-1.5c.07-.36.1-.73.1-1.1z"
       stroke={color}
-      strokeWidth="1.55"
+      strokeWidth="1.8"
       strokeLinejoin="round"
     />
   </Svg>
@@ -246,7 +246,7 @@ const DownloadTrayIcon = ({ size, color }: { size: number; color: string }) => (
 
 const ChevronDownIcon = ({ size, color }: { size: number; color: string }) => (
   <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-    <Path d="M6.2 9.4L12 15.2l5.8-5.8" stroke={color} strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" />
+    <Path d="M6.2 9.4L12 15.2l5.8-5.8" stroke={color} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
   </Svg>
 )
 
@@ -296,8 +296,8 @@ const SkipNextIcon = ({ size, color }: { size: number; color: string }) => (
 
 const QueueListIcon = ({ size, color }: { size: number; color: string }) => (
   <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-    <Path d="M4.5 6.8h15M4.5 12h10.5M4.5 17.2h7.5" stroke={color} strokeWidth="1.9" strokeLinecap="round" />
-    <Path d="M17.5 11.2v5.8a2 2 0 1 1-1.6-1.96V12.4l3.6-.8v3.6" stroke={color} strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" />
+    <Path d="M4.5 6.8h15M4.5 12h10.5M4.5 17.2h7.5" stroke={color} strokeWidth="1.8" strokeLinecap="round" />
+    <Path d="M17.5 11.2v5.8a2 2 0 1 1-1.6-1.96V12.4l3.6-.8v3.6" stroke={color} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
   </Svg>
 )
 
@@ -306,7 +306,7 @@ const CommentBubbleIcon = ({ size, color }: { size: number; color: string }) => 
     <Path
       d="M5.5 18.6l1.3-3.2A7.7 7.7 0 0 1 4.5 10.6C4.5 6.4 8 3.5 12.2 3.5s7.7 2.9 7.7 7.1-3.5 7.1-7.7 7.1c-1.1 0-2.1-.2-3-.6l-3.7 1.5z"
       stroke={color}
-      strokeWidth="1.75"
+      strokeWidth="1.8"
       strokeLinejoin="round"
     />
     <Circle cx="9.2" cy="10.6" r="1" fill={color} />
@@ -317,7 +317,7 @@ const CommentBubbleIcon = ({ size, color }: { size: number; color: string }) => 
 
 const SlidersIcon = ({ size, color }: { size: number; color: string }) => (
   <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-    <Path d="M4.5 7h15M4.5 12h15M4.5 17h15" stroke={color} strokeWidth="1.7" strokeLinecap="round" />
+    <Path d="M4.5 7h15M4.5 12h15M4.5 17h15" stroke={color} strokeWidth="1.8" strokeLinecap="round" />
     <Circle cx="9" cy="7" r="2" fill={color} />
     <Circle cx="15.5" cy="12" r="2" fill={color} />
     <Circle cx="10.5" cy="17" r="2" fill={color} />
@@ -326,30 +326,30 @@ const SlidersIcon = ({ size, color }: { size: number; color: string }) => (
 
 const CloseXIcon = ({ size, color }: { size: number; color: string }) => (
   <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-    <Path d="M6.8 6.8l10.4 10.4M17.2 6.8L6.8 17.2" stroke={color} strokeWidth="1.9" strokeLinecap="round" />
+    <Path d="M6.8 6.8l10.4 10.4M17.2 6.8L6.8 17.2" stroke={color} strokeWidth="1.8" strokeLinecap="round" />
   </Svg>
 )
 
 const TrashIcon = ({ size, color }: { size: number; color: string }) => (
   <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-    <Path d="M4.8 7h14.4M9.5 7V5.2a1.2 1.2 0 0 1 1.2-1.2h2.6a1.2 1.2 0 0 1 1.2 1.2V7" stroke={color} strokeWidth="1.7" strokeLinecap="round" />
-    <Path d="M6.8 7l.9 12a1.6 1.6 0 0 0 1.6 1.5h5.4a1.6 1.6 0 0 0 1.6-1.5l.9-12" stroke={color} strokeWidth="1.7" strokeLinejoin="round" />
+    <Path d="M4.8 7h14.4M9.5 7V5.2a1.2 1.2 0 0 1 1.2-1.2h2.6a1.2 1.2 0 0 1 1.2 1.2V7" stroke={color} strokeWidth="1.8" strokeLinecap="round" />
+    <Path d="M6.8 7l.9 12a1.6 1.6 0 0 0 1.6 1.5h5.4a1.6 1.6 0 0 0 1.6-1.5l.9-12" stroke={color} strokeWidth="1.8" strokeLinejoin="round" />
   </Svg>
 )
 
 const MenuHamburgerIcon = ({ size, color }: { size: number; color: string }) => (
   <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-    <Path d="M4.5 7h15M4.5 12h15M4.5 17h15" stroke={color} strokeWidth="1.9" strokeLinecap="round" />
+    <Path d="M4.5 7h15M4.5 12h15M4.5 17h15" stroke={color} strokeWidth="1.8" strokeLinecap="round" />
   </Svg>
 )
 
 const SunIcon = ({ size, color }: { size: number; color: string }) => (
   <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-    <Circle cx="12" cy="12" r="4.2" stroke={color} strokeWidth="1.85" />
+    <Circle cx="12" cy="12" r="4.2" stroke={color} strokeWidth="1.8" />
     <Path
       d="M12 2.5v2.2M12 19.3v2.2M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6"
       stroke={color}
-      strokeWidth="1.85"
+      strokeWidth="1.8"
       strokeLinecap="round"
     />
   </Svg>
@@ -360,7 +360,7 @@ const MoonIcon = ({ size, color }: { size: number; color: string }) => (
     <Path
       d="M20.2 13.6A8.4 8.4 0 1 1 10.4 3.8a6.8 6.8 0 0 0 9.8 9.8z"
       stroke={color}
-      strokeWidth="1.85"
+      strokeWidth="1.8"
       strokeLinecap="round"
       strokeLinejoin="round"
     />
@@ -409,29 +409,29 @@ const MinusLineIcon = ({ size, color }: { size: number; color: string }) => (
 
 const LyricLinesIcon = ({ size, color }: { size: number; color: string }) => (
   <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-    <Path d="M4.5 6.5h15M4.5 12h11.5M4.5 17.5h8" stroke={color} strokeWidth="1.85" strokeLinecap="round" />
+    <Path d="M4.5 6.5h15M4.5 12h11.5M4.5 17.5h8" stroke={color} strokeWidth="1.8" strokeLinecap="round" />
   </Svg>
 )
 
 const InfoCircleIcon = ({ size, color }: { size: number; color: string }) => (
   <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-    <Circle cx="12" cy="12" r="8.8" stroke={color} strokeWidth="1.75" />
-    <Path d="M12 15.8v-4.2" stroke={color} strokeWidth="1.85" strokeLinecap="round" />
+    <Circle cx="12" cy="12" r="8.8" stroke={color} strokeWidth="1.8" />
+    <Path d="M12 15.8v-4.2" stroke={color} strokeWidth="1.8" strokeLinecap="round" />
     <Circle cx="12" cy="8.2" r="1.05" fill={color} />
   </Svg>
 )
 
 const PlusCircleIcon = ({ size, color }: { size: number; color: string }) => (
   <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-    <Circle cx="12" cy="12" r="8.8" stroke={color} strokeWidth="1.75" />
-    <Path d="M12 8.2v7.6M8.2 12h7.6" stroke={color} strokeWidth="1.85" strokeLinecap="round" />
+    <Circle cx="12" cy="12" r="8.8" stroke={color} strokeWidth="1.8" />
+    <Path d="M12 8.2v7.6M8.2 12h7.6" stroke={color} strokeWidth="1.8" strokeLinecap="round" />
   </Svg>
 )
 
 const RefreshCwIcon = ({ size, color }: { size: number; color: string }) => (
   <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-    <Path d="M20 11a8 8 0 1 0 2 5.3" stroke={color} strokeWidth="1.85" strokeLinecap="round" />
-    <Path d="M20 5v6h-6" stroke={color} strokeWidth="1.85" strokeLinecap="round" strokeLinejoin="round" />
+    <Path d="M20 11a8 8 0 1 0 2 5.3" stroke={color} strokeWidth="1.8" strokeLinecap="round" />
+    <Path d="M20 5v6h-6" stroke={color} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
   </Svg>
 )
 
@@ -441,6 +441,29 @@ const PlayModeLoopIcon = ({ size, color }: { size: number; color: string }) => (
     <Path d="M7 21l-3.5-3.5L7 14M20 13v2a3.5 3.5 0 0 1-3.5 3.5h-13" stroke={color} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
   </Svg>
 )
+
+export function TyMark({ size, color }: { size: number; color: string }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeLinecap="round">
+      <Path d="M3 14A9.2 9.2 0 0 1 15 3.3M21 10a9.2 9.2 0 0 1-12 10.7" strokeWidth="1.5" opacity={0.38} />
+      <Path d="M5.6 12a6.4 6.4 0 0 1 3.3-5.6M18.4 12a6.4 6.4 0 0 1-3.3 5.6" strokeWidth="1.2" opacity={0.55} />
+      <Path d="M12.5 15V6.5q1 2 4 2.5" strokeWidth="2" strokeLinejoin="round" />
+      <Path d="M12.5 14.5a2.8 2.3-25 1 1-5.4 1.5 2.8 2.3-25 1 1 5.4-1.5" fill={color} stroke="none" />
+    </Svg>
+  )
+}
+
+const lines: Record<string, string> = {
+  palette: 'M12 3a9 9 0 1 0 0 18c4 0-1-6 4-6h1a4 4 0 0 0 4-4c0-4-4-8-9-8ZM7 12h.3M9 8h.3M13 7h.3M17 10h.3',
+  wave: 'M3 10v4m4.5-8v12M12 3v18m4.5-14v10M21 10v4',
+  layers: 'm3 8 9-5 9 5-9 5zM3 12l9 5 9-5M3 16l9 5 9-5',
+  backup: 'M7 18H6a4 4 0 0 1-.6-8A7 7 0 0 1 19 9a4.6 4.6 0 0 1-1 9h-1M12 21V10m-4 4 4-4 4 4',
+  storage: 'M3 6a9 3 0 1 0 18 0 9 3 0 1 0-18 0v12a9 3 0 0 0 18 0V6M3 12a9 3 0 0 0 18 0',
+  flask: 'M9 3h6m-5 0v7l-6 8a2 2 0 0 0 2 3h12a2 2 0 0 0 2-3l-6-8V3M7 14h10',
+  check: 'm5 12 4.5 4.5L19 7',
+  external: 'M14 4h6v6M20 4 10 14M10 5H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-4',
+  upload: 'M12 15V3M7 8l5-5 5 5M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2',
+}
 
 export const SvgIcon = memo(({ name, size = 15, rawSize, color = '#000' }: SvgIconProps) => {
   const finalSize = rawSize ?? scaleSizeW(size)
@@ -533,7 +556,11 @@ export const SvgIcon = memo(({ name, size = 15, rawSize, color = '#000' }: SvgIc
     case 'play-mode':
       return <PlayModeLoopIcon size={finalSize} color={color} />
     default:
-      return null
+      return lines[name] ? (
+        <Svg width={finalSize} height={finalSize} viewBox="0 0 24 24" fill="none">
+          <Path d={lines[name]} stroke={color} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" />
+        </Svg>
+      ) : null
   }
 })
 

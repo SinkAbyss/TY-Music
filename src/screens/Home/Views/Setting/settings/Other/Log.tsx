@@ -74,7 +74,7 @@ export default memo(() => {
           />
         </View>
         <View style={styles.btn}>
-          <Button onPress={openLogModal}>{t('setting_other_log_btn_show')}</Button>
+          <Button icon="lyric-lines" onPress={openLogModal}>{t('setting_other_log_btn_show')}</Button>
         </View>
       </SubTitle>
       <ConfirmAlert
@@ -103,7 +103,6 @@ const styles = createStyle({
   checkBox: {
     // paddingTop: 10,
     paddingBottom: 15,
-    marginLeft: -25,
   },
   btn: {
     flexDirection: 'row',

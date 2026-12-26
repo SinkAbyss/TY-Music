@@ -1,13 +1,11 @@
 import { memo } from 'react'
 
-import { View } from 'react-native'
 
 import SubTitle from '../../components/SubTitle'
-import CheckBox from '@/components/common/CheckBox'
+import Segments from '../Theme/Segments'
 import { useSettingValue } from '@/store/setting/hook'
 import { useI18n } from '@/lang'
 import { setDesktopLyricTextPosition } from '@/core/desktopLyric'
-import { createStyle } from '@/utils/tools'
 import { updateSetting } from '@/core/common'
 
 type X_TYPE = LX.AppSetting['desktopLyric.textPosition.x']
@@ -24,18 +22,11 @@ export const HorizontalAlignment = ({
   const t = useI18n()
   return (
     <SubTitle title={t('setting_lyric_desktop_text_x')}>
-      <View style={styles.list}>
-        {X_LIST.map((id) => (
-          <CheckBox
-            key={id}
-            marginBottom={3}
-            check={value === id}
-            label={t(`setting_lyric_desktop_text_x_${id}`)}
-            onChange={() => change(id)}
-            need
-          />
-        ))}
-      </View>
+      <Segments
+        value={value}
+        options={X_LIST.map(id => ({ value: id, label: t(`setting_lyric_desktop_text_x_${id}`) }))}
+        onChange={change}
+      />
     </SubTitle>
   )
 }
@@ -49,13 +40,4 @@ export default memo(() => {
   }
 
   return <HorizontalAlignment value={value} change={setPosition} />
-})
-
-const styles = createStyle({
-  list: {
-    flexGrow: 0,
-    flexShrink: 1,
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-  },
 })

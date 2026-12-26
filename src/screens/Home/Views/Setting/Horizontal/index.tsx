@@ -8,7 +8,7 @@ export default function Horizontal({ selected, onSelect, path, open }: LayoutPro
   const id = selected ?? 'appearance'
   return (
     <View style={{ flex: 1, flexDirection: 'row' }}>
-      <View style={{ width: '25%', minWidth: 140, borderRightWidth: 1, borderColor: theme['c-border-background'] }}>
+      <View style={{ width: '32%', minWidth: 185, maxWidth: 300, borderRightWidth: 1, borderColor: theme['c-border-background'] }}>
         <NavList compact selected={id} onSelect={onSelect} />
       </View>
       <SettingPages wide id={id} path={path} open={open} />

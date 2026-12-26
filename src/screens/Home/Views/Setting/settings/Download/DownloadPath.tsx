@@ -44,12 +44,11 @@ export default memo(() => {
     <>
       <SubTitle title={t('setting_download_path')}>
         <Text style={styles.path} numberOfLines={2}>
-          {/* 修改此处，显示具体路径 */}
           {t('setting_download_path_label', { path: downloadPath || defaultDownloadPath })}
         </Text>
         <View style={styles.btns}>
-          <Button onPress={handleSelectPath}>{t('setting_download_path_select')}</Button>
-          <Button onPress={handleResetPath}>{t('setting_download_path_default')}</Button>
+          <Button icon="folder" onPress={handleSelectPath}>{t('setting_download_path_select')}</Button>
+          <Button icon="refresh-cw" onPress={handleResetPath}>{t('setting_download_path_default')}</Button>
         </View>
       </SubTitle>
       <FileSelect ref={fileSelectRef} />
@@ -63,5 +62,7 @@ const styles = createStyle({
   },
   btns: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
   },
 })

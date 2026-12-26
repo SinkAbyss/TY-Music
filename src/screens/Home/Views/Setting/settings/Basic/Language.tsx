@@ -3,7 +3,7 @@ import { memo, useMemo } from 'react'
 import { StyleSheet, View } from 'react-native'
 
 import SubTitle from '../../components/SubTitle'
-import CheckBox from '@/components/common/CheckBox'
+import CheckBoxItem from '../../components/CheckBoxItem'
 import type { I18n } from '@/lang'
 import { useI18n, langList } from '@/lang'
 import { setLanguage } from '@/core/common'
@@ -19,8 +19,7 @@ const Item = ({ id, name }: { id: I18n['locale']; name: string }) => {
   const isActive = useActive(id)
   // const [toggleCheckBox, setToggleCheckBox] = useState(false)
   return (
-    <CheckBox
-      marginRight={8}
+    <CheckBoxItem
       check={isActive}
       label={name}
       onChange={() => {
@@ -46,8 +45,5 @@ export default memo(() => {
 })
 
 const styles = StyleSheet.create({
-  list: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-  },
+  list: { gap: 6 },
 })

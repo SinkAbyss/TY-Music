@@ -1,4 +1,5 @@
 import { StyleSheet, TouchableOpacity, View } from 'react-native'
+import { ChoiceCards, ModePreview } from './ChoiceCards'
 import { SvgIcon } from '@/components/common/SvgIcon'
 import Text from '@/components/common/Text'
 import { updateSetting } from '@/core/common'
@@ -8,7 +9,7 @@ import { useTheme } from '@/store/theme/hook'
 
 interface SegmentsProps<T extends string> {
   value: T
-  options: Array<{ value: T; label: string; icon?: string; disabled?: boolean }>
+  options: ReadonlyArray<{ value: T; label: string; icon?: string; disabled?: boolean }>
   onChange: (value: T) => void
   compact?: boolean
 }
@@ -40,12 +41,12 @@ export default function Segments<T extends string>({
             style={[
               styles.segment,
               compact && styles.compact,
-              selected && { backgroundColor: theme['c-primary-background-active'] },
+              selected && { backgroundColor: theme[compact ? 'c-primary-background-active' : 'c-content-background'] },
               option.disabled && styles.disabled,
             ]}
           >
             {compact && option.icon ? (
-              <SvgIcon name={option.icon} rawSize={17} color={color} />
+              <SvgIcon name={option.icon} rawSize={20} color={color} />
             ) : (
               <Text color={color} size={13} style={[styles.label, selected && styles.selected]}>
                 {option.label}
@@ -61,17 +62,16 @@ export default function Segments<T extends string>({
 export function ThemeMode({ compact = false }: { compact?: boolean }) {
   const mode = useSettingValue('theme.mode')
   const t = useI18n()
-  return (
-    <Segments
-      compact={compact}
-      value={mode}
-      options={[
-        { value: 'system', label: t('drawer_theme_system'), icon: 'phone' },
-        { value: 'light', label: t('drawer_theme_light'), icon: 'sun' },
-        { value: 'dark', label: t('drawer_theme_dark'), icon: 'moon' },
-      ]}
-      onChange={(next) => updateSetting({ 'theme.mode': next })}
-    />
+  const options = [
+    { value: 'system', label: t('drawer_theme_system'), icon: 'phone' },
+    { value: 'light', label: t('drawer_theme_light'), icon: 'sun' },
+    { value: 'dark', label: t('drawer_theme_dark'), icon: 'moon' },
+  ] as const
+  const onChange = (next: typeof mode) => updateSetting({ 'theme.mode': next })
+  return compact ? (
+    <Segments compact value={mode} options={options} onChange={onChange} />
+  ) : (
+    <ChoiceCards value={mode} options={options} onChange={onChange} preview={ModePreview} />
   )
 }
 
@@ -79,14 +79,14 @@ const styles = StyleSheet.create({
   group: { flexDirection: 'row', padding: 3, borderRadius: 18 },
   segment: {
     flex: 1,
-    minHeight: 40,
+    minHeight: 44,
     paddingHorizontal: 4,
     paddingVertical: 6,
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 15,
   },
-  compact: { minHeight: 34, borderRadius: 17 },
+  compact: { minHeight: 40, borderRadius: 20 },
   label: { textAlign: 'center' },
   selected: { fontWeight: '700' },
   disabled: { opacity: 0.45 },

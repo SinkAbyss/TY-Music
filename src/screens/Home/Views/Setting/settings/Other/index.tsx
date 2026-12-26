@@ -12,12 +12,15 @@ export default memo(() => {
   const t = useI18n()
 
   return (
-    <Section title={t('setting_maintenance')}>
-      <ResourceCache />
-      <MetaCache />
-      <DislikeList />
-      <Log />
-      {/* <MaxCache /> */}
-    </Section>
+    <>
+      <Section title={t('setting_cache_group')}>
+        <ResourceCache />
+        <MetaCache />
+      </Section>
+      <Section title={t('setting_user_records')}>
+        <DislikeList />
+        <Log />
+      </Section>
+    </>
   )
 })

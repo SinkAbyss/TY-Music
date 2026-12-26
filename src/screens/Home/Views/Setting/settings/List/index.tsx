@@ -12,11 +12,13 @@ export default memo(() => {
   const t = useI18n()
 
   return (
-    <Section title={t('setting_list')}>
-      <IsClickPlayList />
-      <IsShowMyListSubMenu />
-      <AddMusicLocationType />
+    <>
+      <Section title={t('setting_list')}>
+        <IsClickPlayList />
+        <IsShowMyListSubMenu />
+        <AddMusicLocationType />
+      </Section>
       <MenuSettings />
-    </Section>
+    </>
   )
 })

@@ -1,6 +1,6 @@
 import { useRef, useImperativeHandle, forwardRef, useState } from 'react'
 import Text from '@/components/common/Text'
-import { View, TouchableOpacity } from 'react-native'
+import { View, TouchableOpacity, ScrollView } from 'react-native'
 import { createStyle, openUrl } from '@/utils/tools'
 import { useTheme } from '@/store/theme/hook'
 import { useI18n } from '@/lang'
@@ -99,12 +99,8 @@ export default forwardRef<UserApiEditModalType, {}>((props, ref) => {
   }
 
   return visible ? (
-    <Dialog ref={dialogRef} bgHide={false}>
-      <View style={styles.content}>
-        {/* <UrlInput ref={inputRef} /> */}
-        <Text size={16} style={styles.title}>
-          {t('user_api_title')}
-        </Text>
+    <Dialog ref={dialogRef} bgHide={false} title={t('user_api_title')}>
+      <ScrollView style={styles.content} keyboardShouldPersistTaps="handled">
         <List />
         <View style={styles.tips}>
           <Text style={styles.tipsText} size={12}>
@@ -125,7 +121,7 @@ export default forwardRef<UserApiEditModalType, {}>((props, ref) => {
             </Text>
           </View>
         </View>
-      </View>
+      </ScrollView>
       <View style={styles.btns}>
         <Button
           style={{ ...styles.btn, backgroundColor: theme['c-button-background'] }}
@@ -135,7 +131,7 @@ export default forwardRef<UserApiEditModalType, {}>((props, ref) => {
             {t('close')}
           </Text>
         </Button>
-        <ImportBtn btnStyle={{ ...styles.btn, backgroundColor: theme['c-button-background'] }} />
+        <ImportBtn btnStyle={{ ...styles.btn, backgroundColor: theme['c-primary-background-active'] }} />
       </View>
     </Dialog>
   ) : null
@@ -143,17 +139,12 @@ export default forwardRef<UserApiEditModalType, {}>((props, ref) => {
 
 const styles = createStyle({
   content: {
-    // flexGrow: 1,
+    flexGrow: 0,
     flexShrink: 1,
     paddingHorizontal: 8,
-    paddingTop: 15,
-    paddingBottom: 10,
+    paddingTop: 5,
+    marginBottom: 10,
     flexDirection: 'column',
-  },
-  title: {
-    marginBottom: 15,
-    textAlign: 'center',
-    // backgroundColor: 'rgba(0, 0, 0, 0.2)',
   },
   tips: {
     paddingHorizontal: 7,
@@ -178,7 +169,9 @@ const styles = createStyle({
     flex: 1,
     padding: 10,
     alignItems: 'center',
-    borderRadius: 4,
+    minHeight: 46,
+    justifyContent: 'center',
+    borderRadius: 14,
     marginRight: 15,
   },
 })

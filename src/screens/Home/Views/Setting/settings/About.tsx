@@ -6,6 +6,7 @@ import Section from '../components/Section'
 import { createStyle, openUrl } from '@/utils/tools'
 import { useTheme } from '@/store/theme/hook'
 import { useI18n } from '@/lang'
+import { SvgIcon } from '@/components/common/SvgIcon'
 import Text from '@/components/common/Text'
 
 export default memo(() => {
@@ -17,7 +18,7 @@ export default memo(() => {
 
   const textLinkStyle = {
     ...styles.text,
-    textDecorationLine: 'underline',
+    flexShrink: 1,
     color: theme['c-primary-font'],
   } as const
 
@@ -25,7 +26,8 @@ export default memo(() => {
     <Section title={t('setting_about')}>
       <View style={styles.part}>
         <Text style={styles.text}>天依音乐（TY Music）由 SinkAbyss 独立维护，是非官方衍生版本。基于 LX-N Music，音源合并功能改编自 LX-N-MUSIC-PLUS。LX-N 上游仓库</Text>
-        <TouchableOpacity onPress={openHomePage}>
+        <TouchableOpacity onPress={openHomePage} style={styles.btn}>
+          <SvgIcon name="external" rawSize={17} color={theme['c-primary-font']} />
           <Text style={textLinkStyle}>https://github.com/souvenp/lx-netease-music-mobile</Text>
         </TouchableOpacity>
       </View>
@@ -67,11 +69,8 @@ export default memo(() => {
 
 const styles = createStyle({
   part: {
-    marginLeft: 15,
-    marginRight: 15,
-    marginBottom: 10,
-    flexDirection: 'row',
-    flexWrap: 'wrap',
+    paddingVertical: 12,
+    gap: 6,
   },
   text: {
     fontSize: 14,
@@ -82,12 +81,10 @@ const styles = createStyle({
     fontWeight: 'bold',
     textAlignVertical: 'bottom',
   },
-  throughText: {
-    fontSize: 14,
-    textDecorationLine: 'line-through',
-    textAlignVertical: 'bottom',
-  },
   btn: {
+    minHeight: 44,
+    alignItems: 'center',
+    gap: 6,
     flexDirection: 'row',
   },
 })

@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import { Image, StyleSheet, TouchableOpacity, View } from 'react-native'
+import { SvgIcon } from '@/components/common/SvgIcon'
 import Text from '@/components/common/Text'
 import { updateSetting } from '@/core/common'
 import { useI18n } from '@/lang'
@@ -32,8 +33,9 @@ function ImageControls({
           resizeMethod="resize"
         />
       ) : null}
-      <TouchableOpacity accessibilityRole="button" style={styles.action} onPress={onPick}>
-        <Text size={14} color={theme['c-primary-font']}>
+      <TouchableOpacity accessibilityRole="button" style={[styles.action, { backgroundColor: theme['c-primary-background'] }]} onPress={onPick}>
+        <SvgIcon name="folder" rawSize={19} color={theme['c-primary-font']} />
+        <Text size={14} style={{ flexShrink: 1 }} color={theme['c-primary-font']}>
           {t(uri ? 'setting_theme_replace_image' : 'setting_theme_pick_image')}
         </Text>
       </TouchableOpacity>
@@ -136,8 +138,8 @@ export default function CustomBg({ forPlayer = false }: { forPlayer?: boolean })
 
 const styles = StyleSheet.create({
   imageRow: { marginTop: 8, flexDirection: 'row', alignItems: 'center', gap: 8 },
-  image: { width: 54, height: 40, borderRadius: 9 },
-  action: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 6, flexShrink: 1 },
+  image: { width: 56, height: 72, borderRadius: 12 },
+  action: { minHeight: 46, flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 14, justifyContent: 'center', paddingHorizontal: 10, flexShrink: 1 },
   sliderRow: { flexDirection: 'row', alignItems: 'center', minHeight: 42 },
   value: { width: 50, textAlign: 'right', fontVariant: ['tabular-nums'] },
 })

@@ -150,7 +150,7 @@ const { groups } = load(groupsBlock)
 assert.deepEqual(groups, [
   ['setting_group_app', ['appearance', 'list', 'lyric_desktop']],
   ['setting_group_music', ['player', 'netease', 'sources']],
-  ['setting_group_data', ['download', 'backup', 'advanced']],
+  ['setting_group_data', ['download', 'backup', 'storage', 'advanced']],
   ['setting_group_about', ['version']],
 ])
 
@@ -271,8 +271,11 @@ const requiredKeys = [
   'setting_basic_hide_statusbar',
   'setting_basic_hide_statusbar_tip',
 ]
-for (const langFile of ['src/lang/zh-cn.json', 'src/lang/zh-tw.json', 'src/lang/en-us.json']) {
+const lyricTitles = { 'zh-cn': '歌词', 'zh-tw': '歌詞', 'en-us': 'Lyrics' }
+for (const [locale, lyricTitle] of Object.entries(lyricTitles)) {
+  const langFile = `src/lang/${locale}.json`
   const dict = JSON.parse(fs.readFileSync(langFile, 'utf8'))
+  assert.equal(dict.setting_lyric_desktop, lyricTitle)
   assert.equal('nav_onedrive' in dict, false, `Unexpected nav_onedrive in ${langFile}`)
   for (const key of requiredKeys) {
     assert.equal(typeof dict[key], 'string', `Missing key ${key} in ${langFile}`)

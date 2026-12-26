@@ -8,46 +8,12 @@ import { useTheme } from '@/store/theme/hook'
 import Text from './Text'
 
 const styles = createStyle({
-  main: {
-    // flexGrow: 0,
-    flexShrink: 1,
-    marginTop: 15,
-    marginLeft: 5,
-    marginRight: 5,
-    marginBottom: 25,
-  },
-  content: {
-    flexGrow: 0,
-    paddingLeft: 10,
-    paddingRight: 10,
-  },
-  btns: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    paddingBottom: 15,
-    // paddingRight: 15,
-  },
-  btnsDirection: {
-    paddingLeft: 15,
-  },
-  btnsReversedDirection: {
-    paddingLeft: 15,
-    flexDirection: 'row-reverse',
-  },
+  main: { flexShrink: 1, marginTop: 10, marginBottom: 22 },
+  content: { flexGrow: 0, paddingHorizontal: 20 },
+  btns: { flexDirection: 'row', gap: 10, paddingHorizontal: 16, paddingBottom: 10 },
   btn: {
-    flex: 1,
-    paddingTop: 9,
-    paddingBottom: 9,
-    paddingLeft: 10,
-    paddingRight: 10,
-    alignItems: 'center',
-    borderRadius: 4,
-  },
-  btnDirection: {
-    marginRight: 15,
-  },
-  btnReversedDirection: {
-    marginLeft: 15,
+    flex: 1, padding: 10, minHeight: 46, alignItems: 'center', justifyContent: 'center',
+    borderRadius: 15, overflow: 'hidden',
   },
 })
 
@@ -122,16 +88,10 @@ export default forwardRef<ConfirmAlertType, ConfirmAlertProps>(
             {children ?? <Text>{text}</Text>}
           </ScrollView>
         </View>
-        <View
-          style={{
-            ...styles.btns,
-            ...(reverseBtn ? styles.btnsReversedDirection : styles.btnsDirection),
-          }}
-        >
+        <View style={[styles.btns, reverseBtn && { flexDirection: 'row-reverse' }]}>
           <Button
             style={{
               ...styles.btn,
-              ...(reverseBtn ? styles.btnReversedDirection : styles.btnDirection),
               backgroundColor: theme['c-button-background'],
             }}
             onPress={handleCancel}
@@ -142,13 +102,12 @@ export default forwardRef<ConfirmAlertType, ConfirmAlertProps>(
             <Button
               style={{
                 ...styles.btn,
-                ...(reverseBtn ? styles.btnReversedDirection : styles.btnDirection),
-                backgroundColor: theme['c-button-background'],
+                backgroundColor: theme['c-primary-font'],
               }}
               onPress={onConfirm}
               disabled={disabledConfirm}
             >
-              <Text color={theme['c-button-font']}>{confirmText || t('confirm')}</Text>
+              <Text style={{ fontWeight: '700' }} color={theme['c-content-background']}>{confirmText || t('confirm')}</Text>
             </Button>
           ) : null}
         </View>

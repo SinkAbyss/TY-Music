@@ -1,36 +1,30 @@
-import { View } from 'react-native'
-
-import { createStyle } from '@/utils/tools'
-import { useTheme } from '@/store/theme/hook'
+import { Children } from 'react'
+import { StyleSheet, View } from 'react-native'
+import { useCardSurface, useTheme } from '@/store/theme/hook'
 import Text from '@/components/common/Text'
 
-interface Props {
-  title: string
-  children: React.ReactNode | React.ReactNode[]
-}
-
-export default ({ title, children }: Props) => {
+export default function Section({ title, children }: { title?: string; children: React.ReactNode }) {
   const theme = useTheme()
-
+  const backgroundColor = useCardSurface()
+  const borderColor = theme['c-border-background']
   return (
-    <View style={styles.container}>
-      <Text style={{ ...styles.title, borderLeftColor: theme['c-primary'] }} size={16}>
-        {title}
-      </Text>
-      <View>{children}</View>
+    <View style={[styles.card, { backgroundColor, borderColor }]}>
+      {title && (
+        <Text accessibilityRole="header" size={16} color={theme['c-primary-font']} style={styles.title}>
+          {title}
+        </Text>
+      )}
+      {Children.toArray(children).map((child, index) => (
+        <View key={index} style={index > 0 && [styles.divider, { borderColor }]}>
+          {child}
+        </View>
+      ))}
     </View>
   )
 }
 
-const styles = createStyle({
-  container: {
-    // paddingLeft: 10,
-    // backgroundColor: 'rgba(0,0,0,0.2)',
-  },
-  title: {
-    borderLeftWidth: 5,
-    paddingLeft: 12,
-    marginBottom: 10,
-    // lineHeight: 16,
-  },
+const styles = StyleSheet.create({
+  card: { borderRadius: 20, borderWidth: 1, paddingHorizontal: 16, paddingVertical: 8, marginBottom: 18 },
+  title: { fontWeight: '700', paddingTop: 8, paddingBottom: 6 },
+  divider: { borderTopWidth: StyleSheet.hairlineWidth },
 })

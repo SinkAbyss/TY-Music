@@ -1,35 +1,25 @@
 import { memo } from 'react'
-
 import Button, { type BtnProps } from '@/components/common/Button'
+import { SvgIcon } from '@/components/common/SvgIcon'
 import Text from '@/components/common/Text'
 import { useTheme } from '@/store/theme/hook'
-import { createStyle } from '@/utils/tools'
 
-type ButtonProps = BtnProps
-
-export default memo(({ disabled, onPress, children }: ButtonProps) => {
+export default memo(({ children, style, icon, ...props }: BtnProps & { icon?: string }) => {
   const theme = useTheme()
-
   return (
     <Button
-      style={{ ...styles.button, backgroundColor: theme['c-button-background'] }}
-      onPress={onPress}
-      disabled={disabled}
+      accessibilityRole="button"
+      {...props}
+      style={[{
+        flexGrow: 1, flexShrink: 1, minHeight: 46, paddingHorizontal: 12, paddingVertical: 10,
+        alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 7,
+        borderRadius: 14, overflow: 'hidden', backgroundColor: theme['c-primary-background'],
+      }, style]}
     >
-      <Text size={14} color={theme['c-button-font']}>
+      {icon && <SvgIcon name={icon} rawSize={19} color={theme['c-button-font']} />}
+      <Text size={14} color={theme['c-button-font']} style={{ flexShrink: 1, textAlign: 'center', fontWeight: '600' }}>
         {children}
       </Text>
     </Button>
   )
-})
-
-const styles = createStyle({
-  button: {
-    paddingLeft: 10,
-    paddingRight: 10,
-    paddingTop: 5,
-    paddingBottom: 5,
-    borderRadius: 4,
-    marginRight: 10,
-  },
 })

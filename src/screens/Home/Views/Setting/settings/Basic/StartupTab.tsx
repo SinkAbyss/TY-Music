@@ -1,7 +1,7 @@
 import { memo, useMemo } from 'react'
 import { StyleSheet, View } from 'react-native'
 import SubTitle from '../../components/SubTitle'
-import CheckBox from '@/components/common/CheckBox'
+import CheckBoxItem from '../../components/CheckBoxItem'
 import { useSettingValue } from '@/store/setting/hook'
 import { useI18n } from '@/lang'
 import { updateSetting } from '@/core/common'
@@ -27,8 +27,7 @@ const Item = ({ id, label }: { id: StartupTabSetting; label: string }) => {
   const startupTab = useSettingValue('common.startupTab')
   const isActive = (startupTab ?? 'last') === id
   return (
-    <CheckBox
-      marginRight={8}
+    <CheckBoxItem
       check={isActive}
       label={label}
       onChange={() => {
@@ -58,8 +57,5 @@ export default memo(() => {
 })
 
 const styles = StyleSheet.create({
-  list: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-  },
+  list: { gap: 6 },
 })

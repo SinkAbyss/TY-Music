@@ -1,6 +1,6 @@
 import { HomeToolbar } from '@/screens/Home/HomeToolbar'
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { TouchableOpacity, View } from 'react-native'
+import { ScrollView, TouchableOpacity, View } from 'react-native'
 import PagerView, { type PagerViewOnPageSelectedEvent } from 'react-native-pager-view'
 import OnlineList, { type OnlineListType } from '@/components/OnlineList'
 import Text from '@/components/common/Text'
@@ -256,7 +256,7 @@ export default memo(() => {
       </HomeToolbar>
 
       <Popup ref={popupRef} title="播放历史">
-        <View style={styles.popupContent}>
+        <ScrollView style={styles.popupScroll} contentContainerStyle={styles.popupContent} showsVerticalScrollIndicator={false}>
           <View style={styles.modeRow}>
             <TouchableOpacity
               style={{
@@ -344,7 +344,7 @@ export default memo(() => {
               <Text color={theme['c-primary-font']}>确定</Text>
             </TouchableOpacity>
           </View>
-        </View>
+        </ScrollView>
       </Popup>
     </View>
   )
@@ -353,6 +353,9 @@ export default memo(() => {
 const styles = createStyle({
   container: {
     flex: 1,
+  },
+  popupScroll: {
+    flexShrink: 1,
   },
   header: {
     height: 46,

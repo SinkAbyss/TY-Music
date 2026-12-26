@@ -1,5 +1,6 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { View, TouchableOpacity } from 'react-native'
+import { SvgIcon } from '@/components/common/SvgIcon'
 import Text from '@/components/common/Text'
 import Button from '../../components/Button'
 import { createStyle, confirmDialog, toast } from '@/utils/tools'
@@ -113,9 +114,9 @@ export default memo(() => {
   return (
     <View style={styles.container}>
       <View style={styles.titleRow}>
-        <Text size={14}>合并优质源</Text>
+        <Text size={16} style={{ fontWeight: '700' }} color={theme['c-primary-font']}>合并优质源</Text>
       </View>
-      <Text size={11}>会运行已导入的脚本，请只保留可信音源。</Text>
+      <Text size={13} color={theme['c-font-label']}>会运行已导入的脚本，请只保留可信音源。</Text>
 
       <View style={styles.speedRow}>
         <Text size={11} color={theme['c-font-label']} style={[styles.qualityHint, { backgroundColor: theme['c-button-background'] }]}>当前选择音质上限：{qualityLabel}</Text>
@@ -124,7 +125,10 @@ export default memo(() => {
           style={[styles.speedBtn, { backgroundColor: theme['c-button-background'] }]}
           onPress={() => { setShowSpeedList(v => !v) }}
         >
-          <Text size={12}>{speedLimit} ms {showSpeedList ? '▴' : '▾'}</Text>
+          <Text size={14}>{speedLimit} ms</Text>
+          <View style={{ transform: [{ rotate: showSpeedList ? '180deg' : '0deg' }] }}>
+            <SvgIcon name="chevron-down" rawSize={18} color={theme['c-primary-font']} />
+          </View>
         </TouchableOpacity>
       </View>
       {showSpeedList ? (
@@ -138,7 +142,8 @@ export default memo(() => {
                 setShowSpeedList(false)
               }}
             >
-              <Text size={12}>{v} ms{v === speedLimit ? '  ✓' : ''}</Text>
+              <Text size={13}>{v} ms</Text>
+              {v === speedLimit && <SvgIcon name="check" rawSize={16} color={theme['c-primary-font']} />}
             </TouchableOpacity>
           ))}
         </View>
@@ -147,13 +152,13 @@ export default memo(() => {
       <View style={styles.btnRow}>
         {
           running
-            ? <Button onPress={handleCancel}><Text size={12} color={theme['c-button-font']}>取消合并</Text></Button>
-            : <Button onPress={() => { void handleMerge() }}><Text size={12} color={theme['c-button-font']}>合并优质源</Text></Button>
+            ? <Button onPress={handleCancel}>取消合并</Button>
+            : <Button onPress={() => { void handleMerge() }}>合并优质源</Button>
         }
-        {!running && <Button onPress={() => { void handleRestore() }}><Text size={12} color={theme['c-button-font']}>还原</Text></Button>}
+        {!running && <Button onPress={() => { void handleRestore() }}>还原</Button>}
       </View>
 
-      <View style={[styles.logBox, { borderLeftColor: theme['c-primary'] }]}>
+      <View style={[styles.logBox, { backgroundColor: theme['c-button-background'] }]}>
         <Text size={11} color={theme['c-font-label']}>播放日志 · 歌曲 / 当前音质 / 平台 / 采用音源下哪个平台解析</Text>
         <Text size={12} numberOfLines={1} style={styles.logCurrent}>{logLine}</Text>
       </View>
@@ -216,6 +221,8 @@ const styles = createStyle({
     marginBottom: 6,
   },
   speedRow: {
+    marginVertical: 10,
+    rowGap: 6,
     flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'center',
@@ -226,16 +233,20 @@ const styles = createStyle({
     paddingRight: 8,
     paddingTop: 3,
     paddingBottom: 3,
-    borderRadius: 4,
+    borderRadius: 12,
     marginRight: 10,
     overflow: 'hidden',
   },
   speedBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    minHeight: 44,
+    gap: 4,
     paddingLeft: 10,
     paddingRight: 10,
     paddingTop: 4,
     paddingBottom: 4,
-    borderRadius: 4,
+    borderRadius: 12,
     marginLeft: 10,
   },
   speedList: {
@@ -244,23 +255,28 @@ const styles = createStyle({
     marginBottom: 8,
   },
   speedItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    minHeight: 44,
+    gap: 4,
     paddingLeft: 10,
     paddingRight: 10,
     paddingTop: 4,
     paddingBottom: 4,
-    borderRadius: 4,
+    borderRadius: 12,
     marginRight: 6,
     marginBottom: 4,
   },
   logBox: {
-    borderLeftWidth: 3,
-    paddingLeft: 8,
+    padding: 12,
+    borderRadius: 14,
     marginBottom: 8,
   },
   logCurrent: {
     marginTop: 3,
   },
   btnRow: {
+    gap: 10,
     flexDirection: 'row',
     marginBottom: 8,
   },

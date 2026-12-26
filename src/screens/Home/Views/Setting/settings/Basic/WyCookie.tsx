@@ -1,4 +1,7 @@
 import { memo } from 'react';
+import { useTheme } from '@/store/theme/hook';
+import Text from '@/components/common/Text';
+import { SvgIcon } from '@/components/common/SvgIcon';
 import { View } from 'react-native';
 import InputItem, { type InputItemProps } from '../../components/InputItem';
 import { useI18n } from '@/lang';
@@ -11,6 +14,7 @@ import { setWyCookie } from '@/core/wySession';
 
 export default memo(() => {
   const t = useI18n();
+  const theme = useTheme();
   const cookie = useSettingValue('common.wy_cookie');
   const serpApiKey = useSettingValue('common.wy_serpapi_key');
 
@@ -37,7 +41,14 @@ export default memo(() => {
   };
 
   return (
-    <View style={styles.content}>
+    <View>
+      <View style={[styles.status, { backgroundColor: theme['c-primary-background'] }]}>
+        <SvgIcon name="tab-netease" rawSize={32} color={theme.isDark ? '#FF9999' : '#C73B42'} />
+        <Text style={{ flex: 1 }} color={theme['c-primary-font']} size={14}>
+          {t(cookie ? 'setting_cookie_saved' : 'setting_cookie_missing')}
+        </Text>
+        <Button style={{ flexGrow: 0, backgroundColor: theme['c-content-background'] }} onPress={handleShowLoginModal}>{t('setting_web_login')}</Button>
+      </View>
       <InputItem
         value={cookie}
         label={t('setting_basic_wy_cookie')}
@@ -48,22 +59,15 @@ export default memo(() => {
         value={serpApiKey}
         label="SerpApi API Key"
         onChanged={handleSerpApiKeyChanged}
-        placeholder="用于网易云搜索补充 Google 搜索结果"
+        placeholder={t('setting_search_key_hint')}
       />
-      <View style={styles.btnContainer}>
-        <Button onPress={handleShowLoginModal}>网页登录</Button>
-      </View>
     </View>
   );
 });
 
 const styles = createStyle({
-  content: {
-    // marginTop: 10,
-  },
-  btnContainer: {
-    marginBottom: 5,
-    paddingLeft: 20,
-    flexDirection: 'row',
+  status: {
+    marginVertical: 8, padding: 10, borderRadius: 16, gap: 10,
+    flexDirection: 'row', alignItems: 'center',
   },
 });

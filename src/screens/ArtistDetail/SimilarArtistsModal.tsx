@@ -169,6 +169,7 @@ const styles = createStyle({
     width: '100%',
     height: 560,
     maxHeight: '100%',
+    flexShrink: 1,
   },
   item: {
     paddingHorizontal: 14,

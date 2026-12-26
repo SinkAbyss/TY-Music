@@ -1,7 +1,7 @@
 import { forwardRef, useImperativeHandle, useState } from 'react'
 import { TouchableOpacity } from 'react-native'
 
-import { Icon } from '@/components/common/Icon'
+import { SvgIcon } from '@/components/common/SvgIcon'
 import { BorderWidths } from '@/theme'
 import { useTheme } from '@/store/theme/hook'
 import { createStyle } from '@/utils/tools'
@@ -32,12 +32,7 @@ export default forwardRef<HeaderType, HeaderProps>(({ onShowNavBar }, ref) => {
       onPress={onShowNavBar}
       style={{ ...styles.currentList, borderBottomColor: theme['c-border-background'] }}
     >
-      <Icon
-        style={styles.currentListIcon}
-        color={theme['c-button-font']}
-        name="chevron-right"
-        size={12}
-      />
+      <SvgIcon name="chevron-right" color={theme['c-button-font']} size={18} />
       <Text
         numberOfLines={1}
         size={16}
@@ -59,12 +54,7 @@ const styles = createStyle({
     borderBottomWidth: BorderWidths.normal,
     // backgroundColor: 'rgba(0,0,0,0.2)',
   },
-  currentListIcon: {
-    paddingLeft: 15,
-    paddingRight: 10,
-    // paddingTop: 10,
-    // paddingBottom: 0,
-  },
+
   currentListText: {
     flex: 1,
     // minWidth: 70,
