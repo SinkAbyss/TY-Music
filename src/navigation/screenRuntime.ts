@@ -1,10 +1,12 @@
-import { useLayoutEffect, useMemo, useSyncExternalStore } from 'react'
-import { AppState } from 'react-native'
+import { useLayoutEffect, useMemo, useState, useSyncExternalStore } from 'react'
+import { AppState, useWindowDimensions } from 'react-native'
 import { Navigation } from 'react-native-navigation'
 import { statusBarDriver } from '@/components/common/StatusBar'
 import settingState from '@/store/setting/state'
 import themeState from '@/store/theme/state'
-import { screenkeepAwake, screenUnkeepAwake } from '@/utils/nativeModules/utils'
+import { getNavigationBarInset, screenkeepAwake, screenUnkeepAwake } from '@/utils/nativeModules/utils'
+import { useSettingValue } from '@/store/setting/hook'
+import { computeMiniPlayerGeometry } from '@/screens/PlayDetail/coverGeometry'
 import { HOME_SCREEN, PACT_MODAL, SYNC_MODE_MODAL, VERSION_MODAL } from './screenNames'
 import {
   createStatusBarScheduler,
@@ -18,6 +20,7 @@ const statusBar = createStatusBarScheduler(statusBarDriver)
 const overlays = new Set([PACT_MODAL, SYNC_MODE_MODAL, VERSION_MODAL])
 const stackScreens: WindowOwner[] = []
 const activeOverlays: WindowOwner[] = []
+const classicMiniPlayers = new Set<string>()
 let homeRoot: WindowOwner | undefined
 type PlayerWindowState = PlayerWindow & { overlayOwnsStatusBar?: boolean }
 const players = new Map<string, { owner: WindowOwner; state: PlayerWindowState; dark?: boolean }>()
@@ -72,6 +75,7 @@ function syncWindow() {
   statusBar.update({
     owner, focused: Boolean(screen), appActive, hide: hideStatusBar(),
     isDark: player?.dark ?? themeState.theme.isDark,
+    classic: !!screen && classicMiniPlayers.has(screen.componentId),
   })
 }
 
@@ -134,6 +138,33 @@ function subscribe(listener: () => void) {
 
 export function useScreenActive(componentId: string) {
   return useSyncExternalStore(subscribe, () => appActive && isScreenFocused(componentId))
+}
+
+// 同层播放页展开时沿用所在页面的窗口，避免动画途中改变可用高度。
+export function useMiniPlayerWindow(componentId: string, horizontal = false) {
+  const style = useSettingValue('theme.miniPlayerStyle')
+  const classic = !horizontal && style === 'classic'
+  const active = useScreenActive(componentId)
+  const { width, height } = useWindowDimensions()
+  const [bottom, setBottom] = useState(0)
+  useLayoutEffect(() => {
+    if (!classic) return
+    classicMiniPlayers.add(componentId)
+    syncWindow()
+    return () => {
+      classicMiniPlayers.delete(componentId)
+      syncWindow()
+    }
+  }, [classic, componentId])
+  useLayoutEffect(() => {
+    if (!classic || !active) return
+    let current = true
+    void getNavigationBarInset().then(inset => {
+      if (current) setBottom(inset)
+    })
+    return () => { current = false }
+  }, [classic, active, width, height])
+  return useMemo(() => computeMiniPlayerGeometry(classic ? 'classic' : 'floating', bottom), [classic, bottom])
 }
 
 // 首页和同层播放页共用 RNN componentId。只有当前实例可以撤销自己的窗口归属。

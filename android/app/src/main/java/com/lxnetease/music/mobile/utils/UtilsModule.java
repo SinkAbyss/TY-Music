@@ -11,6 +11,7 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.res.Resources;
 import android.graphics.BitmapFactory;
+import android.graphics.Color;
 import android.graphics.Rect;
 import android.net.Uri;
 import android.net.wifi.WifiInfo;
@@ -31,6 +32,10 @@ import androidx.core.app.LocaleManagerCompat;
 import androidx.core.app.NotificationManagerCompat;
 import androidx.core.content.FileProvider;
 import androidx.core.os.LocaleListCompat;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
 
 import com.facebook.react.bridge.ActivityEventListener;
 import com.facebook.react.bridge.Arguments;
@@ -138,12 +143,39 @@ public class UtilsModule extends ReactContextBaseJavaModule {
     CoverColorExtractor.extract(reactContext, uri, promise);
   }
 
-  // 沉浸式隐藏/显示顶部状态栏（隐藏时仅刻意从顶部下拉临时显示）。
   @ReactMethod
-  public void setImmersiveStatusBar(boolean hidden) {
+  public void getNavigationBarInset(Promise promise) {
     UiThreadUtil.runOnUiThread(() -> {
-      MainActivity.applyStatusBarHidden(getCurrentActivity(), hidden);
+      Activity activity = getCurrentActivity();
+      Window window = activity == null ? null : activity.getWindow();
+      View decor = window == null ? null : window.getDecorView();
+      WindowInsetsCompat insets = decor == null ? null : ViewCompat.getRootWindowInsets(decor);
+      int bottom = insets == null ? 0 : insets.getInsets(
+        WindowInsetsCompat.Type.navigationBars() | WindowInsetsCompat.Type.mandatorySystemGestures()
+      ).bottom;
+      promise.resolve(bottom / reactContext.getResources().getDisplayMetrics().density);
     });
+  }
+
+  // RNN 在合并状态栏选项时也会恢复导航栏颜色和窗口布局，随后再应用经典播放条的贴底布局。
+  @ReactMethod
+  public void setImmersiveStatusBar(boolean hidden, boolean classic, boolean isDark) {
+    UiThreadUtil.runOnUiThread(() -> {
+      Activity activity = getCurrentActivity();
+      MainActivity.applyStatusBarHidden(activity, hidden);
+      if (activity instanceof MainActivity) {
+        ((MainActivity) activity).applyNavigationBar(classic, isDark);
+      }
+    });
+  }
+
+  public static void applyNavigationBarLayout(Window window, boolean classic, boolean isDark, boolean hidden) {
+    // 切回浮动时沿用 RNN 的 showStatusBar / hideStatusBar 布局，底色由页面选项恢复。
+    WindowCompat.setDecorFitsSystemWindows(window, !classic && !hidden);
+    if (!classic) return;
+    window.setNavigationBarColor(Color.TRANSPARENT);
+    WindowInsetsControllerCompat controller = WindowCompat.getInsetsController(window, window.getDecorView());
+    if (controller != null) controller.setAppearanceLightNavigationBars(!isDark);
   }
 
   // 拉起系统相册安全访问（Android Photo Picker），并直接将所选图片安全拷贝至应用私有背景目录。

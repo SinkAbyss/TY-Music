@@ -50,6 +50,31 @@ let storageQueue: Promise<void> = Promise.resolve()
 let sessionSeq = 0
 let cachedOverview: LX.Player.ListeningOverview | null = null
 let cachedSongStatsMap: Map<string, LX.Player.SongListeningStats> | null = null
+const monthlySummaries = new Map<string, LX.Player.MonthlySummary>()
+const yearlySummaries = new Map<string, LX.Player.YearlySummary>()
+const dayMemories = new Map<string, LX.Player.OnThisDaySummary>()
+
+const invalidateSummaries = (month: string, day?: string) => {
+  const year = month.slice(0, 4)
+  monthlySummaries.delete(month)
+  yearlySummaries.delete(year)
+  // 那年今日只读取基准年之前的同月同日。批量导入按月处理。
+  const monthDay = (day ?? month).slice(5)
+  for (const today of dayMemories.keys()) {
+    if (today.slice(0, 4) > year && today.startsWith(monthDay, 5)) dayMemories.delete(today)
+  }
+  // 首次写入新年份时，其他年份只需更新可选年份，无需重读分片。
+  for (const summary of yearlySummaries.values()) {
+    if (!summary.availableYears.includes(year)) {
+      summary.availableYears = [...summary.availableYears, year].sort().reverse()
+    }
+  }
+}
+
+export const subscribeListeningArchive = (refresh: () => void) => {
+  global.app_event.on('listeningLogUpdated', refresh)
+  return () => global.app_event.off('listeningLogUpdated', refresh)
+}
 
 const invalidateCaches = () => {
   cachedOverview = null
@@ -239,6 +264,7 @@ const mergeLegacyGroupsInternal = async (
     if (byId.size !== existingRecords.length) {
       const merged = [...byId.values()].sort((a, b) => b.playedAt - a.playedAt)
       await saveListeningLogMonth(shardKey, merged)
+      invalidateSummaries(month)
       changed = true
     }
     baseMonths.add(month)
@@ -321,6 +347,7 @@ const upsertRecordInternal = async (
   }
 
   invalidateCaches()
+  invalidateSummaries(month, record.day)
   emitUpdated()
 }
 
@@ -820,6 +847,55 @@ export const getListeningLogsByDay = async (
   return records.filter((item) => item.day === day)
 }
 
+// 只在打开档案时加载聚合逻辑，按索引读取目标月份，沿用日志写入队列和恢复世代。
+const summaryEngine = (): typeof import('./listeningSummary') => require('./listeningSummary')
+
+const querySummary = <T>(
+  cache: Map<string, T>,
+  key: string,
+  matches: (month: string) => boolean,
+  build: (records: LX.Player.ListeningLogRecord[], months: string[]) => T
+) =>
+  enqueueStorageOp(async () => {
+    const cached = cache.get(key)
+    if (cached) return cached
+    const index = await ensureSeededInternal()
+    const generation = normalizeGeneration(index.generation)
+    const records: LX.Player.ListeningLogRecord[] = []
+    for (const month of index.months) {
+      if (!matches(month)) continue
+      const shard = await getListeningLogMonth(getMonthShardKey(month, generation))
+      for (const record of shard) records.push(record)
+    }
+    const result = build(records, index.months)
+    cache.set(key, result)
+    return result
+  })
+
+export const getMonthlySummary = (month: string) =>
+  querySummary(
+    monthlySummaries,
+    month,
+    key => key === month,
+    records => summaryEngine().buildMonthlySummary(month, records)
+  )
+
+export const getYearlySummary = (year: string) =>
+  querySummary(yearlySummaries, year, key => key.slice(0, 4) === year, (records, months) => {
+    const summary = summaryEngine().buildYearlySummary(year, records)
+    // 其他年份只需要索引，无需读取每一年的分片。
+    summary.availableYears = [...new Set(months.map(month => month.slice(0, 4)))].sort().reverse()
+    return summary
+  })
+
+export const getOnThisDaySummary = (today: string) =>
+  querySummary(
+    dayMemories,
+    today,
+    key => key.slice(0, 4) < today.slice(0, 4) && key.slice(5) === today.slice(5, 7),
+    records => summaryEngine().buildOnThisDaySummary(today, records)
+  )
+
 export const getListeningOverview = async (): Promise<LX.Player.ListeningOverview> => {
   if (cachedOverview) return { ...cachedOverview }
   return enqueueStorageOp(async () => {
@@ -873,6 +949,9 @@ export const replaceAllListeningLogs = async (
 
     cachedOverview = computeListeningOverview(validRecords)
     cachedSongStatsMap = buildSongStatsCache(validRecords)
+    monthlySummaries.clear()
+    yearlySummaries.clear()
+    dayMemories.clear()
     emitUpdated()
     return validRecords.length
   })

@@ -34,10 +34,8 @@ import {
 } from './playerOverlay'
 import {
   computeMorphCoverGeometry,
-  MINI_CAPSULE_BOTTOM,
   MINI_CAPSULE_HEIGHT,
-  MINI_CAPSULE_MARGIN_H,
-  MINI_CAPSULE_RADIUS,
+  type MiniPlayerGeometry,
   MINI_COVER_LEFT_OFFSET,
   MINI_COVER_RADIUS,
   MINI_COVER_SIZE,
@@ -73,6 +71,7 @@ const MiniCapsuleProgressBar = memo(() => {
 })
 
 interface MiniPlayerBarProps {
+  mini: MiniPlayerGeometry
   hasTrack: boolean
   coverSource: FastImageSource | null
   coverError: boolean
@@ -91,6 +90,7 @@ interface MiniPlayerBarProps {
  */
 const MiniPlayerBar = memo(
   ({
+    mini,
     hasTrack,
     coverSource,
     coverError,
@@ -115,7 +115,10 @@ const MiniPlayerBar = memo(
     return (
       <Animated.View
         pointerEvents={pointerEvents}
-        style={[styles.miniAnchored, styles.miniBar, { opacity: miniContentOpacity }]}
+        style={[styles.miniBar, {
+          left: mini.marginH, right: mini.marginH, bottom: mini.bottom + mini.safeBottom,
+          opacity: miniContentOpacity,
+        }]}
       >
         {pointerEvents === 'auto' ? <MiniCapsuleProgressBar /> : null}
 
@@ -189,6 +192,8 @@ const MiniPlayerBar = memo(
 
 export interface MorphingPlayerSheetProps {
   componentId: string
+  mini: MiniPlayerGeometry
+  height: number
   expandProgress: Animated.Value
   player: PlayerOverlay
   phase: PlayerPhase
@@ -198,7 +203,7 @@ export interface MorphingPlayerSheetProps {
 }
 
 /**
- * 一体化形态变形播放容器（MiniPlayer 胶囊 <-> 全屏播放页）：
+ * 一体化形态变形播放容器（迷你播放条 <-> 全屏播放页）：
  * - 全链路采用 StyleSheet.create 原始 raw dp，与原生 MorphClipView 及 coverGeometry 严格 0px 对齐；
  * - 全程由单一 expandProgress (0..1) + useNativeDriver: true 驱动；
  * - 单一共享圆角方形专辑封面常驻预热，原生插值位移/缩放/圆角/阴影，零闪烁交接；
@@ -207,6 +212,8 @@ export interface MorphingPlayerSheetProps {
 export default memo(
   ({
     componentId,
+    mini,
+    height: winHeight,
     expandProgress,
     player,
     phase,
@@ -215,7 +222,7 @@ export default memo(
     onPreparePlayer,
   }: MorphingPlayerSheetProps) => {
     const theme = useTheme()
-    const { width: winWidth, height: winHeight } = useWindowSize()
+    const { width: winWidth } = useWindowSize()
     const statusBarHeight = useStatusbarHeight()
     const { keyboardShown } = useKeyboard()
     const playMusicInfo = usePlayMusicInfo()
@@ -339,8 +346,8 @@ export default memo(
     }, [player, presentation, onPreparePlayer])
 
     const coverGeom = useMemo(
-      () => computeMorphCoverGeometry(winWidth, winHeight, statusBarHeight),
-      [winWidth, winHeight, statusBarHeight],
+      () => computeMorphCoverGeometry(winWidth, winHeight, statusBarHeight, mini),
+      [winWidth, winHeight, statusBarHeight, mini],
     )
 
     // 错峰透明与共享封面几何/圆角/阴影原生插值（全链路 useNativeDriver: true）
@@ -436,20 +443,23 @@ export default memo(
       >
         <MorphClip
           morphProgress={expandProgress}
-          collapsedMarginH={MINI_CAPSULE_MARGIN_H}
-          collapsedBottom={MINI_CAPSULE_BOTTOM}
-          collapsedHeight={MINI_CAPSULE_HEIGHT}
-          collapsedRadius={MINI_CAPSULE_RADIUS}
+          collapsedMarginH={mini.marginH}
+          collapsedBottom={mini.bottom}
+          collapsedHeight={mini.height}
+          collapsedRadius={mini.radius}
           pointerEvents={pointerEvents.morphClip}
           style={keyboardHidden ? MORPH_STYLE_HIDDEN : MORPH_STYLE_VISIBLE}
         >
-          {/* 1. 底部常驻实时毛玻璃胶囊底板（变形/拖拽/展开期暂停 CPU 抓拍，定格回 p=0 自动刷新） */}
+          {/* 1. 底板覆盖导航区，交互行单独避让系统手势。 */}
           <Animated.View
             pointerEvents="none"
-            style={[styles.miniAnchored, { opacity: frostedOpacity }]}
+            style={{
+              position: 'absolute', left: mini.marginH, right: mini.marginH,
+              bottom: mini.bottom, height: mini.height, opacity: frostedOpacity,
+            }}
           >
             <FrostedGlass
-              cornerRadius={MINI_CAPSULE_RADIUS}
+              cornerRadius={mini.radius}
               paused={keyboardHidden || overlayActive}
               style={styles.frostedFill}
             />
@@ -464,6 +474,7 @@ export default memo(
               <PlayDetailVertical
                 componentId={componentId}
                 overlayMode
+                overlayHeight={winHeight - mini.safeBottom}
                 overlayPhase={phase}
                 overlayOwnsStatusBar={player.ownsStatusBar}
                 presentation={presentation}
@@ -477,6 +488,7 @@ export default memo(
 
           {/* 3. MiniPlayer 交互内容层（独立订阅播放态，0 -> 0.16 率先淡出） */}
           <MiniPlayerBar
+            mini={mini}
             hasTrack={hasTrack}
             coverSource={coverSource}
             coverError={coverError}
@@ -550,17 +562,12 @@ const styles = StyleSheet.create({
     opacity: 0,
     elevation: 0,
   },
-  miniAnchored: {
-    position: 'absolute',
-    left: MINI_CAPSULE_MARGIN_H,
-    right: MINI_CAPSULE_MARGIN_H,
-    bottom: MINI_CAPSULE_BOTTOM,
-    height: MINI_CAPSULE_HEIGHT,
-  },
   frostedFill: {
     flex: 1,
   },
   miniBar: {
+    position: 'absolute',
+    height: MINI_CAPSULE_HEIGHT,
     flexDirection: 'row',
     alignItems: 'center',
     paddingLeft: MINI_COVER_LEFT_OFFSET,

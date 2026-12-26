@@ -69,6 +69,8 @@ export default memo(
       })
 
       const handleSettingUpdate = (keys: Array<keyof LX.AppSetting>) => {
+        // 导航栏改为透明贴底时，窗口可用高度会改变，系统屏幕尺寸可能仍相同。
+        if (keys.includes('theme.miniPlayerStyle')) dimensionsChangedRef.current = true
         if (
           (!keys.includes('common.alwaysKeepStatusbarHeight') &&
             !keys.includes('common.hideStatusBar')) ||

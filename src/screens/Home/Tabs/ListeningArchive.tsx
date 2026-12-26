@@ -1,4 +1,4 @@
-import { memo, useContext, useEffect, useReducer, useRef, useState } from 'react'
+import { memo, useCallback, useContext, useEffect, useReducer, useRef, useState } from 'react'
 import { AppState, FlatList, TouchableOpacity, View } from 'react-native'
 import Popup, { type PopupType } from '@/components/common/Popup'
 import { SvgIcon } from '@/components/common/SvgIcon'
@@ -8,15 +8,16 @@ import {
   getListeningLogsByMonth,
   getListeningOverview,
   getMonthFromDay,
+  subscribeListeningArchive,
 } from '@/core/player/listeningLog'
 import { useI18n } from '@/lang'
 import { useTheme } from '@/store/theme/hook'
-import { dateFormat, formatPlayTime2 } from '@/utils/common'
+import { dateFormat } from '@/utils/common'
 import { createStyle } from '@/utils/tools'
 import { HomeLeafContext } from '../HomeInteractionContext'
+import ListeningMemories, { durationText, ListeningRow, ListeningStats } from './ListeningMemories'
 
 type Metric = 'duration' | 'plays'
-type Translate = ReturnType<typeof useI18n>
 type ListeningDay = { seconds: number; records: LX.Player.ListeningLogRecord[] }
 
 // 月分片已按收听时间倒序排列。保留每次播放，点开日期时直接复用对应的记录。
@@ -36,13 +37,6 @@ const groupMonth = (month: string, records: LX.Player.ListeningLogRecord[]) => {
   return { month, days, seconds, plays: records.length }
 }
 
-const durationText = (seconds: number, t: Translate) => {
-  if (seconds < 60) return t('mine_seconds', { count: seconds })
-  const minutes = Number((seconds / 60).toFixed(1))
-  if (minutes < 60) return t('mine_minutes', { count: minutes })
-  return t('mine_hours', { count: Number((seconds / 3600).toFixed(1)) })
-}
-
 // 每个月使用相同的档位，跨月时同一种颜色代表相同的收听范围。
 const heatLevel = (day: ListeningDay | undefined, metric: Metric) => {
   if (!day) return 0
@@ -51,30 +45,11 @@ const heatLevel = (day: ListeningDay | undefined, metric: Metric) => {
   return 1 + thresholds.filter(limit => value >= limit).length
 }
 
-const ListeningRow = memo(({ record }: { record: LX.Player.ListeningLogRecord }) => {
-  const theme = useTheme()
-  const t = useI18n()
-  return (
-    <View style={[styles.record, { borderTopColor: theme['c-border-background'] }]}>
-      <Text size={12} color={theme['c-font-label']} style={styles.digits}>
-        {dateFormat(record.playedAt, 'h:m')}
-      </Text>
-      <View style={styles.track}>
-        <Text size={15} numberOfLines={1}>{record.name || t('mine_untitled')}</Text>
-        <Text size={12} color={theme['c-font-label']} numberOfLines={1}>
-          {record.singer || t('song_info_unknown_singer')}
-        </Text>
-      </View>
-      <Text size={13} style={styles.digits}>{formatPlayTime2(record.listenedSec)}</Text>
-    </View>
-  )
-})
-
 export default memo(function ListeningArchive() {
   const t = useI18n()
   const theme = useTheme()
-  const visible = useContext(HomeLeafContext)?.active ?? true
-  const [foreground, setForeground] = useState(AppState.currentState !== 'background')
+  const visible = useContext(HomeLeafContext)?.active ?? false
+  const [foreground, setForeground] = useState(AppState.currentState === 'active')
   const active = visible && foreground
   const [revision, refresh] = useReducer(value => value + 1, 0)
   const [overview, setOverview] = useState<LX.Player.ListeningOverview | null>()
@@ -84,7 +59,8 @@ export default memo(function ListeningArchive() {
   const [selectedDay, setSelectedDay] = useState('')
   const popup = useRef<PopupType>(null)
 
-  const today = formatLocalDay(Date.now())
+  const [today, setToday] = useState(() => formatLocalDay(Date.now()))
+  const syncToday = useCallback(() => setToday(formatLocalDay(Date.now())), [])
   const currentMonth = getMonthFromDay(today)
   // 打开明细时跨过月末，保留所选日期的分片，关闭后再切到新月份。
   const month = selectedDay ? getMonthFromDay(selectedDay) : pastMonth ?? currentMonth
@@ -96,18 +72,20 @@ export default memo(function ListeningArchive() {
 
   useEffect(() => {
     const subscription = AppState.addEventListener('change', state => {
+      if (state === 'active') syncToday()
       setForeground(state === 'active')
     })
     return () => subscription.remove()
-  }, [])
+  }, [syncToday])
 
   useEffect(() => {
     if (!active) return
-    global.app_event.on('listeningLogUpdated', refresh)
-    return () => {
-      global.app_event.off('listeningLogUpdated', refresh)
-    }
-  }, [active])
+    syncToday()
+    return subscribeListeningArchive(() => {
+      syncToday()
+      refresh()
+    })
+  }, [active, syncToday])
 
   useEffect(() => {
     if (!active) return
@@ -144,12 +122,6 @@ export default memo(function ListeningArchive() {
     setPastMonth(target < currentMonth ? target : null)
   }
 
-  const stats = [
-    [t('mine_total_duration'), overview && durationText(overview.totalSeconds, t)],
-    [t('mine_total_plays'), overview?.totalPlays],
-    [t('mine_unique_songs'), overview?.uniqueSongs],
-    [t('mine_active_days'), overview?.activeDays],
-  ] as const
   const labelColor = theme['c-font-label']
   const colors = [
     theme['c-button-background'],
@@ -187,18 +159,8 @@ export default memo(function ListeningArchive() {
         <Text size={16} style={styles.bold}>{t('mine_listening_archive_title')}</Text>
         <Text size={11} color={labelColor}>{t('mine_listening_archive_subtitle')}</Text>
       </View>
-      <View style={styles.row}>
-        {stats.map(([label, value], index) => (
-          <View key={label} style={[styles.stat, index === 0 && styles.durationStat]}>
-            <Text size={19} numberOfLines={1} adjustsFontSizeToFit style={styles.figure}>
-              {value ?? '—'}
-            </Text>
-            <Text size={12} numberOfLines={1} adjustsFontSizeToFit color={labelColor}>
-              {label}
-            </Text>
-          </View>
-        ))}
-      </View>
+
+      <ListeningStats overview={overview} />
 
       <View style={[styles.spread, styles.toolbar, { borderTopColor: theme['c-border-background'] }]}>
         <View style={styles.month}>
@@ -322,6 +284,14 @@ export default memo(function ListeningArchive() {
         </TouchableOpacity>
       ) : null}
 
+      <ListeningMemories
+        active={active}
+        revision={revision}
+        month={month}
+        today={today}
+        syncToday={syncToday}
+        refresh={refresh}
+      />
       <Popup
         ref={popup}
         title={detail ? `${selectedDay} · ${daySummary(detail)}` : selectedDay}
@@ -355,9 +325,6 @@ const styles = createStyle({
   spread: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
   heading: { flexWrap: 'wrap' },
   bold: { fontWeight: '700' },
-  stat: { flex: 1, alignItems: 'center', gap: 3 },
-  durationStat: { flex: 1.25 },
-  figure: { fontWeight: '700', fontVariant: ['tabular-nums'] },
   toolbar: { borderTopWidth: 1, paddingTop: 10, flexWrap: 'wrap' },
   month: { flexDirection: 'row', alignItems: 'center', flexShrink: 1, marginLeft: -8 },
   monthText: { flexShrink: 1, fontWeight: '600' },
@@ -375,14 +342,5 @@ const styles = createStyle({
   center: { textAlign: 'center', paddingVertical: 6 },
   records: { flexGrow: 0, flexShrink: 1 },
   recordsContent: { paddingHorizontal: 16, paddingBottom: 20 },
-  record: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 14,
-    paddingVertical: 12,
-    borderTopWidth: 1,
-  },
-  digits: { fontVariant: ['tabular-nums'] },
-  track: { flex: 1, gap: 3 },
   empty: { textAlign: 'center', paddingVertical: 32 },
 })

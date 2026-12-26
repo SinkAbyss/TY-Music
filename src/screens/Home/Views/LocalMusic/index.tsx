@@ -24,7 +24,7 @@ import listAction from '@/store/list/action'
 import { playList } from '@/core/player/player'
 import { clearPlayedList } from '@/core/player/playedList'
 import { LIST_IDS, MUSIC_TOGGLE_MODE } from '@/config/constant'
-import { HomeExpandProgressContext } from '@/screens/Home/Vertical/homeOverlayBridge'
+import { HomeExpandProgressContext, MiniPlayerContext } from '@/screens/Home/Vertical/homeOverlayBridge'
 import { createStyle, getRowInfo, toast } from '@/utils/tools'
 import MusicListItem, { ITEM_HEIGHT } from '../Mylist/MusicList/ListItem'
 import { usePlayMusicInfo } from '@/store/player/hook'
@@ -321,8 +321,16 @@ export default memo(() => {
   }, [displayedEntries, selectedGroup, playEntries])
 
   const { toolbarProps, toolbarBackdrop, contentInset } = useHomeToolbar()
-  const listPadding = { paddingTop: contentInset + 52, paddingBottom: 96 }
+  const mini = useContext(MiniPlayerContext)
   const showSongs = viewMode === 'songs' || inGroup
+  const showLocate = showSongs && currentPlayingIndex >= 0
+  const locateBottom = mini?.classic ? mini.height + 16 : styles.locateBtnWrap.bottom
+  const listPadding = {
+    paddingTop: contentInset + 52,
+    paddingBottom: mini?.classic && showLocate
+      ? locateBottom + styles.locateBtn.height
+      : mini?.listInset ?? 96,
+  }
 
   const handleLocatePlaying = () => {
     if (currentPlayingIndex < 0) return
@@ -524,8 +532,8 @@ export default memo(() => {
       </View>
 
       {/* 右下定位当前播放悬浮毛玻璃圆钮（随播放页展开柔和淡出） */}
-      {showSongs && currentPlayingIndex >= 0 ? (
-        <Animated.View style={[styles.locateBtnWrap, locateAnimStyle]}>
+      {showLocate ? (
+        <Animated.View style={[styles.locateBtnWrap, { bottom: locateBottom }, locateAnimStyle]}>
           <TouchableOpacity
             activeOpacity={0.8}
             onPress={handleLocatePlaying}

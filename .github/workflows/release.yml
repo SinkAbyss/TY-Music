@@ -46,6 +46,7 @@ jobs:
         run: |
           node tests/personal-comments.cjs
           node tests/personal-core.cjs
+          node tests/listening-summary.cjs
           node tests/sidebar.cjs
           node tests/releases.cjs
       - name: Validate release tag and changelog

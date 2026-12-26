@@ -112,11 +112,47 @@ declare global {
         seededFromPlayHistory?: boolean
       }
 
-      interface ListeningOverview {
+      interface ListeningTotals {
         totalPlays: number
-        uniqueSongs: number
         totalSeconds: number
+      }
+
+      interface ListeningOverview extends ListeningTotals {
+        uniqueSongs: number
         activeDays: number
+      }
+
+      type ListeningPeriod = 'dawn' | 'morning' | 'noon' | 'afternoon' | 'evening' | 'night' | 'lateNight'
+      type ListeningMonth = ListeningTotals & { month: string }
+      type ListeningDay = ListeningTotals & { day: string }
+      type ListeningArtist = ListeningTotals & { name: string }
+
+      interface ListeningSummary extends ListeningOverview {
+        periods: Array<ListeningTotals & { period: ListeningPeriod }>
+        favoritePeriod: ListeningPeriod | null
+        topSongs: Array<ListeningTotals & { songId: string; name: string; singer: string }>
+        topArtists: ListeningArtist[]
+      }
+
+      interface MonthlySummary extends ListeningSummary {
+        month: string
+        peakDay: ListeningDay | null
+      }
+
+      interface YearlySummary extends ListeningSummary {
+        year: string
+        months: ListeningMonth[]
+        favoriteMonth: ListeningMonth | null
+        availableYears: string[]
+      }
+
+      interface OnThisDaySummary {
+        today: string
+        groups: Array<ListeningDay & {
+          year: string
+          yearsAgo: number
+          records: ListeningLogRecord[]
+        }>
       }
 
       interface SongListeningStats {

@@ -3,7 +3,11 @@ import { themeAccent } from '@/theme/themes/presets'
 import defaultSetting from '@/config/defaultSetting'
 import themes from '@/theme/themes/themes'
 
-export function normalizeGlassSettings(setting: Record<string, unknown>) {
+export function normalizeSurfaceSettings(setting: Record<string, unknown>) {
+  const miniStyle = setting['theme.miniPlayerStyle']
+  if (miniStyle !== 'floating' && miniStyle !== 'classic') {
+    setting['theme.miniPlayerStyle'] = defaultSetting['theme.miniPlayerStyle']
+  }
   const material = setting['theme.surfaceMaterial']
   if (
     'theme.surfaceMaterial' in setting &&
@@ -105,7 +109,7 @@ export default (setting: any, userThemes: LX.Theme[] = []): Partial<LX.AppSettin
   ] as const) {
     setting[key] ??= defaultSetting[key]
   }
-  normalizeGlassSettings(setting)
+  normalizeSurfaceSettings(setting)
   // 旧版两处壁纸共用效果，迁移后各自独立调整。
   setting['theme.playerBlur'] ??= setting['theme.blur'] ?? defaultSetting['theme.playerBlur']
   setting['theme.playerPicOpacity'] ??= setting['theme.picOpacity'] ?? defaultSetting['theme.playerPicOpacity']

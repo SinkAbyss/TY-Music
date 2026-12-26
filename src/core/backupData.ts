@@ -3,7 +3,7 @@ import {
   resolvePortableLocalPath,
 } from '@/core/localMusic'
 import defaultSetting from '@/config/defaultSetting'
-import migrateSetting, { normalizeGlassSettings } from '@/config/migrateSetting'
+import migrateSetting, { normalizeSurfaceSettings } from '@/config/migrateSetting'
 
 const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype'])
 // 保留旧版用户主题的原始色阶，便于升级时找回用户选择的颜色。
@@ -51,7 +51,7 @@ export const normalizeBackupSettingsForRestore = (
       userThemes
     )
   } else {
-    normalizeGlassSettings(finalSettings)
+    normalizeSurfaceSettings(finalSettings)
   }
   delete finalSettings.version
   for (const key of ['theme.customBgPicPath', 'theme.playerBgPicPath']) {

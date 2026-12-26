@@ -39,11 +39,16 @@ interface StatusBarState {
   appActive: boolean
   hide: boolean
   isDark: boolean
+  classic: boolean
 }
 
 export function createStatusBarScheduler(driver: {
-  apply: (componentId: string, policy: ReturnType<typeof resolveStatusBarPolicy>) => void
-  setImmersiveStatusBar: (hide: boolean) => void
+  apply: (
+    componentId: string,
+    policy: ReturnType<typeof resolveStatusBarPolicy>,
+    miniStyle?: LX.AppSetting['theme.miniPlayerStyle']
+  ) => void
+  setImmersiveStatusBar: (hide: boolean, classic: boolean, isDark: boolean) => void
   requestFrame: (callback: () => void) => number
   cancelFrame: (id: number) => void
 }) {
@@ -58,25 +63,31 @@ export function createStatusBarScheduler(driver: {
   }
 
   function update(next: StatusBarState) {
-    const { owner, focused, appActive, hide, isDark } = next
+    const { owner, focused, appActive, hide, isDark, classic } = next
     if (current && current.owner === owner && current.focused === focused &&
-        current.appActive === appActive && current.hide === hide && current.isDark === isDark) return
+        current.appActive === appActive && current.hide === hide && current.isDark === isDark &&
+        current.classic === classic) return
+    const wasClassic = current?.classic && current.owner?.componentId === owner?.componentId
     invalidate()
     current = next
     if (!owner || !focused || !appActive) {
-      if (!hide) driver.setImmersiveStatusBar(false)
+      if (!hide) driver.setImmersiveStatusBar(false, classic, isDark)
       return
     }
 
-    driver.apply(owner.componentId, resolveStatusBarPolicy(isDark, hide))
-    driver.setImmersiveStatusBar(hide)
+    // 同层播放器和首页共用 componentId，切出经典时也要恢复底色。独立播放页保留自己的底色。
+    const miniStyle = classic
+      ? 'classic'
+      : wasClassic || owner.surface !== 'player' ? 'floating' : undefined
+    driver.apply(owner.componentId, resolveStatusBarPolicy(isDark, hide), miniStyle)
+    driver.setImmersiveStatusBar(hide, classic, isDark)
     if (!hide) return
     const capturedRevision = revision
     frame = driver.requestFrame(() => {
       if (revision !== capturedRevision || current?.owner !== owner ||
           current.hide !== true || !current.focused || !current.appActive) return
       frame = null
-      driver.setImmersiveStatusBar(true)
+      driver.setImmersiveStatusBar(true, classic, isDark)
     })
   }
 

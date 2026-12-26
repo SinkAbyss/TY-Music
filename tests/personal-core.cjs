@@ -538,6 +538,8 @@ async function test(){
   }
   const defaultSettingMod = load('../config/defaultSetting', {})
   assert.equal(defaultSettingMod.default['theme.surfaceMaterial'], 'transparent')
+  assert.equal(defaultSettingMod.default.version, '2.6')
+  assert.equal(defaultSettingMod.default['theme.miniPlayerStyle'], 'floating')
   const themes = load('../theme/themes/themes')
   const migrateSettingMod = load('../config/migrateSetting', {
     '@/config/defaultSetting': defaultSettingMod,
@@ -550,6 +552,15 @@ async function test(){
     '@/config/defaultSetting': defaultSettingMod,
     '@/config/migrateSetting': migrateSettingMod,
   })
+  for (const style of [undefined, null, 'Classic', ['classic'], 'floating', 'classic']) {
+    const legacy = { version: '2.5', 'theme.miniPlayerStyle': style }
+    const expected = style === 'classic' ? 'classic' : 'floating'
+    for (const settings of [
+      migrateSettingMod.default(legacy),
+      backupDataMod.normalizeBackupSettingsForRestore(legacy).settings,
+      backupDataMod.normalizeBackupSettingsForRestore({ ...legacy, version: '2.6' }).settings,
+    ]) assert.equal(settings['theme.miniPlayerStyle'], expected)
+  }
   const wallpaperPaths = {
     'theme.customBgPicPath': '/test/global.jpg',
     'theme.playerBgPicPath': '/test/player.jpg',
@@ -581,6 +592,7 @@ async function test(){
   const fullSettings = {
     ...defaultSettingMod.default, ...wallpaperPaths,
     'theme.surfaceMaterial': 'regular',
+    'theme.miniPlayerStyle': 'classic',
     'theme.headerBackdrop': 'mask',
     'theme.headerStyle': 'classic', 'theme.playerBackground': 'darkFlow',
     'playDetail.style': 'immersive', 'playDetail.dynamicFlow': false,

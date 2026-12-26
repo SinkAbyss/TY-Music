@@ -91,6 +91,7 @@ import QueueSheet from './QueueSheet'
 export interface PlayDetailVerticalProps {
   componentId: string
   overlayMode?: boolean
+  overlayHeight?: number
   overlayPhase?: PlayerPhase
   overlayOwnsStatusBar?: boolean
   presentation?: PlayerPresentation
@@ -567,7 +568,7 @@ const PlayDetailStage = memo(
     }, palette.immersiveDark)
 
     return (
-      <View style={styles.stageViewport}>
+      <View style={[styles.stageViewport, { maxHeight: safeHeight }]}>
         {/* 同画布双屏纵向连续轨道：上屏=主播放页，下屏=同流光画布播放队列 */}
         <Animated.View
           style={[
@@ -714,6 +715,7 @@ export default memo(
   ({
     componentId,
     overlayMode = false,
+    overlayHeight,
     overlayPhase,
     overlayOwnsStatusBar,
     presentation: suppliedPresentation,
@@ -737,7 +739,7 @@ export default memo(
     }, [playMusicInfo.musicInfo])
 
     const safeWidth = Math.max(winWidth, 1)
-    const safeHeight = Math.max(winHeight, 1)
+    const safeHeight = Math.max(overlayHeight ?? winHeight, 1)
 
     const [presentation] = useState(() => suppliedPresentation ?? createPresentation(
       settingState.setting['playDetail.lastPage'] === 1 ? PAGE_LYRIC : PAGE_COVER,

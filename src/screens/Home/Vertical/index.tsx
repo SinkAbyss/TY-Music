@@ -12,19 +12,16 @@ import PushDrawer from './PushDrawer'
 import MorphingPlayerSheet from './MorphingPlayerSheet'
 import {
   HomeExpandProgressContext,
+  MiniPlayerContext,
   notifyOverlayChange,
   registerHomeOverlayHandlers,
 } from './homeOverlayBridge'
 import { FrostedGlassPauseContext } from '@/components/common/FrostedGlass'
-import { useScreenActive } from '@/navigation/screenRuntime'
+import { useMiniPlayerWindow, useScreenActive } from '@/navigation/screenRuntime'
 import { createPresentation, PAGE_COVER, PAGE_LYRIC } from '@/screens/PlayDetail/presentation'
 import { createPlayerOverlay, derivePlayerView } from './playerOverlay'
 import { createDrawerMotion, deriveDrawerView } from './drawerMotion'
 import { canStartDrawerGesture } from '../homeGesture'
-import {
-  MINI_CAPSULE_BOTTOM,
-  MINI_CAPSULE_HEIGHT,
-} from '@/screens/PlayDetail/coverGeometry'
 import { useTheme } from '@/store/theme/hook'
 import { useBgPic, useNavActiveId, useStatusbarHeight } from '@/store/common/hook'
 import { useWindowSize } from '@/utils/hooks'
@@ -75,12 +72,16 @@ export default memo(({ componentId }: { componentId: string }) => {
   const statusBarHeight = useStatusbarHeight()
   const hasPageBg = Boolean(useBgPic() || theme['bg-image'])
   const { width: winWidth, height: winHeight } = useWindowSize()
-  const safeHeight = Math.max(winHeight, 1)
+  const mini = useMiniPlayerWindow(componentId)
+  // 切换系统栏布局并不一定触发 Dimensions 事件，以 MorphClip 所在容器的实际高度为准。
+  const [height, setHeight] = useState(winHeight)
   // 对齐椒盐约 48% 屏幕宽度，与主舞台无缝拼接横移
   const drawerWidth = Math.min(212, Math.max(176, Math.round(winWidth * 0.48)))
 
-  const layout = useRef({ height: safeHeight, headerBottom: 0 })
-  layout.current = { height: safeHeight, headerBottom: statusBarHeight + FLOATING_HEADER_BAR_HEIGHT }
+  const miniPlayerTop = height - mini.bottom - mini.height
+  const headerBottom = statusBarHeight + FLOATING_HEADER_BAR_HEIGHT
+  const layout = useRef({ miniPlayerTop, headerBottom })
+  layout.current = { miniPlayerTop, headerBottom }
   const [, redraw] = useReducer(n => n + 1, 0)
   const [drawerX] = useState(() => new Animated.Value(0))
   const [expandProgress] = useState(() => new Animated.Value(0))
@@ -104,7 +105,7 @@ export default memo(({ componentId }: { componentId: string }) => {
   }, redraw))
   const [player] = useState(() => createPlayerOverlay(
     motionDriver(expandProgress),
-    () => layout.current.height - MINI_CAPSULE_BOTTOM - MINI_CAPSULE_HEIGHT,
+    () => layout.current.miniPlayerTop,
     () => {
       redraw()
       notifyOverlayChange()
@@ -237,6 +238,7 @@ export default memo(({ componentId }: { componentId: string }) => {
 
   return (
     <View
+      onLayout={event => setHeight(event.nativeEvent.layout.height)}
       style={[
         styles.root,
         { backgroundColor: hasPageBg ? 'transparent' : theme['c-main-background'] },
@@ -267,7 +269,9 @@ export default memo(({ componentId }: { componentId: string }) => {
                 },
               ]}
             >
-              <Content onToggleDrawer={handleToggleDrawer} />
+              <MiniPlayerContext.Provider value={mini}>
+                <Content onToggleDrawer={handleToggleDrawer} />
+              </MiniPlayerContext.Provider>
               {mountMask ? (
                 <TouchableWithoutFeedback onPress={() => {
                   if (deriveDrawerView(drawer.phase, pauseHomeGlass).dismissible) drawer.close()
@@ -278,9 +282,11 @@ export default memo(({ componentId }: { componentId: string }) => {
             </Animated.View>
           </View>
 
-          {/* 一体化形态变形播放容器（底部常驻毛玻璃胶囊 <-> 全屏播放页） */}
+          {/* 一体化形态变形播放容器（迷你播放条 <-> 全屏播放页） */}
           <MorphingPlayerSheet
             componentId={componentId}
+            mini={mini}
+            height={height}
             expandProgress={expandProgress}
             player={player}
             phase={player.phase}

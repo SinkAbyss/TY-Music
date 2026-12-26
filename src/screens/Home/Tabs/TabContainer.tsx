@@ -1,5 +1,6 @@
 import { HomeToolbar } from '@/screens/Home/HomeToolbar'
-import { memo, useEffect, useMemo, useRef, useState } from 'react'
+import { memo, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { MiniPlayerContext } from '../Vertical/homeOverlayBridge'
 import { Keyboard, StyleSheet, View } from 'react-native'
 import { useBgPic, useNavActiveId } from '@/store/common/hook'
 import { useTheme } from '@/store/theme/hook'
@@ -47,6 +48,7 @@ const LazyPane = memo(({ active, navId, children }: {
 
 export default memo(() => {
   const navActiveId = useNavActiveId()
+  const mini = useContext(MiniPlayerContext)
   const theme = useTheme()
   const hasPageBg = Boolean(useBgPic() || theme['bg-image'])
   const overlayBg = hasPageBg ? 'transparent' : theme['c-content-background']
@@ -170,7 +172,10 @@ export default memo(() => {
       </LazyPane>
 
       <LazyPane navId="nav_mine" active={navActiveId === 'nav_mine'}>
-        <MineTab />
+        {/* 我的页面自带播放条留白，仅补上系统导航区。 */}
+        <View style={[styles.content, { marginBottom: mini?.safeBottom }]}>
+          <MineTab />
+        </View>
       </LazyPane>
 
       {navActiveId === 'nav_search' ? (
@@ -182,7 +187,7 @@ export default memo(() => {
       ) : null}
 
       {navActiveId === 'nav_setting' ? (
-        <View style={[styles.overlay, { backgroundColor: overlayBg }]}>
+        <View style={[styles.overlay, { backgroundColor: overlayBg, paddingBottom: mini?.safeBottom }]}>
           <HomeLeafContext.Provider value={{ navId: navActiveId, active: true }}>
             <Setting />
           </HomeLeafContext.Provider>

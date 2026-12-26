@@ -1,6 +1,7 @@
 import {memo, useCallback, useMemo, useRef} from 'react'
 import { PanResponder, View, TouchableOpacity } from 'react-native'
-import { useKeyboard } from '@/utils/hooks'
+import { useHorizontalMode, useKeyboard } from '@/utils/hooks'
+import { useMiniPlayerWindow } from '@/navigation/screenRuntime'
 import Pic from './components/Pic'
 import Title from './components/Title'
 import PlayInfo from './components/PlayInfo'
@@ -17,8 +18,10 @@ import MiniProgressBar from "@/components/player/PlayerBar/components/MiniProgre
 import playerState from '@/store/player/state'
 import { LIST_IDS } from '@/config/constant'
 
-export default memo(({ componentId, isHome = false }: { componentId?: string; isHome?: boolean }) => {
+export default memo(({ componentId, isHome = false }: { componentId: string; isHome?: boolean }) => {
   const { keyboardShown } = useKeyboard()
+  const horizontal = useHorizontalMode()
+  const mini = useMiniPlayerWindow(componentId, horizontal)
   const theme = useTheme()
   const musicInfo = usePlayerMusicInfo()
   const longPressedRef = useRef(false)
@@ -70,9 +73,15 @@ export default memo(({ componentId, isHome = false }: { componentId?: string; is
 
   const playerComponent = useMemo(
     () => (
-      <View style={styles.outerWrap} {...panResponder.panHandlers}>
-        <FrostedGlass cornerRadius={28} style={styles.container}>
-          <MiniProgressBar />
+      <View style={mini.classic ? undefined : styles.outerWrap} {...panResponder.panHandlers}>
+        <FrostedGlass
+          cornerRadius={mini.classic ? 0 : 28}
+          style={[styles.container, mini.classic && {
+            height: styles.container.height + mini.safeBottom,
+            paddingBottom: styles.container.paddingVertical + mini.safeBottom,
+          }]}
+        >
+          <MiniProgressBar bottom={mini.safeBottom} />
 
           <TouchableOpacity style={styles.left} onPress={handleNavigate} onLongPress={handleLongPress} activeOpacity={0.8}>
             <Pic isHome={isHome} />
@@ -90,7 +99,7 @@ export default memo(({ componentId, isHome = false }: { componentId?: string; is
         </FrostedGlass>
       </View>
     ),
-    [theme, isHome, handleShowPlaylist, panResponder.panHandlers],
+    [theme, isHome, mini, handleShowPlaylist, panResponder.panHandlers],
   )
 
   return (

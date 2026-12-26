@@ -97,6 +97,7 @@ declare global {
       'theme.playerBackground': 'lightFlow' | 'darkFlow' | 'followUi' | 'custom'
       'theme.surfaceMaterial': 'solid' | 'blur' | 'regular' | 'transparent'
       'theme.headerStyle': 'floating' | 'classic'
+      'theme.miniPlayerStyle': 'floating' | 'classic'
       'theme.headerBackdrop': 'none' | 'mask' | 'progressive'
       'playDetail.style': 'default' | 'circle' | 'immersive'
       'playDetail.dynamicFlow': boolean

@@ -2,6 +2,7 @@ import { createContext, useContext } from 'react'
 import { useSettingValue } from '@/store/setting/hook'
 import { type HomeLayers } from '../homeBack'
 import { type Animated } from 'react-native'
+import { type MiniPlayerGeometry } from '@/screens/PlayDetail/coverGeometry'
 
 export const HomeTopInsetContext = createContext(0)
 
@@ -17,9 +18,11 @@ export function useFloatingHomeHeader() {
   return useSettingValue('theme.headerStyle') === 'floating' && verticalHome
 }
 
-// 只有竖屏首页提供展开进度，横屏和独立详情页不需要为胶囊留白。
+// 只有竖屏首页叠放播放条，横屏和独立详情页由正常布局占位。
+export const MiniPlayerContext = createContext<MiniPlayerGeometry | null>(null)
+
 export function useMiniPlayerInset() {
-  return useContext(HomeExpandProgressContext) ? 96 : 0
+  return useContext(MiniPlayerContext)?.listInset ?? 0
 }
 
 interface HomeOverlayHandlers extends HomeLayers {

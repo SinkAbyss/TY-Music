@@ -9,6 +9,7 @@ import Theme from './Theme'
 export default function ThemeSettings() {
   const t = useI18n()
   const material = useSettingValue('theme.surfaceMaterial')
+  const miniStyle = useSettingValue('theme.miniPlayerStyle')
   const header = useSettingValue('theme.headerStyle')
   const backdrop = useSettingValue('theme.headerBackdrop')
   return (
@@ -28,6 +29,16 @@ export default function ThemeSettings() {
             { value: 'transparent', label: t('setting_surface_transparent') },
           ]}
           onChange={value => updateSetting({ 'theme.surfaceMaterial': value })}
+        />
+      </SubTitle>
+      <SubTitle title={t('setting_mini_player_style')}>
+        <Segments
+          value={miniStyle}
+          options={[
+            { value: 'floating', label: t('setting_mini_player_floating') },
+            { value: 'classic', label: t('setting_mini_player_classic') },
+          ]}
+          onChange={value => updateSetting({ 'theme.miniPlayerStyle': value })}
         />
       </SubTitle>
       <SubTitle title={t('setting_header_style')}>

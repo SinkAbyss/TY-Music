@@ -4,7 +4,7 @@ import { useProgress } from '@/store/player/hook'
 import { useTheme } from '@/store/theme/hook'
 import { createStyle } from '@/utils/tools'
 
-const MiniProgressBar = () => {
+const MiniProgressBar = ({ bottom }: { bottom: number }) => {
   const theme = useTheme()
   const { progress } = useProgress()
   const progressAnim = useRef(new Animated.Value(progress)).current
@@ -29,7 +29,7 @@ const MiniProgressBar = () => {
   }
 
   return (
-    <View style={{ ...styles.track, backgroundColor: theme['c-primary-alpha-800'] }}>
+    <View style={{ ...styles.track, bottom, backgroundColor: theme['c-primary-alpha-800'] }}>
       <Animated.View style={[styles.progress, progressStyle]} />
     </View>
   )
@@ -38,7 +38,6 @@ const MiniProgressBar = () => {
 const styles = createStyle({
   track: {
     position: 'absolute',
-    bottom: 0,
     left: 22,
     right: 22,
     height: 2,

@@ -265,6 +265,9 @@ const requiredKeys = [
   'drawer_theme_dark',
   'drawer_theme_light',
   'mini_player_idle_tip',
+  'setting_mini_player_style',
+  'setting_mini_player_floating',
+  'setting_mini_player_classic',
   'setting_basic_hide_statusbar',
   'setting_basic_hide_statusbar_tip',
 ]
@@ -354,10 +357,35 @@ assert.equal(geomStd.collapsed.left, 24)
 assert.equal(geomStd.collapsed.radius, 9)
 assert.equal(geomStd.expanded.radius, 20)
 assert.equal(geomStd.expanded.size, 336)
-assert.equal(geomStd.expanded.left, Math.round((390 - geomStd.expanded.size) / 2))
+assert.equal(geomStd.expanded.left, (390 - geomStd.expanded.size) / 2)
 assert.equal(geomStd.deltaX, geomStd.collapsed.cx - geomStd.expanded.cx)
 assert.equal(geomStd.deltaY, geomStd.collapsed.cy - geomStd.expanded.cy)
 assert.ok(geomStd.minScale > 0.1 && geomStd.minScale < 0.25)
+
+const floating = coverGeomMod.computeMiniPlayerGeometry('floating', 48)
+assert.deepEqual(floating, {
+  classic: false, marginH: 14, bottom: 14, height: 58, radius: 29, safeBottom: 0, listInset: 96,
+})
+assert.deepEqual(coverGeomMod.computeMorphCoverGeometry(390, 844, 34, floating), geomStd)
+for (const inset of [0, 24, 48]) {
+  const mini = coverGeomMod.computeMiniPlayerGeometry('classic', inset)
+  assert.deepEqual(mini, {
+    classic: true, marginH: 0, bottom: 0, height: 58 + inset, radius: 0,
+    safeBottom: inset, listInset: 58 + inset,
+  })
+  const { collapsed, expanded, deltaX, deltaY, minScale } =
+    coverGeomMod.computeMorphCoverGeometry(360, 620, 24, mini)
+  assert.equal(collapsed.left, 10)
+  assert.equal(collapsed.top, 620 - mini.height + 9)
+  assert.equal(expanded.cx + deltaX, collapsed.cx)
+  assert.equal(expanded.cy + deltaY, 620 - inset - 29)
+  assert.equal(expanded.size * minScale, collapsed.size)
+  assert.deepEqual(expanded, coverGeomMod.computeMorphCoverGeometry(360, 620 - inset, 24).expanded)
+}
+
+const oddScreen = coverGeomMod.computeMorphCoverGeometry(391, 845, 24, coverGeomMod.computeMiniPlayerGeometry('classic', 24))
+assert.equal(oddScreen.expanded.cx, 391 / 2)
+assert.equal(oddScreen.expanded.cy, 24 + 48 + oddScreen.coverAreaHeight / 2)
 
 const geomSmall = coverGeomMod.computeMorphCoverGeometry(320, 540, 24)
 assert.equal(geomSmall.expanded.size, 156)
@@ -702,7 +730,6 @@ const { createDrawerMotion, deriveDrawerView } = load(
 )
 const { canStartDrawerGesture } = load(fs.readFileSync('src/screens/Home/homeGesture.ts', 'utf8'), {
   './tabs': tabs,
-  '../PlayDetail/coverGeometry': coverGeomMod,
 })
 const { createHomeBack } = load(fs.readFileSync('src/screens/Home/homeBack.ts', 'utf8'), {
   './tabs': tabs,
@@ -962,9 +989,17 @@ assert.match(dailySrc, /<PagerView[\s\S]*?scrollEnabled=\{true\}/)
 assert.doesNotMatch(dailySrc, /[Pp]anResponder|visibleNavs|common\.homePageScroll|setNavActiveId/)
 const swipe = {
   playerPhase: 'closed', drawerPhase: 'closed', navId: 'nav_songlist', touches: 1,
-  x: 40, y: 300, dx: 25, dy: 3, height: 800, headerBottom: 78,
+  x: 40, y: 300, dx: 25, dy: 3, miniPlayerTop: 800 - floating.bottom - floating.height, headerBottom: 78,
 }
 assert.equal(canStartDrawerGesture(swipe), true)
+for (const inset of [0, 24, 48]) {
+  const mini = coverGeomMod.computeMiniPlayerGeometry('classic', inset)
+  const miniPlayerTop = 800 - mini.height
+  assert.equal(canStartDrawerGesture({ ...swipe, miniPlayerTop, y: miniPlayerTop - 9 }), true)
+  for (const y of [miniPlayerTop - 8, miniPlayerTop, 799]) {
+    assert.equal(canStartDrawerGesture({ ...swipe, miniPlayerTop, y }), false)
+  }
+}
 for (const changes of [
   { x: 24 }, { y: 180 }, { y: 740 }, { touches: 2 }, { dx: -15 }, { dy: 30 },
   { navId: 'nav_search' }, { navId: 'nav_setting' }, { playerPhase: 'closing' },
@@ -1202,15 +1237,19 @@ assert.doesNotMatch(fs.readFileSync('src/screens/SonglistDetail/index.tsx', 'utf
   const frames = []
   const cancelled = []
   const native = []
+  const classicModes = []
   const policies = []
   const status = createStatusBarScheduler({
     apply: (id, policy) => policies.push(policy),
-    setImmersiveStatusBar: hidden => native.push(hidden),
+    setImmersiveStatusBar: (hidden, classic) => {
+      native.push(hidden)
+      classicModes.push(classic)
+    },
     requestFrame: fn => frames.push(fn) - 1,
     cancelFrame: id => cancelled.push(id),
   })
   const owner = { componentId: 'same', surface: 'home', instance: 1 }
-  const initial = { owner, appActive: true, focused: true, hide: true, isDark: false }
+  const initial = { owner, appActive: true, focused: true, hide: true, isDark: false, classic: false }
   status.update(initial)
   status.update({ ...initial, hide: false })
   frames[0]()
@@ -1224,6 +1263,10 @@ assert.doesNotMatch(fs.readFileSync('src/screens/SonglistDetail/index.tsx', 'utf
   assert.equal(policies.at(-1).style, 'light')
   frames[2]()
   assert.equal(native.length, 5)
+  status.update({ ...initial, hide: false })
+  status.update({ ...initial, hide: false, classic: true })
+  status.update({ ...initial, hide: false })
+  assert.deepEqual(classicModes.slice(-3), [false, true, false])
   for (const change of [{ appActive: false }, { focused: false }, { owner: null }]) {
     status.update(initial)
     const stale = frames.at(-1)

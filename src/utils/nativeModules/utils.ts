@@ -143,10 +143,12 @@ export const extractCoverColors = async (uri: string): Promise<ExtractedCoverCol
   }
 }
 
-export const setImmersiveStatusBar = (hidden: boolean): void => {
+export const getNavigationBarInset = (): Promise<number> => UtilsModule.getNavigationBarInset()
+
+export const setImmersiveStatusBar = (hidden: boolean, classic: boolean, isDark: boolean): void => {
   if (typeof UtilsModule?.setImmersiveStatusBar !== 'function') return
   try {
-    UtilsModule.setImmersiveStatusBar(Boolean(hidden))
+    UtilsModule.setImmersiveStatusBar(hidden, classic, isDark)
   } catch {}
 }
 
