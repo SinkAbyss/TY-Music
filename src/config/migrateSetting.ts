@@ -80,6 +80,7 @@ export default (setting: any, userThemes: LX.Theme[] = []): Partial<LX.AppSettin
   }
   for (const key of [
     'theme.headerStyle',
+    'theme.headerBackdrop',
     'playDetail.style',
     'playDetail.dynamicFlow',
     'playDetail.immersiveAutoTone',

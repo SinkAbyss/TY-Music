@@ -567,6 +567,7 @@ async function test(){
       assert.equal(migrated['theme.playerBackground'], 'followUi')
       for (const [key, value] of Object.entries(wallpaperPaths)) assert.equal(migrated[key], value)
       assert.equal(migrated['theme.headerStyle'], 'floating')
+      assert.equal(migrated['theme.headerBackdrop'], 'progressive')
       assert.equal(migrated['playDetail.style'], 'default')
       assert.equal(migrated['playDetail.dynamicFlow'], true)
       assert.equal(migrated['playDetail.immersiveAutoTone'], true)
@@ -577,10 +578,14 @@ async function test(){
   assert.match(backupActionsSrc, /fullSettings: Partial<LX.AppSetting> = \{ \.\.\.settingState.setting \}[\s\S]*?settings: fullSettings,/)
   const fullSettings = {
     ...defaultSettingMod.default, ...wallpaperPaths,
+    'theme.headerBackdrop': 'mask',
     'theme.headerStyle': 'classic', 'theme.playerBackground': 'darkFlow',
     'playDetail.style': 'immersive', 'playDetail.dynamicFlow': false,
     'playDetail.immersiveAutoTone': false, 'theme.playerBlur': 31, 'theme.playerPicOpacity': 55,
   }
+  const oldHeader = { version: '2.3', 'theme.headerStyle': 'floating' }
+  assert.equal(backupDataMod.normalizeBackupSettingsForRestore(oldHeader).settings['theme.headerBackdrop'], 'progressive')
+  assert.equal(migrateSettingMod.default({ ...oldHeader, 'theme.headerBackdrop': 'none' })['theme.headerBackdrop'], 'none')
   const roundTrip = backupDataMod.normalizeBackupSettingsForRestore(JSON.parse(JSON.stringify(fullSettings)))
   for (const key of Object.keys(fullSettings).filter(key => /^(theme|playDetail)\./.test(key))) {
     assert.equal(roundTrip.settings[key], fullSettings[key], key)

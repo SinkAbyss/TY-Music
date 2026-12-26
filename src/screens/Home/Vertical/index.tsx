@@ -16,6 +16,7 @@ import {
   registerHomeOverlayHandlers,
 } from './homeOverlayBridge'
 import { FrostedGlassPauseContext } from '@/components/common/FrostedGlass'
+import { useScreenActive } from '@/navigation/screenRuntime'
 import { createPresentation, PAGE_COVER, PAGE_LYRIC } from '@/screens/PlayDetail/presentation'
 import { createPlayerOverlay, derivePlayerView } from './playerOverlay'
 import { createDrawerMotion, deriveDrawerView } from './drawerMotion'
@@ -230,7 +231,8 @@ export default memo(({ componentId }: { componentId: string }) => {
     })
   }, [drawer, player])
 
-  const { pauseHomeGlass } = derivePlayerView(player.phase)
+  const screenActive = useScreenActive(componentId)
+  const pauseHomeGlass = !screenActive || derivePlayerView(player.phase).pauseHomeGlass
   const { mountMask, menuEnabled, pauseDrawerGlass } = deriveDrawerView(drawer.phase, pauseHomeGlass)
 
   return (

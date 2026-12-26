@@ -1,5 +1,5 @@
 const defaultSetting: LX.AppSetting = {
-  version: '2.3',
+  version: '2.4',
   'version.autoCheckUpdate': false,
   'common.langId': null,
   'common.apiSource': '',
@@ -140,6 +140,7 @@ const defaultSetting: LX.AppSetting = {
   'theme.background': 'default',
   'theme.playerBackground': 'followUi',
   'theme.headerStyle': 'floating',
+  'theme.headerBackdrop': 'progressive',
   'playDetail.style': 'default',
   'playDetail.dynamicFlow': true,
   'playDetail.immersiveAutoTone': true,

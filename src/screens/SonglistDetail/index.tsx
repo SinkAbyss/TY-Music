@@ -170,7 +170,7 @@ export default ({ componentId, info, onBack, initialScrollToInfo }: {
   initialScrollToInfo?: MusicInfoOnline | null
 }) => {
   const topInset = useHeaderTopInset()
-  const { toolbarProps, contentInset } = useHomeToolbar()
+  const { toolbarProps, toolbarBackdrop, contentInset } = useHomeToolbar()
   const musicListRef = useRef<MusicListType>(null)
   const [detailInfo, setDetailInfo] = useState<DetailInfo>({
     name: info.name,
@@ -279,7 +279,7 @@ export default ({ componentId, info, onBack, initialScrollToInfo }: {
   return (
     <View style={{ flex: 1 }}>
       <ListInfoContext.Provider value={info}>
-        {bar && <View {...toolbarProps}>{bar}</View>}
+        {bar && <View {...toolbarProps}>{toolbarBackdrop}{bar}</View>}
         {!bar && !topInset && ListHeaderComponent}
         <HomeTopInsetContext.Provider value={bar ? contentInset : topInset}>
           <SongFilterContext.Provider value={{ query, close }}>

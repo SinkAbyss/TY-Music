@@ -24,6 +24,11 @@ public class FrostedGlassViewManager extends ViewGroupManager<FrostedGlassView> 
     return new FrostedGlassView(reactContext);
   }
 
+  @ReactProp(name = "headerBackdrop")
+  public void setHeaderBackdrop(FrostedGlassView view, @Nullable String mode) {
+    view.setHeaderBackdrop(mode);
+  }
+
   @ReactProp(name = "blurRadius", defaultFloat = 2.5f)
   public void setBlurRadius(FrostedGlassView view, float radius) {
     view.setBlurRadius(radius);

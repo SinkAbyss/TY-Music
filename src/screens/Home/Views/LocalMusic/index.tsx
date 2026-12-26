@@ -320,7 +320,7 @@ export default memo(() => {
     )
   }, [displayedEntries, selectedGroup, playEntries])
 
-  const { toolbarProps, contentInset } = useHomeToolbar()
+  const { toolbarProps, toolbarBackdrop, contentInset } = useHomeToolbar()
   const listPadding = { paddingTop: contentInset + 52, paddingBottom: 96 }
   const showSongs = viewMode === 'songs' || inGroup
 
@@ -337,6 +337,7 @@ export default memo(() => {
 
   return <View style={styles.container}>
     <View {...toolbarProps}>
+      {toolbarBackdrop}
       {bar}
       <View style={[styles.modeBar, { borderBottomColor: theme['c-border-background'] }]}>
         {viewModes.map(mode => {

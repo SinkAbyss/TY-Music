@@ -4,7 +4,7 @@ import { useSettingValue } from '@/store/setting/hook'
 import { useTheme } from '@/store/theme/hook'
 import { useNavActiveId, useStatusbarHeight } from '@/store/common/hook'
 import { useI18n } from '@/lang'
-import FrostedGlass from '@/components/common/FrostedGlass'
+import FrostedGlass, { HeaderBackdrop } from '@/components/common/FrostedGlass'
 import { SvgIcon } from '@/components/common/SvgIcon'
 import Text from '@/components/common/Text'
 import { useHeaderState } from '../HomeInteractionContext'
@@ -29,16 +29,14 @@ export default memo(
   }) => {
   const theme = useTheme()
   const floating = useSettingValue('theme.headerStyle') === 'floating'
+  const backdrop = useSettingValue('theme.headerBackdrop')
   const navId = useNavActiveId()
   const t = useI18n()
   const statusBarHeight = useStatusbarHeight()
 
   const { showBack, title: pageTitle, showSearchTypes, onSearch, back } = useHeaderState(navId)
   const activeCat = getDrawerCategoryForNavId(navId)
-  const labelBackdrop = floating && {
-    backgroundColor: theme.isDark ? 'rgba(20,21,25,0.8)' : 'rgba(255,255,255,0.8)',
-    borderRadius: 18,
-  }
+  const headerHeight = statusBarHeight + FLOATING_HEADER_BAR_HEIGHT
 
   const title = pageTitle || (activeCat && !isHeaderBackNavId(navId)
     ? t(CATEGORY_LABEL_KEY.get(activeCat)!)
@@ -65,13 +63,15 @@ export default memo(
 
   return (
     <>
+      {floating && backdrop !== 'none' && <HeaderBackdrop mode={backdrop} height={headerHeight} />}
       <View
+        nativeID="ty-header-foreground"
         pointerEvents="box-none"
         style={[
           styles.container,
           {
             paddingTop: statusBarHeight + 6,
-            height: statusBarHeight + FLOATING_HEADER_BAR_HEIGHT,
+            height: headerHeight,
           },
         ]}
       >
@@ -82,14 +82,14 @@ export default memo(
         </View>
         <View pointerEvents="none" style={[styles.title, !floating && styles.classicTitle]}>
           <Text
-            style={[labelBackdrop, floating && styles.center, { fontWeight: showBack ? '600' : '700' }]}
+            style={[floating && styles.center, { fontWeight: showBack ? '600' : '700' }]}
             size={showBack ? 17 : 18}
             numberOfLines={1}
           >
             {title}
           </Text>
         </View>
-        <View pointerEvents="box-none" style={[floating ? styles.side : styles.classicRight, styles.right, showSearchTypes && labelBackdrop]}>
+        <View pointerEvents="box-none" style={[floating ? styles.side : styles.classicRight, styles.right]}>
           {showSearchTypes ? <SearchTypeSelector /> : onSearch
             ? button('search-glass', t('nav_search'), onSearch)
             : null}

@@ -21,7 +21,7 @@ const filters: Array<{ id: TaskFilter; label: string }> = [
 ]
 
 export default memo(() => {
-  const { toolbarProps, contentInset } = useHomeToolbar()
+  const { toolbarProps, toolbarBackdrop, contentInset } = useHomeToolbar()
   const paddingBottom = useMiniPlayerInset()
   const tasks = useDownloadTasks()
   const theme = useTheme()
@@ -95,6 +95,7 @@ export default memo(() => {
   return (
     <View style={styles.container}>
       <View {...toolbarProps}>
+        {toolbarBackdrop}
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}

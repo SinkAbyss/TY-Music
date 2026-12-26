@@ -2,6 +2,8 @@ package com.lxnetease.music.mobile.utils;
 
 import android.content.Context;
 import android.graphics.Bitmap;
+import android.graphics.BitmapShader;
+import android.graphics.BlendMode;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.LinearGradient;
@@ -341,6 +343,9 @@ public class FrostedGlassView extends ReactViewGroup {
   ) {
     if (view == null || depth > MAX_TRAVERSE_DEPTH) return;
     if (view instanceof FrostedGlassView || view instanceof MorphClipView) return;
+    // 顶栏与各级工具栏前景不能再次模糊到共享快照里。
+    if (view instanceof ReactViewGroup &&
+        "ty-header-foreground".equals(view.getTag(com.facebook.react.R.id.view_tag_native_id))) return;
     if (view.getVisibility() != View.VISIBLE || view.getAlpha() <= 0.01f) return;
 
     int vw = view.getWidth();
@@ -572,6 +577,7 @@ public class FrostedGlassView extends ReactViewGroup {
   private static final float[] RIM_STOPS = { 0.15f, 0.5f, 0.85f };
 
   private float blurRadiusDp = 2.5f;
+  @Nullable private String headerBackdrop;
   private float cornerRadiusDp = 20f;
   private float borderWidthDp = 1f;
   private float downsampleFactor = 4f;
@@ -604,6 +610,7 @@ public class FrostedGlassView extends ReactViewGroup {
     private final RenderNode node = new RenderNode("TYFrostedGlassBackdrop");
     @Nullable private Refraction refraction;
     private float appliedBlurPx = -1f;
+    @Nullable private String appliedHeaderBackdrop;
     private float appliedPxPerDp;
     private float appliedRadius;
     private float appliedRim;
@@ -696,9 +703,73 @@ public class FrostedGlassView extends ReactViewGroup {
       }
     }
 
+    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
+    private static final class ProgressiveBlur {
+      // 两次一维高斯采样。按当前行缩放采样间距，状态栏保留大半径，标题下方平滑收至零。
+      private static final String AGSL =
+        "uniform shader content;\n" +
+        "uniform float2 size;\n" +
+        "uniform float2 axis;\n" +
+        "half4 main(float2 p) {\n" +
+        "  float y = clamp(p.y / size.y, 0.0, 1.0);\n" +
+        "  float2 stride = axis * (1.0 - smoothstep(0.0, 1.0, y * y));\n" +
+        "  float2 lo = float2(0.5);\n" +
+        "  float2 hi = size - lo;\n" +
+        "  float4 sum = float4(content.eval(p));\n" +
+        "  float total = 1.0;\n" +
+        "  for (int i = 1; i <= 12; ++i) {\n" +
+        "    float x = float(i) * 0.25;\n" +
+        "    float weight = exp(-0.5 * x * x);\n" +
+        "    float2 offset = stride * x;\n" +
+        "    sum += weight * (float4(content.eval(clamp(p + offset, lo, hi)))\n" +
+        "                   + float4(content.eval(clamp(p - offset, lo, hi))));\n" +
+        "    total += weight * 2.0;\n" +
+        "  }\n" +
+        "  return half4(sum / total);\n" +
+        "}\n";
+
+      private static RenderEffect pass(int w, int h, float x, float y) {
+        RuntimeShader shader = new RuntimeShader(AGSL);
+        shader.setFloatUniform("size", w, h);
+        shader.setFloatUniform("axis", x, y);
+        return RenderEffect.createRuntimeShaderEffect(shader, "content");
+      }
+
+      static RenderEffect create(int w, int h, float radius) {
+        return RenderEffect.createChainEffect(pass(w, h, 0f, radius), pass(w, h, radius, 0f));
+      }
+    }
+
+    private void updateHeaderEffect(int w, int h, float pxPerDp, float radius, @NonNull String mode) {
+      if (w == nodeW && h == nodeH && radius == appliedBlurPx &&
+          mode.equals(appliedHeaderBackdrop)) return;
+
+      RenderEffect blur = null;
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && "progressive".equals(mode)) {
+        try {
+          blur = ProgressiveBlur.create(w, h, radius);
+        } catch (IllegalArgumentException ignored) {
+          // 着色器编译失败时沿用 Android 12 的均匀模糊，仍保留底部羽化。
+        }
+      }
+      if (blur == null) blur = RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.CLAMP);
+      RenderEffect mask = RenderEffect.createShaderEffect(headerGradient(h, pxPerDp, Color.WHITE, mode));
+      node.setRenderEffect(RenderEffect.createBlendModeEffect(blur, mask, BlendMode.DST_IN));
+      appliedHeaderBackdrop = mode;
+      appliedBlurPx = radius;
+    }
+
     private void updateEffect(int w, int h, RectF dst, float pxPerDp, FrostedGlassView view) {
       // w、h 已按快照比例缩放，所有 dp 参数也只换算一次到同一节点空间。
       float blurPx = view.blurRadiusDp * pxPerDp;
+      if (view.headerBackdrop != null) {
+        updateHeaderEffect(w, h, pxPerDp, blurPx, view.headerBackdrop);
+        return;
+      }
+      if (appliedHeaderBackdrop != null) {
+        appliedHeaderBackdrop = null;
+        appliedBlurPx = -1f;
+      }
       // 纯模糊路径沿用原有最小半径，只有折射路径可以完全跳过柔焦。
       if (refraction == null) blurPx = Math.max(0.6f, blurPx);
       float radius = Math.min(view.cornerRadiusDp * pxPerDp, Math.min(w, h) * 0.5f);
@@ -762,7 +833,21 @@ public class FrostedGlassView extends ReactViewGroup {
         nodeH = rh;
         RecordingCanvas rc = node.beginRecording(rw, rh);
         try {
-          rc.drawBitmap(sharedBitmap, src, dst, view.bitmapPaint);
+          if (view.headerBackdrop != null && !dst.contains(0f, 0f, rw, rh)) {
+            // 快照与节点同一缩放比例。按原偏移绘制整个节点，出屏部分复制窗口边缘，
+            // 让 AGSL 和 Android 12 均匀模糊都在羽化之前拿到连续的输入。
+            float x = src.left - dst.left;
+            float y = src.top - dst.top;
+            rc.translate(-x, -y);
+            view.bitmapPaint.setShader(new BitmapShader(sharedBitmap, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP));
+            try {
+              rc.drawRect(x, y, x + rw, y + rh, view.bitmapPaint);
+            } finally {
+              view.bitmapPaint.setShader(null);
+            }
+          } else {
+            rc.drawBitmap(sharedBitmap, src, dst, view.bitmapPaint);
+          }
         } finally {
           node.endRecording();
         }
@@ -853,9 +938,35 @@ public class FrostedGlassView extends ReactViewGroup {
     borderRect.set(inset, inset, Math.max(inset, w - inset), Math.max(inset, h - inset));
   }
 
+  // 模糊和主题色共用同一条羽化曲线。顶栏仅下沿淡出，工具栏上下沿都与相邻区域融合。
+  private static LinearGradient headerGradient(int height, float pxPerDp, int color, String mode) {
+    int rgb = color & 0x00FFFFFF;
+    if ("toolbar".equals(mode)) {
+      float top = Math.min(0.5f, 14f * pxPerDp / height);
+      float bottom = Math.min(0.5f, 10f * pxPerDp / height);
+      return new LinearGradient(
+        0f, 0f, 0f, height,
+        new int[] { rgb, rgb | 0x28000000, rgb | 0xD7000000, rgb | 0xFF000000,
+          rgb | 0xFF000000, rgb | 0xD7000000, rgb | 0x28000000, rgb },
+        new float[] { 0f, top * 0.25f, top * 0.75f, top,
+          1f - bottom, 1f - bottom * 0.75f, 1f - bottom * 0.25f, 1f },
+        Shader.TileMode.CLAMP
+      );
+    }
+    return new LinearGradient(
+      0f, Math.max(0f, height - 22f * pxPerDp), 0f, height,
+      new int[] { rgb | 0xFF000000, rgb | 0xD7000000, rgb | 0x80000000, rgb | 0x28000000, rgb },
+      null, Shader.TileMode.CLAMP
+    );
+  }
+
   private void updateTintPaint() {
     int defaultTint = isDark ? Color.argb(46, 20, 26, 34) : Color.argb(20, 255, 255, 255);
-    tintPaint.setColor(tintColor != null ? tintColor : defaultTint);
+    int tint = tintColor != null ? tintColor : defaultTint;
+    tintPaint.setColor(tint);
+    tintPaint.setShader(headerBackdrop != null && getHeight() > 0
+      ? headerGradient(getHeight(), dpToPx(1f), tint, headerBackdrop)
+      : null);
   }
 
   private void rebuildGradients(int w, int h) {
@@ -882,6 +993,7 @@ public class FrostedGlassView extends ReactViewGroup {
   }
 
   private boolean needsBackdrop() {
+    if (headerBackdrop != null) return blurRadiusDp > 0f;
     return blurRadiusDp > 0.25f || (
       Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && backdropRenderer != null &&
       ((BackdropBlurRenderer) backdropRenderer).refraction != null
@@ -942,6 +1054,14 @@ public class FrostedGlassView extends ReactViewGroup {
       return false;
     }
     return super.dispatchGenericPointerEvent(ev);
+  }
+
+  public void setHeaderBackdrop(@Nullable String mode) {
+    headerBackdrop = mode;
+    updateTintPaint();
+    hasSnapshot = false;
+    if (coordinator != null && !paused) coordinator.resetThrottle();
+    invalidate();
   }
 
   public void setBlurRadius(float dp) {
@@ -1038,6 +1158,7 @@ public class FrostedGlassView extends ReactViewGroup {
   protected void onSizeChanged(int w, int h, int oldw, int oldh) {
     super.onSizeChanged(w, h, oldw, oldh);
     rebuildClipPath(w, h);
+    if (headerBackdrop != null) updateTintPaint();
     rebuildGradients(w, h);
     invalidateOutline();
     if (w > 0 && h > 0 && !hasSnapshot && !paused && coordinator != null) {
@@ -1060,6 +1181,7 @@ public class FrostedGlassView extends ReactViewGroup {
     if (w <= 0 || h <= 0) return;
     if (clipPath.isEmpty()) rebuildClipPath(w, h);
 
+    boolean drewBlur = false;
     if (
       hasSnapshot &&
       Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
@@ -1068,6 +1190,14 @@ public class FrostedGlassView extends ReactViewGroup {
       canvas.isHardwareAccelerated()
     ) {
       ((BackdropBlurRenderer) backdropRenderer).draw(canvas, clipPath, w, h);
+      drewBlur = true;
+    }
+
+    if (headerBackdrop != null) {
+      // Android 12 以下或快照尚未就绪时仅保留较浓的渐隐主题色。
+      tintPaint.setAlpha(drewBlur ? 64 : "toolbar".equals(headerBackdrop) ? 244 : 196);
+      canvas.drawRect(boundsRect, tintPaint);
+      return;
     }
 
     float radius = resolveCornerRadiusPx(w, h);

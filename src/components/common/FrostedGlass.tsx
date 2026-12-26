@@ -14,7 +14,10 @@ import { useBgPic } from '@/store/common/hook'
 
 export const FrostedGlassPauseContext = createContext(false)
 
+type HeaderBackdropMode = Exclude<LX.AppSetting['theme.headerBackdrop'], 'none'>
+
 interface NativeFrostedGlassProps extends ViewProps {
+  headerBackdrop?: HeaderBackdropMode | 'toolbar'
   blurRadius?: number
   cornerRadius?: number
   borderWidth?: number
@@ -30,6 +33,26 @@ const NativeFrostedGlassView =
   Platform.OS === 'android' && UIManager.getViewManagerConfig?.('TYFrostedGlassView')
     ? requireNativeComponent<NativeFrostedGlassProps>('TYFrostedGlassView')
     : null
+
+export function HeaderBackdrop(props: { mode: HeaderBackdropMode; height: number } | { mode: 'toolbar'; blur: boolean }) {
+  const theme = useTheme()
+  const paused = useContext(FrostedGlassPauseContext)
+  if (!NativeFrostedGlassView) return null
+  return (
+    <NativeFrostedGlassView
+      pointerEvents="none"
+      headerBackdrop={props.mode}
+      cornerRadius={0}
+      borderWidth={0}
+      blurRadius={props.mode === 'toolbar' && !props.blur ? 0 : 9}
+      tintColor={theme['c-main-background']}
+      paused={paused}
+      style={props.mode === 'toolbar'
+        ? styles.toolbarBackdrop
+        : { position: 'absolute', top: 0, left: 0, right: 0, height: props.height, zIndex: 17 }}
+    />
+  )
+}
 
 export interface FrostedGlassProps extends ViewProps {
   blurRadius?: number
@@ -129,6 +152,8 @@ export default memo(
 )
 
 const styles = StyleSheet.create({
+  // 上沿与顶栏羽化区交叠，下沿只伸入下一行的间距，不盖住嵌套工具栏的文字。
+  toolbarBackdrop: { position: 'absolute', top: -14, bottom: -4, left: 0, right: 0, zIndex: -1 },
   base: {
     overflow: 'hidden',
   },
