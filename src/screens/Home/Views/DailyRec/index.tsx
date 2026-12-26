@@ -4,12 +4,13 @@ import { memo, useRef, useState, useCallback, useEffect } from 'react'
 import { TouchableOpacity, View, StyleSheet } from 'react-native'
 import Text from '@/components/common/Text'
 import { createStyle } from '@/utils/tools'
-import { useTheme } from '@/store/theme/hook'
+import { SvgIcon } from '@/components/common/SvgIcon'
+import { useCardSurface, useTheme } from '@/store/theme/hook'
 import PagerView, { type PagerViewOnPageSelectedEvent } from 'react-native-pager-view'
 import RecPlaylists from './RecPlaylists'
 import RecSongs from './RecSongs'
 import StylizedModal, { type StylizedSelection, loadStylizedSelection } from './StylizedModal'
-import { BorderWidths } from '@/theme'
+import { useI18n } from '@/lang'
 import SonglistDetail from '../../../SonglistDetail'
 import { type ListInfoItem } from '@/store/songlist/state'
 
@@ -27,53 +28,40 @@ const Tabs = ({
   onOpenModal: () => void
 }) => {
   const theme = useTheme()
+  const surface = useCardSurface()
+  const t = useI18n()
   return (
-    <View style={[styles.tabsContainer, { justifyContent: 'space-between', alignItems: 'center' }]}>
-      {activeTab === 'songs' ? (
-        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-          <TouchableOpacity
-            onPress={() => setIsStylized(false)}
-            style={[
-              { marginRight: 5, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 0, borderWidth: BorderWidths.normal },
-              !isStylized ? { borderColor: theme['c-primary-font'] } : { borderColor: 'transparent' }
-            ]}
-          >
-            <Text color={!isStylized ? theme['c-primary-font'] : theme['c-font']} size={13}>默认推荐</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            onPress={() => {
-              if (!isStylized) setIsStylized(true)
-              else onOpenModal()
-            }}
-            style={[
-              { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 0, borderWidth: BorderWidths.normal },
-              isStylized ? { borderColor: theme['c-primary-font'] } : { borderColor: 'transparent' }
-            ]}
-          >
-            <Text color={isStylized ? theme['c-primary-font'] : theme['c-font']} size={13}>
-              {isStylized ? '风格化推荐 ▾' : '风格化推荐'}
+    <View style={[styles.tabsContainer, { backgroundColor: surface }]}>
+      {(['songs', 'playlists'] as const).map(id => (
+        <TouchableOpacity
+          key={id}
+          accessibilityRole="tab"
+          accessibilityState={{ selected: activeTab === id }}
+          style={[styles.tab, activeTab === id && { backgroundColor: theme['c-primary-background-active'] }]}
+          onPress={() => onTabChange(id)}
+        >
+          <Text size={14} numberOfLines={1} adjustsFontSizeToFit
+            style={activeTab === id && styles.bold}
+            color={activeTab === id ? theme['c-primary-font'] : theme['c-font-label']}>
+            {id === 'songs' ? t('daily_tracks') : t('daily_lists')}
+          </Text>
+        </TouchableOpacity>
+      ))}
+      {activeTab === 'songs' && (
+        <View style={styles.actions}>
+          <TouchableOpacity style={styles.filter} onPress={onOpenModal}>
+            <SvgIcon name="sliders" size={16} color={theme['c-primary-font']} />
+            <Text size={12} numberOfLines={1} adjustsFontSizeToFit color={theme['c-primary-font']}>
+              {t('daily_filter')}
             </Text>
           </TouchableOpacity>
+          {isStylized && (
+            <TouchableOpacity accessibilityLabel={t('daily_reset')} style={styles.reset} onPress={() => setIsStylized(false)}>
+              <SvgIcon name="close-x" size={16} color={theme['c-font']} />
+            </TouchableOpacity>
+          )}
         </View>
-      ) : <View style={{ flex: 1 }} />}
-      <View style={{ flexDirection: 'row' }}>
-        <TouchableOpacity style={styles.tab} onPress={() => onTabChange('songs')}>
-          <Text
-            style={[styles.tabText, { borderBottomColor: activeTab === 'songs' ? theme['c-primary-font-active'] : 'transparent' }]}
-            color={activeTab === 'songs' ? theme['c-primary-font'] : theme['c-font']}
-          >
-            推荐歌曲
-          </Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={styles.tab} onPress={() => onTabChange('playlists')}>
-          <Text
-            style={[styles.tabText, { borderBottomColor: activeTab === 'playlists' ? theme['c-primary-font-active'] : 'transparent' }]}
-            color={activeTab === 'playlists' ? theme['c-primary-font'] : theme['c-font']}
-          >
-            推荐歌单
-          </Text>
-        </TouchableOpacity>
-      </View>
+      )}
     </View>
   )
 }
@@ -164,18 +152,12 @@ export default memo(() => {
 
 const styles = createStyle({
   tabsContainer: {
-    flexDirection: 'row',
-    justifyContent: 'flex-end',
-    paddingHorizontal: 15,
-    borderBottomWidth: BorderWidths.normal,
-    borderBottomColor: 'rgba(0,0,0,0.05)',
+    marginHorizontal: 14, marginBottom: 6, padding: 5, flexDirection: 'row',
+    alignItems: 'center', borderRadius: 18, gap: 4,
   },
-  tab: {
-    paddingVertical: 5,
-    paddingLeft: 15,
-  },
-  tabText: {
-    paddingBottom: 5,
-    borderBottomWidth: BorderWidths.normal3,
-  },
+  tab: { flexShrink: 1, paddingHorizontal: 10, paddingVertical: 9, borderRadius: 14 },
+  bold: { fontWeight: '700' },
+  actions: { marginLeft: 'auto', flexDirection: 'row', alignItems: 'center' },
+  filter: { flexDirection: 'row', alignItems: 'center', gap: 5, padding: 8 },
+  reset: { padding: 8 },
 })

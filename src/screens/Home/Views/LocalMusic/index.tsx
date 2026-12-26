@@ -10,7 +10,7 @@ import { SvgIcon } from '@/components/common/SvgIcon'
 import FileSelect, { type FileSelectType } from '@/components/common/FileSelect'
 import Button from '../Setting/components/Button'
 import { useSettingValue } from '@/store/setting/hook'
-import { useTheme } from '@/store/theme/hook'
+import { useCardSurface, useTheme } from '@/store/theme/hook'
 import downloadState from '@/store/download/state'
 import { updateSetting } from '@/core/common'
 import { normalizeLocalPath, parseLocalPaths, resolvePortableLocalPath, type LocalMusicEntry } from '@/core/localMusic'
@@ -44,6 +44,7 @@ const matchesLocalEntry = ({ musicInfo }: LocalMusicEntry, query: string) =>
 
 export default memo(() => {
   const theme = useTheme()
+  const surface = useCardSurface()
   const t = useI18n()
   // 跟随播放歌曲与歌单显示设置，切歌时更新当前行高亮。
   const playMusicInfo = usePlayMusicInfo()
@@ -347,21 +348,25 @@ export default memo(() => {
     <View {...toolbarProps}>
       {toolbarBackdrop}
       {bar}
-      <View style={[styles.modeBar, { borderBottomColor: theme['c-border-background'] }]}>
+      <View style={[styles.modeBar, { backgroundColor: surface }]}>
         {viewModes.map(mode => {
           const selected = viewMode === mode.id
           return (
             <TouchableOpacity
               key={mode.id}
               activeOpacity={0.75}
+              accessibilityRole="tab"
+              accessibilityState={{ selected }}
               style={[
                 styles.modeBtn,
-                selected ? { borderBottomColor: theme['c-primary-font'], borderBottomWidth: 2 } : null,
+                selected && { backgroundColor: theme['c-primary-background-active'] },
               ]}
               onPress={() => setViewMode(mode.id)}
             >
               <Text
                 size={13}
+                numberOfLines={1}
+                adjustsFontSizeToFit
                 color={selected ? theme['c-primary-font'] : theme['c-font-label']}
                 style={selected ? styles.modeActiveText : undefined}
               >
@@ -371,7 +376,7 @@ export default memo(() => {
           )
         })}
       </View>
-      {managePaths && <ScrollView style={styles.paths}>
+      {managePaths && <ScrollView style={[styles.paths, { backgroundColor: surface }]}>
         {paths.map(path => <View key={path} style={styles.pathRow}>
           <Text selectable size={12} style={styles.pathText}>{path === defaultPath ? '下载目录：' : ''}{path}</Text>
           {path !== defaultPath && <Button onPress={() => updateSetting({ 'localMusic.paths': JSON.stringify(extraPaths.filter(item => item !== path)) })}>移出扫描</Button>}
@@ -427,7 +432,7 @@ export default memo(() => {
             renderItem={({ item }) => (
               <TouchableOpacity
                 activeOpacity={0.75}
-                style={[styles.groupRow, { borderBottomColor: theme['c-border-background'] }]}
+                style={[styles.groupRow, { backgroundColor: surface }]}
                 onPress={() => {
                   if (query && !item.entries.some(matchesEntry)) close()
                   setGroupSelection({ key: item.key, searchText: text })
@@ -436,7 +441,7 @@ export default memo(() => {
                 {item.pic ? (
                   <Image url={item.pic} style={styles.groupCover} />
                 ) : (
-                  <View style={[styles.groupIconWrap, { backgroundColor: theme['c-button-background'] }]}>
+                  <View style={[styles.groupIconWrap, { backgroundColor: theme['c-primary-background-active'] }]}>
                     <SvgIcon
                       name={viewMode === 'folders' ? 'folder' : viewMode === 'artists' ? 'artist' : 'album-disc'}
                       size={20}
@@ -445,9 +450,9 @@ export default memo(() => {
                   </View>
                 )}
                 <View style={styles.groupInfo}>
-                  <Text size={15} numberOfLines={1}>{item.title}</Text>
+                  <Text size={15} style={styles.modeActiveText} numberOfLines={1}>{item.title}</Text>
                   <Text size={12} color={theme['c-font-label']} numberOfLines={1}>
-                    {item.subtitle ? `${item.count} 首 · ${item.subtitle}` : `${item.count} 首`}
+                    {t('track_total', { count: item.count })}{item.subtitle ? ` · ${item.subtitle}` : ''}
                   </Text>
                 </View>
                 <SvgIcon name="chevron-right" size={16} color={theme['c-font-label']} />
@@ -492,9 +497,9 @@ export default memo(() => {
           accessibilityLabel={t('local_shuffle_play')}
         >
           <FrostedGlass cornerRadius={18} style={styles.capsulePill}>
-            <SvgIcon name="shuffle" size={15} color={theme['c-font']} />
+            <SvgIcon name="shuffle" size={17} color={theme['c-primary-font']} />
             <Text size={12.5} style={styles.capsuleText}>
-              {displayedEntries.length}
+              {t('track_total', { count: displayedEntries.length })}
             </Text>
           </FrostedGlass>
         </TouchableOpacity>
@@ -603,18 +608,24 @@ const styles = createStyle({
     justifyContent: 'center',
     elevation: 4,
   },
-  modeBar: { flexDirection: 'row', paddingHorizontal: 14, borderBottomWidth: 1, gap: 18 },
-  modeBtn: { paddingVertical: 8, paddingHorizontal: 2 },
+  modeBar: {
+    flexDirection: 'row', marginHorizontal: 14, marginBottom: 4,
+    borderRadius: 17, padding: 4, gap: 3,
+  },
+  modeBtn: { flex: 1, alignItems: 'center', paddingVertical: 9, borderRadius: 13 },
   modeActiveText: { fontWeight: '600' },
   hint: { paddingHorizontal: 12, paddingVertical: 6 },
   errorBox: { paddingHorizontal: 12, paddingVertical: 6, gap: 6 },
   errorActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  paths: { maxHeight: 220, paddingHorizontal: 12 },
+  paths: { maxHeight: 220, marginHorizontal: 14, borderRadius: 16, paddingHorizontal: 12 },
   pathRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 8 },
   pathText: { flex: 1, marginRight: 8 },
-  groupRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, paddingVertical: 11, borderBottomWidth: 1, gap: 12 },
-  groupCover: { width: 44, height: 44, borderRadius: 8 },
-  groupIconWrap: { width: 44, height: 44, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
+  groupRow: {
+    flexDirection: 'row', alignItems: 'center', marginHorizontal: 14, marginVertical: 4,
+    padding: 11, borderRadius: 18, gap: 12,
+  },
+  groupCover: { width: 50, height: 50, borderRadius: 14 },
+  groupIconWrap: { width: 50, height: 50, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   groupInfo: { flex: 1, gap: 3 },
   groupHeader: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingVertical: 10, borderBottomWidth: 1, gap: 6 },
   groupHeaderTitle: { flex: 1, fontWeight: '600' },

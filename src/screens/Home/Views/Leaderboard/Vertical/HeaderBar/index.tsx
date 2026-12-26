@@ -7,10 +7,9 @@ import { View } from 'react-native'
 import { createStyle } from '@/utils/tools'
 // import { BorderWidths } from '@/theme'
 import SourceSelector, { type SourceSelectorType } from './SourceSelector'
-import { useTheme } from '@/store/theme/hook'
+import { useCardSurface, useTheme } from '@/store/theme/hook'
 // import { BorderWidths } from '@/theme'
 import ActiveListName, { type ActiveListNameType } from './ActiveListName'
-import { BorderWidths } from '@/theme'
 
 export interface HeaderBarProps {
   onShowBound: () => void
@@ -25,6 +24,7 @@ export default forwardRef<HeaderBarType, HeaderBarProps>(({ onShowBound, onSourc
   const activeListNameRef = useRef<ActiveListNameType>(null)
   const sourceSelectorRef = useRef<SourceSelectorType>(null)
   const theme = useTheme()
+  const surface = useCardSurface()
 
   useImperativeHandle(
     ref,
@@ -38,9 +38,13 @@ export default forwardRef<HeaderBarType, HeaderBarProps>(({ onShowBound, onSourc
   )
 
   return (
-    <View style={{ ...styles.currentList, borderBottomColor: theme['c-border-background'] }}>
-      <SourceSelector ref={sourceSelectorRef} onSourceChange={onSourceChange} />
+    <View style={[styles.currentList, { backgroundColor: surface }]}>
       <ActiveListName ref={activeListNameRef} onShowBound={onShowBound} />
+      <SourceSelector
+        ref={sourceSelectorRef}
+        style={{ backgroundColor: theme['c-primary-background'], borderRadius: 14 }}
+        onSourceChange={onSourceChange}
+      />
     </View>
   )
 })
@@ -48,12 +52,12 @@ export default forwardRef<HeaderBarType, HeaderBarProps>(({ onShowBound, onSourc
 const styles = createStyle({
   currentList: {
     flexDirection: 'row',
-    height: 38,
+    minHeight: 60,
+    padding: 10,
+    marginHorizontal: 14,
+    marginBottom: 4,
+    borderRadius: 20,
+    gap: 10,
     zIndex: 2,
-    // paddingRight: 10,
-    borderBottomWidth: BorderWidths.normal,
-  },
-  selector: {
-    width: 86,
   },
 })

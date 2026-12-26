@@ -1,7 +1,9 @@
 import { memo, useState, useEffect } from 'react'
 import { View, ScrollView, TouchableOpacity, Modal } from 'react-native'
 import Text from '@/components/common/Text'
-import { useTheme } from '@/store/theme/hook'
+import { useI18n } from '@/lang'
+import { SvgIcon } from '@/components/common/SvgIcon'
+import { useCardSurface, useTheme } from '@/store/theme/hook'
 import { createStyle, toast } from '@/utils/tools'
 import { getData, saveData } from '@/plugins/storage'
 
@@ -64,6 +66,8 @@ interface StylizedModalProps {
 
 export default memo(({ visible, onClose, onConfirm }: StylizedModalProps) => {
   const theme = useTheme()
+  const surface = useCardSurface()
+  const t = useI18n()
   const [selectedCategoryName, setSelectedCategoryName] = useState<keyof typeof CATEGORIES>('曲风')
   const [selectedTags, setSelectedTags] = useState<number[]>([])
 
@@ -93,7 +97,7 @@ export default memo(({ visible, onClose, onConfirm }: StylizedModalProps) => {
 
   const handleSelectTag = (tagId: number) => {
     const isEmotion = selectedCategoryName === '情感'
-    
+
     if (selectedTags.includes(tagId)) {
       setSelectedTags(prev => prev.filter(id => id !== tagId))
     } else {
@@ -101,7 +105,7 @@ export default memo(({ visible, onClose, onConfirm }: StylizedModalProps) => {
         setSelectedTags([tagId])
       } else {
         if (selectedTags.length >= 5) {
-          toast('最多只能选择5个标签')
+          toast(t('daily_limit', { count: 5 }))
           return
         }
         setSelectedTags(prev => [...prev, tagId])
@@ -111,7 +115,7 @@ export default memo(({ visible, onClose, onConfirm }: StylizedModalProps) => {
 
   const handleConfirm = () => {
     if (selectedTags.length === 0) {
-      toast('请至少选择一个标签')
+      toast(t('daily_required'))
       return
     }
     const cat = CATEGORIES[selectedCategoryName]
@@ -131,14 +135,14 @@ export default memo(({ visible, onClose, onConfirm }: StylizedModalProps) => {
       onRequestClose={onClose}
     >
       <TouchableOpacity activeOpacity={1} onPress={onClose} style={[styles.overlay, { backgroundColor: 'rgba(0,0,0,0.6)' }]}>
-        <TouchableOpacity activeOpacity={1} style={[styles.container, { backgroundColor: theme['c-content-background'] }]}>
+        <TouchableOpacity activeOpacity={1} style={[styles.container, { backgroundColor: surface }]}>
           <View style={[styles.header, { borderBottomColor: theme['c-border-background'] }]}>
-            <Text size={18} style={{ fontWeight: 'bold', color: theme['c-font'] }}>选择风格标签</Text>
+            <Text size={18} style={{ fontWeight: 'bold', color: theme['c-font'] }}>{t('daily_filter')}</Text>
             <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
-              <Text size={16} color={theme['c-font-label']}>✕</Text>
+              <SvgIcon name="close-x" size={20} color={theme['c-font-label']} />
             </TouchableOpacity>
           </View>
-          
+
           <View style={styles.content}>
             {/* 左侧分类 */}
             <View style={[styles.categoryList, { borderRightColor: theme['c-border-background'] }]}>
@@ -149,13 +153,12 @@ export default memo(({ visible, onClose, onConfirm }: StylizedModalProps) => {
               >
                 {Object.keys(CATEGORIES).map(name => {
                   const isSelected = selectedCategoryName === name
-                  const isThemeSupported = Object.keys(theme).includes('c-button-background');
                   return (
                     <TouchableOpacity
                       key={name}
                       style={[
                         styles.categoryItem,
-                        isSelected && { backgroundColor: isThemeSupported ? theme['c-button-background'] : 'rgba(0,0,0,0.1)' }
+                        isSelected && { backgroundColor: theme['c-primary-background-active'] }
                       ]}
                       onPress={() => handleSelectCategory(name as keyof typeof CATEGORIES)}
                     >
@@ -171,23 +174,22 @@ export default memo(({ visible, onClose, onConfirm }: StylizedModalProps) => {
                 })}
               </ScrollView>
             </View>
-            
+
             {/* 右侧标签 */}
             <ScrollView style={styles.tagList} contentContainerStyle={styles.tagListContent}>
               <Text size={12} color={theme['c-font-label']} style={{ marginBottom: 10 }}>
-                {selectedCategoryName === '情感' ? '最多可选择 1 个标签' : '最多可选择 5 个标签'}
+                {t('daily_limit', { count: selectedCategoryName === '情感' ? 1 : 5 })}
               </Text>
               <View style={styles.tagsContainer}>
                 {Object.entries(currentTags).map(([tagName, tagId]) => {
                   const isSelected = selectedTags.includes(tagId as number)
-                  const isThemeSupported = Object.keys(theme).includes('c-button-background');
                   return (
                     <TouchableOpacity
                       key={tagId.toString()}
                       style={[
                         styles.tagItem,
-                        { borderColor: Object.keys(theme).includes('c-border-background') ? theme['c-border-background'] : '#ddd' },
-                        isSelected && { borderColor: theme['c-button-background'], backgroundColor: isThemeSupported ? theme['c-button-background'] : 'rgba(0,0,0,0.1)' }
+                        { borderColor: theme['c-border-background'] },
+                        isSelected && { borderColor: theme['c-primary-font'], backgroundColor: theme['c-primary-background-active'] }
                       ]}
                       onPress={() => handleSelectTag(tagId as number)}
                     >
@@ -203,19 +205,19 @@ export default memo(({ visible, onClose, onConfirm }: StylizedModalProps) => {
               </View>
             </ScrollView>
           </View>
-          
+
           <View style={[styles.footer, { borderTopColor: theme['c-border-background'] }]}>
             <TouchableOpacity style={styles.btn} onPress={onClose}>
-              <Text color={theme['c-font-label']}>取消</Text>
+              <Text color={theme['c-font-label']}>{t('cancel')}</Text>
             </TouchableOpacity>
-            <TouchableOpacity 
+            <TouchableOpacity
               style={[
-                styles.btn, 
-                { backgroundColor: Object.keys(theme).includes('c-button-background') ? theme['c-button-background'] : '#f0f0f0' }
-              ]} 
+                styles.btn,
+                { backgroundColor: theme['c-primary-font'] }
+              ]}
               onPress={handleConfirm}
             >
-              <Text color={theme['c-button-font']}>确定</Text>
+              <Text color={theme['c-content-background']}>{t('confirm')}</Text>
             </TouchableOpacity>
           </View>
         </TouchableOpacity>
@@ -233,7 +235,7 @@ const styles = createStyle({
   container: {
     width: '90%',
     height: '70%',
-    borderRadius: 8,
+    borderRadius: 24,
     overflow: 'hidden',
     elevation: 5,
   },
@@ -262,7 +264,9 @@ const styles = createStyle({
     paddingVertical: 4,
   },
   categoryItem: {
-    padding: 15,
+    padding: 12,
+    marginHorizontal: 6,
+    borderRadius: 14,
     alignItems: 'center',
   },
   tagList: {
@@ -293,7 +297,7 @@ const styles = createStyle({
   btn: {
     paddingHorizontal: 20,
     paddingVertical: 8,
-    borderRadius: 4,
+    borderRadius: 18,
     marginLeft: 10,
   },
 })

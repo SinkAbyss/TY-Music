@@ -4,7 +4,7 @@ import { useTheme } from '@/store/theme/hook'
 import Button, { type BtnType } from '@/components/common/Button'
 import { createStyle } from '@/utils/tools'
 import { type BoardItem } from '@/store/leaderboard/state'
-import { Icon } from '@/components/common/Icon'
+import { SvgIcon } from '@/components/common/SvgIcon'
 
 // index={index}
 // longPressIndex={longPressIndex}
@@ -57,7 +57,7 @@ export default ({
       ref={buttonRef}
       style={{
         ...styles.button,
-        backgroundColor: index == longPressIndex ? theme['c-button-background-active'] : undefined,
+        backgroundColor: active || index == longPressIndex ? theme['c-button-background-active'] : undefined,
       }}
       key={item.id}
       onLongPress={setPosition}
@@ -66,10 +66,9 @@ export default ({
       }}
     >
       {active ? (
-        <Icon
-          style={styles.listActiveIcon}
-          name="chevron-right"
-          size={12}
+        <SvgIcon
+          name="rank-bars"
+          size={17}
           color={theme['c-primary-font']}
         />
       ) : null}
@@ -88,18 +87,14 @@ export default ({
 
 const styles = createStyle({
   button: {
-    paddingLeft: 5,
+    marginHorizontal: 10,
+    paddingLeft: 12,
+    borderRadius: 14,
     paddingRight: 10,
     paddingTop: 10,
     paddingBottom: 10,
     flexDirection: 'row',
     alignItems: 'center',
-  },
-  listActiveIcon: {
-    // width: 18,
-    marginLeft: 3,
-    // paddingRight: 5,
-    textAlign: 'center',
   },
   listName: {
     height: '100%',

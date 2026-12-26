@@ -1,14 +1,13 @@
 import { memo, useState } from 'react'
-import {View, TouchableOpacity, Animated} from 'react-native'
+import {View, TouchableOpacity} from 'react-native'
 import Image from '@/components/common/Image'
 import Text from '@/components/common/Text'
-import Button from '@/components/common/Button'
-import { useTheme } from '@/store/theme/hook'
+import { useI18n } from '@/lang'
+import { useCardSurface, useTheme } from '@/store/theme/hook'
 import {createStyle, toast} from '@/utils/tools'
 import { navigations } from '@/navigation'
 import commonState from '@/store/common/state'
-import { Icon } from '@/components/common/Icon'
-import event = Animated.event;
+import { SvgIcon } from '@/components/common/SvgIcon'
 import wyApi from '@/utils/musicSdk/wy/user'
 import { useIsWyArtistFollowed } from '@/store/user/hook'
 import { addWyFollowedArtist, removeWyFollowedArtist } from '@/store/user/action'
@@ -16,6 +15,8 @@ import {FollowedArtistInfo} from "@/store/user/state.ts";
 
 export default memo(({ artist, showFollowButton = false }: { artist: any, showFollowButton?: boolean }) => {
   const theme = useTheme()
+  const surface = useCardSurface()
+  const t = useI18n()
   const isFollowed = useIsWyArtistFollowed(artist.id)
 
   const handleFollow = (event) => {
@@ -47,41 +48,42 @@ export default memo(({ artist, showFollowButton = false }: { artist: any, showFo
   const alias = artist.alias && artist.alias.length ? ` ${artist.alias[0]}` : ''
 
   return (
-    <TouchableOpacity style={styles.container} onPress={handlePress}>
+    <TouchableOpacity style={[styles.container, { backgroundColor: surface }]} onPress={handlePress}>
       <Image url={artist.picUrl || artist.img1v1Url} style={styles.avatar} />
       <View style={styles.info}>
-        <Text size={16} numberOfLines={1}>
+        <Text size={15} style={{ fontWeight: '600' }} numberOfLines={1}>
           {artist.name}
           {alias ? <Text size={12} color={theme['c-font-label']}>{alias}</Text> : null}
         </Text>
-        <Text size={12} color={theme['c-font-label']}>专辑: {artist.albumSize}</Text>
+        <Text size={12} color={theme['c-font-label']}>{t('artist_albums', { count: artist.albumSize })}</Text>
       </View>
-      {showFollowButton && (
+      {showFollowButton ? (
         <TouchableOpacity style={styles.followButton} onPress={handleFollow}>
-          <Icon name={isFollowed ? 'love-filled' : 'love'} color={isFollowed ? theme['c-liked'] : theme['c-font-label']} size={20} />
+          <SvgIcon name={isFollowed ? 'heart-filled' : 'heart-outline'} color={isFollowed ? theme['c-liked'] : theme['c-font-label']} size={20} />
         </TouchableOpacity>
-      )}
+      ) : <SvgIcon name="chevron-right" size={17} color={theme['c-font-label']} />}
     </TouchableOpacity>
   )
 })
 
 const styles = createStyle({
   container: {
-    height: 100,
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 15,
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(0,0,0,0.05)',
+    padding: 11,
+    marginHorizontal: 14,
+    marginVertical: 4,
+    borderRadius: 18,
+    gap: 12,
   },
   avatar: {
-    width: 70,
-    height: 70,
+    width: 56,
+    height: 56,
     borderRadius: 50,
   },
   info: {
     flex: 1,
-    marginLeft: 15,
+    gap: 4,
   },
   followButton: {
     paddingHorizontal: 15,

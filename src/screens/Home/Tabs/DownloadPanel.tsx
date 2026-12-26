@@ -3,28 +3,26 @@ import { useMiniPlayerInset } from '@/screens/Home/Vertical/homeOverlayBridge'
 import { useHomeBack } from '@/screens/Home/HomeInteractionContext'
 import { memo, useCallback, useEffect, useMemo, useState } from 'react'
 import { FlatList, ScrollView, TouchableOpacity, View } from 'react-native'
+import { SvgIcon } from '@/components/common/SvgIcon'
+import { useI18n } from '@/lang'
 import ListItem from '@/screens/DownloadManager/ListItem'
 import { isFailedTask, matchesTaskFilter, type TaskFilter } from '@/screens/DownloadManager/taskFilters'
 import { useDownloadTasks } from '@/store/download/hook'
 import { removeTask, retryTasks as retryDownloadTasks } from '@/core/download'
-import { useTheme } from '@/store/theme/hook'
+import { useCardSurface, useTheme } from '@/store/theme/hook'
 import Text from '@/components/common/Text'
 import Button from '@/screens/Home/Views/Setting/components/Button'
 import { confirmDialog, createStyle, toast } from '@/utils/tools'
 
-const filters: Array<{ id: TaskFilter; label: string }> = [
-  { id: 'all', label: '全部' },
-  { id: 'downloading', label: '下载中' },
-  { id: 'pending', label: '待处理' },
-  { id: 'error', label: '失败' },
-  { id: 'completed', label: '已完成' },
-]
+const filters = ['all', 'downloading', 'pending', 'error', 'completed'] as const
 
 export default memo(() => {
   const { toolbarProps, toolbarBackdrop, contentInset } = useHomeToolbar()
   const paddingBottom = useMiniPlayerInset()
+  const t = useI18n()
   const tasks = useDownloadTasks()
   const theme = useTheme()
+  const surface = useCardSurface()
 
   const [filter, setFilter] = useState<TaskFilter>('all')
   const [selected, setSelected] = useState<Set<string>>(new Set())
@@ -66,9 +64,9 @@ export default memo(() => {
     setSelected(new Set())
     try {
       const count = await retryDownloadTasks(retryable.map(task => task.id))
-      toast(`已提交 ${count} 个任务重试`)
+      toast(t('dl_retry_sent', { count }))
     } catch (error) {
-      toast(error instanceof Error ? error.message : '批量重试失败')
+      toast(error instanceof Error ? error.message : t('dl_retry_failed'))
     } finally {
       setRetrying(false)
     }
@@ -79,7 +77,7 @@ export default memo(() => {
     if (
       !ids.length
       || !(await confirmDialog({
-        message: `移除所选 ${ids.length} 个任务？未完成的临时文件会清理，已完成的音乐文件保留。`,
+        message: t('dl_confirm_remove', { count: ids.length }),
       }))
     ) {
       return
@@ -99,42 +97,42 @@ export default memo(() => {
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
-          style={styles.filterScroll}
+          style={[styles.filterScroll, { backgroundColor: surface }]}
           contentContainerStyle={styles.filters}
         >
           {filters.map(item => (
             <TouchableOpacity
-              key={item.id}
+              key={item}
               accessibilityRole="tab"
-              accessibilityState={{ selected: filter === item.id }}
+              accessibilityState={{ selected: filter === item }}
               style={{
                 ...styles.filter,
                 backgroundColor:
-                  filter === item.id
+                  filter === item
                     ? theme['c-primary-background-active']
-                    : theme['c-button-background'],
+                    : 'transparent',
               }}
               onPress={() => {
-                setFilter(item.id)
+                setFilter(item)
                 setSelected(new Set())
               }}
             >
               <Text
-                size={12}
+                size={13}
                 numberOfLines={1}
-                color={filter === item.id ? theme['c-primary-font'] : theme['c-button-font']}
+                color={filter === item ? theme['c-primary-font'] : theme['c-font-label']}
               >
-                {item.label} {tasks.filter(task => matchesTaskFilter(task, item.id)).length}
+                {t(`dl_${item}`)} {tasks.filter(task => matchesTaskFilter(task, item)).length}
               </Text>
             </TouchableOpacity>
           ))}
         </ScrollView>
 
         {selecting || failedTasks.length > 0 ? (
-          <View style={styles.toolbar}>
+          <View style={[styles.toolbar, { backgroundColor: surface }]}>
             {selecting ? (
               <>
-                <Text size={13}>已选 {selectedTasks.length}</Text>
+                <Text size={13}>{t('dl_selected', { count: selectedTasks.length })}</Text>
                 <Button
                   onPress={() =>
                     setSelected(
@@ -144,7 +142,7 @@ export default memo(() => {
                     )
                   }
                 >
-                  全选/取消
+                  {t('dl_select')}
                 </Button>
                 <Button
                   disabled={
@@ -157,7 +155,7 @@ export default memo(() => {
                     void retryTasks(selectedTasks)
                   }}
                 >
-                  重试/继续
+                  {t('dl_retry')}
                 </Button>
                 <Button
                   disabled={!selectedTasks.length}
@@ -165,7 +163,7 @@ export default memo(() => {
                     void removeSelected()
                   }}
                 >
-                  移除任务
+                  {t('dl_remove')}
                 </Button>
               </>
             ) : (
@@ -175,7 +173,7 @@ export default memo(() => {
                   void retryTasks(failedTasks)
                 }}
               >
-                {retrying ? '正在提交重试…' : `一键重试失败 (${failedTasks.length})`}
+                {retrying ? t('dl_retrying') : t('dl_retry_all', { count: failedTasks.length })}
               </Button>
             )}
           </View>
@@ -187,18 +185,21 @@ export default memo(() => {
         data={visibleTasks}
         keyExtractor={item => item.id}
         renderItem={({ item }) => (
-          <ListItem
-            task={item}
-            onRemove={handleRemove}
-            selecting={selecting}
-            selected={selected.has(item.id)}
-            onSelect={toggleSelection}
-          />
+          <View style={[styles.task, { backgroundColor: surface }]}>
+            <ListItem
+              task={item}
+              onRemove={handleRemove}
+              selecting={selecting}
+              selected={selected.has(item.id)}
+              onSelect={toggleSelection}
+            />
+          </View>
         )}
         ListEmptyComponent={
-          <View style={styles.emptyWrap}>
+          <View style={[styles.emptyWrap, { backgroundColor: surface }]}>
+            <SvgIcon name="download-tray" size={34} color={theme['c-primary-font']} />
             <Text size={14} color={theme['c-font-label']}>
-              暂无下载任务
+              {t('dl_empty')}
             </Text>
           </View>
         }
@@ -211,20 +212,23 @@ const styles = createStyle({
   container: {
     flex: 1,
   },
+  task: { overflow: 'hidden', marginHorizontal: 14, marginVertical: 4, borderRadius: 18 },
   filterScroll: {
+    marginHorizontal: 14,
+    marginBottom: 6,
+    borderRadius: 18,
     flexGrow: 0,
     flexShrink: 0,
   },
   filters: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 14,
-    paddingVertical: 6,
-    gap: 8,
+    padding: 5,
+    gap: 4,
   },
   filter: {
     paddingHorizontal: 12,
-    paddingVertical: 5,
+    paddingVertical: 9,
     borderRadius: 14,
   },
   toolbar: {
@@ -236,6 +240,9 @@ const styles = createStyle({
     paddingVertical: 6,
   },
   emptyWrap: {
+    margin: 14,
+    borderRadius: 20,
+    gap: 12,
     paddingVertical: 48,
     alignItems: 'center',
     justifyContent: 'center',

@@ -35,7 +35,7 @@ export const PRIMARY_TABS: readonly PrimaryTabConfig[] = [
     labelKey: 'tab_netease',
     icon: 'svg:tab-netease',
     defaultNavId: 'nav_my_playlist',
-    navIds: ['nav_my_playlist', 'nav_liked_songs', 'nav_followed_artists', 'nav_subscribed_albums'],
+    navIds: ['nav_my_playlist', 'nav_followed_artists', 'nav_subscribed_albums'],
   },
   {
     id: 'library',
@@ -70,7 +70,7 @@ export const DRAWER_CATEGORIES: readonly DrawerCategoryConfig[] = [
     icon: 'tab-netease',
     accentColor: '#E54D42',
     defaultNavId: 'nav_my_playlist',
-    navIds: ['nav_my_playlist', 'nav_liked_songs', 'nav_followed_artists', 'nav_subscribed_albums'],
+    navIds: ['nav_my_playlist', 'nav_followed_artists', 'nav_subscribed_albums'],
   },
   {
     id: 'library',
@@ -101,11 +101,18 @@ export const DRAWER_CATEGORIES: readonly DrawerCategoryConfig[] = [
   },
 ] as const
 
+const MINE_OVERLAY_IDS = new Set<NAV_ID_Type>([
+  'nav_listening_rank',
+  'nav_play_history',
+  'nav_month',
+  'nav_year',
+  'nav_today',
+])
+
 export const OVERLAY_NAV_IDS = new Set<NAV_ID_Type>([
   'nav_search',
   'nav_setting',
-  'nav_listening_rank',
-  'nav_play_history',
+  ...MINE_OVERLAY_IDS,
 ])
 
 export const HEADER_BACK_NAV_IDS = new Set<NAV_ID_Type>([
@@ -117,13 +124,7 @@ export const HEADER_BACK_NAV_IDS = new Set<NAV_ID_Type>([
   'nav_love',
   'nav_download',
   'nav_search',
-  'nav_listening_rank',
-  'nav_play_history',
-])
-
-const MINE_OVERLAY_IDS = new Set<NAV_ID_Type>([
-  'nav_listening_rank',
-  'nav_play_history',
+  ...MINE_OVERLAY_IDS,
 ])
 
 const NAV_TO_TAB = new Map<NAV_ID_Type, PrimaryTabId>()
@@ -144,6 +145,10 @@ for (const cat of DRAWER_CATEGORIES) {
     NAV_TO_DRAWER.set(navId, cat.id)
   }
 }
+
+// 红心歌单是「我的歌单」的详情页，保留旧路由和上次启动位置。
+NAV_TO_TAB.set('nav_liked_songs', 'netease')
+NAV_TO_DRAWER.set('nav_liked_songs', 'netease')
 
 export function isOverlayNavId(id: NAV_ID_Type): boolean {
   return OVERLAY_NAV_IDS.has(id)

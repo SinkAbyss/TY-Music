@@ -7,15 +7,10 @@ import ListItem from './ListItem'
 import { type ListInfoItem } from '@/store/songlist/state'
 import { useTheme } from '@/store/theme/hook'
 import { useI18n } from '@/lang'
-import { scaleSizeW } from '@/utils/pixelRatio'
 import { createStyle } from '@/utils/tools'
 import Text from '@/components/common/Text'
 
 type FlatListType = FlatListProps<ListInfoItem>
-
-// const MAX_WIDTH = scaleSizeW(110)
-const MIN_WIDTH = scaleSizeW(110)
-const GAP = scaleSizeW(20)
 
 export interface ListProps {
   onRefresh: () => void
@@ -36,7 +31,6 @@ export default forwardRef<ListType, ListProps>(({ onRefresh, onLoadMore, onOpenD
   const [currentList, setList] = useState<ListInfoItem[]>([])
   const [showSource, setShowSource] = useState(false)
   const [status, setStatus] = useState<Status>('idle')
-  const [width, setWidth] = useState(0)
   const theme = useTheme()
   // console.log('render songlist')
 
@@ -60,7 +54,6 @@ export default forwardRef<ListType, ListProps>(({ onRefresh, onLoadMore, onOpenD
     <ListItem
       item={item}
       index={index}
-      width={rowInfo.width}
       showSource={showSource}
       onPress={onOpenDetail}
     />
@@ -106,85 +99,30 @@ export default forwardRef<ListType, ListProps>(({ onRefresh, onLoadMore, onOpenD
     )
   }, [onLoadMore, status])
 
-  // const itemWidth = useMemo(() => {
-  //   let itemWidth = Math.max(Math.trunc(width * 0.125), MAX_WIDTH)
-  //   // if (itemWidth < )
-  // }, [width])
-  // const computedItemWidth = useMemo(() => {
-  //   let w = width - GAP
-  //   let n = width / (MIN_WIDTH + GAP)
-  //   if (n > 10) n = 10
-  //   return Math.floor(w / n)
-  // }, [width])
-  // console.log(Math.trunc(width * 0.125), itemWidth)
-  // console.log(itemWidth, MIN_WIDTH, GAP, width)
-  const rowInfo = useMemo(() => {
-    let w = width - GAP
-    let n = width / (MIN_WIDTH + GAP)
-    if (n > 10) n = 10
-    let computedItemWidth = Math.floor(w / n)
-    const num = Math.max(Math.floor(width / computedItemWidth), 2)
-    return {
-      num,
-      width: (width - GAP) / num,
-    }
-  }, [width])
-  // console.log(rowNum)
-  const list = useMemo(() => {
-    const list = [...currentList]
-    let whiteItemNum = list.length % rowInfo.num
-    if (whiteItemNum > 0) whiteItemNum = rowInfo.num - whiteItemNum
-    for (let i = 0; i < whiteItemNum; i++) {
-      list.push({
-        id: `white__${i}`,
-        play_count: '',
-        author: '',
-        name: '',
-        img: '',
-        desc: '',
-        // @ts-expect-error
-        source: '',
-      })
-    }
-    return list
-  }, [currentList, rowInfo])
-  // console.log(listInfo.list.map((item) => item.id))
-
   return (
-    <View
-      style={styles.container}
-      onLayout={event => {
-        // LazyPane 隐藏时保留上一次有效宽度，避免网格卸载。
-        const { width } = event.nativeEvent.layout
-        if (width > 0) setWidth(width)
-      }}
-    >
-      {width == 0 ? null : (
-        <FlatList
-          contentContainerStyle={{ paddingTop, paddingBottom }}
-          key={String(rowInfo.num)}
-          ref={flatListRef}
-          style={styles.list}
-          columnWrapperStyle={{ justifyContent: 'space-evenly' }}
-          numColumns={rowInfo.num}
-          data={list}
-          maxToRenderPerBatch={4}
-          onScrollBeginDrag={Keyboard.dismiss}
-          // updateCellsBatchingPeriod={80}
-          windowSize={8}
-          removeClippedSubviews={true}
-          // initialNumToRender={12}
-          renderItem={renderItem}
-          keyExtractor={getkey}
-          // getItemLayout={getItemLayout}
-          // onRefresh={onRefresh}
-          // refreshing={refreshing}
-          onEndReachedThreshold={0.6}
-          onEndReached={handleLoadMore}
-          refreshControl={refreshControl}
-          ListFooterComponent={footerComponent}
-        />
-      )}
+    <View style={styles.container}>
+      <FlatList
+        contentContainerStyle={{ paddingTop, paddingBottom, paddingHorizontal: 9 }}
+        ref={flatListRef}
+        style={styles.list}
+        numColumns={3}
+        data={currentList}
+        maxToRenderPerBatch={4}
+        onScrollBeginDrag={Keyboard.dismiss}
+        // updateCellsBatchingPeriod={80}
+        windowSize={8}
+        removeClippedSubviews={true}
+        // initialNumToRender={12}
+        renderItem={renderItem}
+        keyExtractor={getkey}
+        // getItemLayout={getItemLayout}
+        // onRefresh={onRefresh}
+        // refreshing={refreshing}
+        onEndReachedThreshold={0.6}
+        onEndReached={handleLoadMore}
+        refreshControl={refreshControl}
+        ListFooterComponent={footerComponent}
+      />
     </View>
   )
 })
@@ -213,8 +151,6 @@ const styles = createStyle({
   },
   list: {
     flex: 1,
-    paddingLeft: 10,
-    paddingRight: 10,
   },
   footer: {
     textAlign: 'center',

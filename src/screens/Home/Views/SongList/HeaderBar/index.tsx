@@ -9,7 +9,7 @@ import { createStyle } from '@/utils/tools'
 // import { BorderWidths } from '@/theme'
 import SourceSelector, { type SourceSelectorType, type SourceSelectorProps } from './SourceSelector'
 import {ListInfoItem, type Source} from '@/store/songlist/state'
-// import { useTheme } from '@/store/theme/hook'
+import { useCardSurface, useTheme } from '@/store/theme/hook'
 import Tag, { type TagType, type TagProps } from './Tag'
 import OpenList, { type OpenListType } from './OpenList'
 // import { BorderWidths } from '@/theme'
@@ -31,7 +31,8 @@ export default forwardRef<HeaderBarType, HeaderBarProps>(
     const tagRef = useRef<TagType>(null)
     const openListRef = useRef<OpenListType>(null)
     const sourceSelectorRef = useRef<SourceSelectorType>(null)
-    // const theme = useTheme()
+    const theme = useTheme()
+    const surface = useCardSurface()
 
     useImperativeHandle(
       ref,
@@ -47,11 +48,15 @@ export default forwardRef<HeaderBarType, HeaderBarProps>(
     )
 
     return (
-      <View style={styles.searchBar}>
+      <View style={[styles.searchBar, { backgroundColor: surface }]}>
         <SortTab ref={sortTabRef} onSortChange={onSortChange} />
         <Tag ref={tagRef} onTagChange={onTagChange} />
         <OpenList ref={openListRef} onOpenDetail={onOpenDetail} />
-        <SourceSelector ref={sourceSelectorRef} onSourceChange={onSourceChange} />
+        <SourceSelector
+          style={{ backgroundColor: theme['c-primary-background'], borderRadius: 14, maxWidth: '44%', minWidth: 74 }}
+          ref={sourceSelectorRef}
+          onSourceChange={onSourceChange}
+        />
       </View>
     )
   }
@@ -60,12 +65,11 @@ export default forwardRef<HeaderBarType, HeaderBarProps>(
 const styles = createStyle({
   searchBar: {
     flexDirection: 'row',
-    height: 38,
+    height: 48,
+    padding: 5,
+    marginHorizontal: 14,
+    marginBottom: 5,
+    borderRadius: 18,
     zIndex: 2,
-    // paddingRight: 10,
-    // borderBottomWidth: BorderWidths.normal,
-  },
-  selector: {
-    width: 86,
   },
 })

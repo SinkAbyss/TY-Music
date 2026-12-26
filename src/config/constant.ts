@@ -127,7 +127,7 @@ export const NAV_MENUS = [
   { id: 'nav_setting', icon: 'setting' },
 ] as const
 
-export type NAV_ID_Type = (typeof NAV_MENUS)[number]['id']
+export type NAV_ID_Type = (typeof NAV_MENUS)[number]['id'] | 'nav_month' | 'nav_year' | 'nav_today'
 
 export const LXM_FILE_EXT_RXP = ['json', 'lxmc', 'bin']
 export const USER_API_SOURCE_FILE_EXT_RXP = ['js']

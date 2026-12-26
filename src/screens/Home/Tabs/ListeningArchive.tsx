@@ -11,13 +11,12 @@ import {
   subscribeListeningArchive,
 } from '@/core/player/listeningLog'
 import { useI18n } from '@/lang'
-import { useTheme } from '@/store/theme/hook'
+import { useCardSurface, useTheme } from '@/store/theme/hook'
 import { dateFormat } from '@/utils/common'
 import { createStyle } from '@/utils/tools'
 import { HomeLeafContext } from '../HomeInteractionContext'
-import ListeningMemories, { durationText, ListeningRow, ListeningStats } from './ListeningMemories'
+import { MemoryLinks, durationText, ListeningRow, ListeningStats } from './ListeningMemories'
 
-type Metric = 'duration' | 'plays'
 type ListeningDay = { seconds: number; records: LX.Player.ListeningLogRecord[] }
 
 // 月分片已按收听时间倒序排列。保留每次播放，点开日期时直接复用对应的记录。
@@ -34,27 +33,25 @@ const groupMonth = (month: string, records: LX.Player.ListeningLogRecord[]) => {
     day.seconds += record.listenedSec
     seconds += record.listenedSec
   }
-  return { month, days, seconds, plays: records.length }
+  return { month, days, seconds }
 }
 
 // 每个月使用相同的档位，跨月时同一种颜色代表相同的收听范围。
-const heatLevel = (day: ListeningDay | undefined, metric: Metric) => {
-  if (!day) return 0
-  const value = metric === 'duration' ? day.seconds / 60 : day.records.length
-  const thresholds = metric === 'duration' ? [10, 30, 60] : [3, 10, 20]
-  return 1 + thresholds.filter(limit => value >= limit).length
+const heatLevel = (day?: ListeningDay) => {
+  if (!day?.seconds) return 0
+  return 1 + [10, 30, 60].filter(limit => day.seconds >= limit * 60).length
 }
 
-export default memo(function ListeningArchive() {
+export default memo(function ListeningArchive({ onReportMonth }: { onReportMonth: (month: string) => void }) {
   const t = useI18n()
   const theme = useTheme()
+  const surface = useCardSurface()
   const visible = useContext(HomeLeafContext)?.active ?? false
   const [foreground, setForeground] = useState(AppState.currentState === 'active')
   const active = visible && foreground
   const [revision, refresh] = useReducer(value => value + 1, 0)
   const [overview, setOverview] = useState<LX.Player.ListeningOverview | null>()
   const [data, setData] = useState<ReturnType<typeof groupMonth> | null>()
-  const [metric, setMetric] = useState<Metric>('duration')
   const [pastMonth, setPastMonth] = useState<string | null>(null)
   const [selectedDay, setSelectedDay] = useState('')
   const popup = useRef<PopupType>(null)
@@ -130,14 +127,12 @@ export default memo(function ListeningArchive() {
     theme['c-primary-alpha-700'],
     theme.isDark ? theme['c-primary-alpha-600'] : theme['c-primary-alpha-500'],
   ]
-  const daySummary = (day: ListeningDay) =>
-    t('mine_day_summary', { count: day.records.length, duration: durationText(day.seconds, t) })
+  const daySummary = (day: ListeningDay) => durationText(day.seconds, t)
   let caption = data === null ? '' : t('loading')
   if (currentData) {
-    if (!currentData.plays) caption = t('mine_empty_month')
-    else if (metric === 'duration') {
-      caption = t('mine_month_duration', { duration: durationText(currentData.seconds, t) })
-    } else caption = t('mine_month_plays', { count: currentData.plays })
+    caption = currentData.days.size
+      ? t('mine_month_duration', { duration: durationText(currentData.seconds, t) })
+      : t('mine_empty_month')
   }
   const readError = (
     <TouchableOpacity accessibilityRole="button" onPress={refresh}>
@@ -150,7 +145,7 @@ export default memo(function ListeningArchive() {
       style={[
         styles.card,
         {
-          backgroundColor: theme['c-content-background'],
+          backgroundColor: surface,
           borderColor: theme['c-border-background'],
         },
       ]}
@@ -185,27 +180,12 @@ export default memo(function ListeningArchive() {
             <SvgIcon name="chevron-right" size={18} color={theme['c-font']} />
           </TouchableOpacity>
         </View>
-        <View style={[styles.switch, { backgroundColor: theme['c-button-background'] }]}>
-          {(['duration', 'plays'] as const).map(key => (
-            <TouchableOpacity
-              key={key}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: metric === key }}
-              onPress={() => setMetric(key)}
-              style={[
-                styles.option,
-                metric === key && { backgroundColor: theme['c-primary-background-active'] },
-              ]}
-            >
-              <Text
-                size={12}
-                color={metric === key ? theme['c-font'] : labelColor}
-                style={metric === key && styles.bold}
-              >
-                {key === 'duration' ? t('mine_duration') : t('mine_plays')}
-              </Text>
-            </TouchableOpacity>
+        <View style={styles.legend}>
+          <Text size={11} color={labelColor}>{t('mine_less')}</Text>
+          {colors.map((color, index) => (
+            <View key={index} style={[styles.swatch, { backgroundColor: color }]} />
           ))}
+          <Text size={11} color={labelColor}>{t('mine_more')}</Text>
         </View>
       </View>
       <View>
@@ -246,7 +226,7 @@ export default memo(function ListeningArchive() {
                   <View
                     style={[
                       styles.day,
-                      { backgroundColor: colors[heatLevel(day, metric)] },
+                      { backgroundColor: colors[heatLevel(day)] },
                       date === today && { borderColor: theme['c-primary-font'], borderWidth: 1.5 },
                       future && styles.muted,
                     ]}
@@ -266,14 +246,7 @@ export default memo(function ListeningArchive() {
         ))}
       </View>
       <View style={styles.spread}>
-        <Text size={12} color={labelColor} style={styles.caption}>{caption}</Text>
-        <View style={styles.legend}>
-          <Text size={11} color={labelColor}>{t('mine_less')}</Text>
-          {colors.map((color, index) => (
-            <View key={index} style={[styles.swatch, { backgroundColor: color }]} />
-          ))}
-          <Text size={11} color={labelColor}>{t('mine_more')}</Text>
-        </View>
+        <Text size={13} color={theme['c-primary-font']} style={styles.bold}>{caption}</Text>
       </View>
       {data === null || overview === null ? readError : null}
       {pastMonth ? (
@@ -284,13 +257,13 @@ export default memo(function ListeningArchive() {
         </TouchableOpacity>
       ) : null}
 
-      <ListeningMemories
+      <MemoryLinks
+        onReportMonth={onReportMonth}
         active={active}
         revision={revision}
         month={month}
         today={today}
         syncToday={syncToday}
-        refresh={refresh}
       />
       <Popup
         ref={popup}
@@ -317,7 +290,7 @@ export default memo(function ListeningArchive() {
 const styles = createStyle({
   card: {
     padding: 14,
-    borderRadius: 16,
+    borderRadius: 22,
     borderWidth: 1,
     gap: 12,
   },
@@ -331,12 +304,9 @@ const styles = createStyle({
   arrow: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
   left: { transform: [{ rotate: '180deg' }] },
   muted: { opacity: 0.35 },
-  switch: { flexDirection: 'row', padding: 3, borderRadius: 20 },
-  option: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 16, alignItems: 'center' },
   weekday: { flex: 1, textAlign: 'center', paddingBottom: 6 },
   cell: { flex: 1, padding: 2 },
   day: { minHeight: 34, alignItems: 'center', justifyContent: 'center', borderRadius: 9 },
-  caption: { flex: 1 },
   legend: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   swatch: { width: 11, height: 11, borderRadius: 3 },
   center: { textAlign: 'center', paddingVertical: 6 },

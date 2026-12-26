@@ -2,12 +2,12 @@ import { memo, useCallback } from 'react'
 import { View, TouchableOpacity } from 'react-native'
 import Image from '@/components/common/Image'
 import Text from '@/components/common/Text'
-import { useTheme } from '@/store/theme/hook'
+import { useI18n } from '@/lang'
+import { useCardSurface, useTheme } from '@/store/theme/hook'
 import { createStyle, toast } from '@/utils/tools'
-import { dateFormat } from '@/utils/common'
 import { navigations } from '@/navigation'
 import commonState from '@/store/common/state'
-import { Icon } from '@/components/common/Icon'
+import { SvgIcon } from '@/components/common/SvgIcon'
 import { useIsWyAlbumSubscribed } from '@/store/user/hook'
 import wyApi from '@/utils/musicSdk/wy/user'
 import { addWySubscribedAlbum, removeWySubscribedAlbum } from '@/store/user/action'
@@ -17,6 +17,8 @@ import { type SubscribedAlbumInfo } from '@/store/user/state'
 
 export default memo(({ item, showSubscribeButton = false }: { item: any, showSubscribeButton?: boolean }) => {
   const theme = useTheme()
+  const surface = useCardSurface()
+  const t = useI18n()
   const isSubscribed = useIsWyAlbumSubscribed(item.id)
 
   const handlePress = () => {
@@ -59,41 +61,42 @@ export default memo(({ item, showSubscribeButton = false }: { item: any, showSub
   }, [isSubscribed, item])
 
   return (
-    <TouchableOpacity style={styles.container} onPress={handlePress}>
+    <TouchableOpacity style={[styles.container, { backgroundColor: surface }]} onPress={handlePress}>
       <Image url={item.picUrl} style={styles.artwork} />
       <View style={styles.info}>
-        <Text size={16} numberOfLines={1}>{item.name}</Text>
-        <Text size={12} color={theme['c-font-label']}>{formatSingerName(item.artists ?? [{ name: item.artistName }])}</Text>
+        <Text size={15} style={{ fontWeight: '600' }} numberOfLines={1}>{item.name}</Text>
+        <Text size={12} color={theme['c-font-label']} numberOfLines={1}>{formatSingerName(item.artists ?? [{ name: item.artistName }])}</Text>
         <Text size={12} color={theme['c-font-label']}>
-          {/*{dateFormat(item.publishTime, 'Y-M-D')}*/}
-          • {item.size} tracks</Text>
+          {t('track_total', { count: item.size })}
+        </Text>
       </View>
-      {showSubscribeButton && (
+      {showSubscribeButton ? (
         <TouchableOpacity style={styles.subscribeButton} onPress={toggleSubscribe}>
-          <Icon name={isSubscribed ? 'love-filled' : 'love'} color={isSubscribed ? theme['c-liked'] : theme['c-font-label']} size={20} />
+          <SvgIcon name={isSubscribed ? 'heart-filled' : 'heart-outline'} color={isSubscribed ? theme['c-liked'] : theme['c-font-label']} size={20} />
         </TouchableOpacity>
-      )}
+      ) : <SvgIcon name="chevron-right" size={17} color={theme['c-font-label']} />}
     </TouchableOpacity>
   )
 })
 
 const styles = createStyle({
   container: {
-    height: 100,
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 15,
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(0,0,0,0.05)',
+    padding: 11,
+    marginHorizontal: 14,
+    marginVertical: 4,
+    borderRadius: 18,
+    gap: 12,
   },
   artwork: {
-    width: 80,
-    height: 80,
-    borderRadius: 8,
+    width: 56,
+    height: 56,
+    borderRadius: 13,
   },
   info: {
     flex: 1,
-    marginLeft: 15,
+    gap: 4,
     justifyContent: 'center',
   },
   subscribeButton: {

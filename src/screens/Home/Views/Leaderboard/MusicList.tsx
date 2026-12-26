@@ -1,4 +1,8 @@
-import {forwardRef, useCallback, useEffect, useImperativeHandle, useRef} from 'react'
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react'
+import { StyleSheet, TouchableOpacity, View } from 'react-native'
+import Image from '@/components/common/Image'
+import Text from '@/components/common/Text'
+import { useCardSurface, useTheme } from '@/store/theme/hook'
 import OnlineList, { type OnlineListType, type OnlineListProps } from '@/components/OnlineList'
 import {
   clearListDetail,
@@ -20,11 +24,15 @@ export interface MusicListType {
 }
 
 export default forwardRef<MusicListType, {}>((props, ref) => {
+  const theme = useTheme()
+  const surface = useCardSurface()
+  const [leaders, setLeaders] = useState<LX.Music.MusicInfoOnline[]>([])
   const listRef = useRef<OnlineListType>(null)
   const isUnmountedRef = useRef(false)
   const handleListUpdate = useCallback((newList: LX.Music.MusicInfoOnline[]) => {
     if (isUnmountedRef.current) return;
-    boardState.listDetailInfo.list = newList;
+    boardState.listDetailInfo.list = newList
+    setLeaders(newList.slice(0, 3))
   }, []);
 
   useImperativeHandle(
@@ -113,6 +121,26 @@ export default forwardRef<MusicListType, {}>((props, ref) => {
     <OnlineList
       ref={listRef}
       onPlayList={handlePlayList}
+      ListHeaderComponent={leaders.length ? (
+        <View style={styles.podium}>
+          {leaders.map((song, index) => (
+            <TouchableOpacity
+              key={song.id}
+              style={[styles.tile, { backgroundColor: surface }]}
+              onPress={() => handlePlayList(index)}
+            >
+              <View style={styles.art}>
+                <Image url={song.meta.picUrl} style={styles.image} />
+                <View style={[styles.medal, { backgroundColor: ['#B15512', '#56657B', '#985640'][index] }]}>
+                  <Text color="#FFF" size={13} style={styles.bold}>0{index + 1}</Text>
+                </View>
+              </View>
+              <Text size={13} numberOfLines={1} style={styles.bold}>{song.name}</Text>
+              <Text size={11} numberOfLines={1} color={theme['c-font-label']}>{song.singer}</Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+      ) : undefined}
       onRefresh={handleRefresh}
       onLoadMore={handleLoadMore}
       onListUpdate={handleListUpdate}
@@ -120,4 +148,16 @@ export default forwardRef<MusicListType, {}>((props, ref) => {
       rowType="medium"
     />
   )
+})
+
+const styles = StyleSheet.create({
+  podium: { flexDirection: 'row', marginHorizontal: 14, gap: 9, marginVertical: 6 },
+  tile: { flex: 1, maxWidth: '33%', padding: 9, gap: 3, borderRadius: 17 },
+  art: { marginBottom: 3 },
+  image: { width: '100%', aspectRatio: 1.25, maxHeight: 100, borderRadius: 12 },
+  medal: {
+    position: 'absolute', left: 0, top: 0, borderTopLeftRadius: 12, borderBottomRightRadius: 12,
+    paddingVertical: 4, paddingHorizontal: 8,
+  },
+  bold: { fontWeight: '700' },
 })

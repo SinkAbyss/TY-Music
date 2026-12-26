@@ -2,7 +2,7 @@ import { View } from 'react-native'
 
 import Button from '@/components/common/Button'
 import { type TagInfoItem } from '@/store/songlist/state'
-import { useTheme } from '@/store/theme/hook'
+import { useCardSurface, useTheme } from '@/store/theme/hook'
 import { createStyle } from '@/utils/tools'
 import Text from '@/components/common/Text'
 
@@ -15,10 +15,11 @@ export interface TagGroupProps {
 
 export default ({ name, list, onTagChange, activeId }: TagGroupProps) => {
   const theme = useTheme()
+  const surface = useCardSurface()
   return (
-    <View>
+    <View style={[styles.group, { backgroundColor: surface }]}>
       {name ? (
-        <Text style={styles.tagTypeTitle} color={theme['c-font-label']}>
+        <Text style={styles.tagTypeTitle} size={16}>
           {name}
         </Text>
       ) : null}
@@ -26,7 +27,7 @@ export default ({ name, list, onTagChange, activeId }: TagGroupProps) => {
         {list.map((item) =>
           activeId == item.id ? (
             <View
-              style={{ ...styles.tagButton, backgroundColor: theme['c-button-background'] }}
+              style={{ ...styles.tagButton, backgroundColor: theme['c-primary-background-active'] }}
               key={item.id}
             >
               <Text style={styles.tagButtonText} color={theme['c-primary-font-active']}>
@@ -53,8 +54,9 @@ export default ({ name, list, onTagChange, activeId }: TagGroupProps) => {
 }
 
 const styles = createStyle({
+  group: { marginRight: 15, marginBottom: 12, paddingTop: 14, paddingLeft: 14, paddingBottom: 4, borderRadius: 18 },
   tagTypeTitle: {
-    marginTop: 15,
+    fontWeight: '700',
     marginBottom: 10,
   },
   tagTypeList: {
@@ -63,7 +65,7 @@ const styles = createStyle({
   },
   tagButton: {
     // marginRight: 10,
-    borderRadius: 4,
+    borderRadius: 16,
     marginRight: 10,
     marginBottom: 10,
   },

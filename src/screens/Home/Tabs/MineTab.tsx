@@ -1,7 +1,7 @@
-import { useHeaderTopInset } from '@/screens/Home/Vertical/homeOverlayBridge'
+import { useHeaderTopInset, useMiniPlayerInset } from '@/screens/Home/Vertical/homeOverlayBridge'
 import { memo, useCallback } from 'react'
 import { ScrollView, TouchableOpacity, View } from 'react-native'
-import { useTheme } from '@/store/theme/hook'
+import { useCardSurface, useTheme } from '@/store/theme/hook'
 import { useI18n } from '@/lang'
 import { useSettingValue } from '@/store/setting/hook'
 import { useWySubscribedPlaylists, useWyUid } from '@/store/user/hook'
@@ -13,9 +13,11 @@ import { SvgIcon } from '@/components/common/SvgIcon'
 import TyMark from '../TyMark'
 import { createStyle } from '@/utils/tools'
 
-export default memo(() => {
+export default memo(({ onReportMonth }: { onReportMonth: (month: string) => void }) => {
+  const bottom = useMiniPlayerInset()
   const topInset = useHeaderTopInset()
   const theme = useTheme()
+  const surface = useCardSurface()
   const t = useI18n()
   const cookie = useSettingValue('common.wy_cookie')
   const uid = useWyUid()
@@ -26,41 +28,41 @@ export default memo(() => {
   }, [])
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={[styles.content, { paddingTop: topInset + 8 }]}>
+    <ScrollView style={styles.container} contentContainerStyle={[styles.content, { paddingTop: topInset + 16, paddingBottom: bottom + 16 }]}>
       <TouchableOpacity
         activeOpacity={0.85}
         onPress={openNeteaseSetting}
         style={[
           styles.profileCard,
           {
-            backgroundColor: theme['c-primary-light-400-alpha-700'],
+            backgroundColor: surface,
             borderColor: theme['c-border-background'],
           },
         ]}
       >
-        <View style={[styles.avatarWrap, { backgroundColor: theme['c-content-background'] }]}>
+        <View style={[styles.avatarWrap, { backgroundColor: theme['c-primary-background-active'] }]}>
           <TyMark size={28} />
         </View>
         <View style={styles.profileText}>
-          <Text size={16} style={styles.profileTitle} numberOfLines={1}>
-            {cookie ? `网易云用户${uid ? ` · ${uid}` : ''}` : '天依音乐'}
+          <Text size={18} style={styles.profileTitle} numberOfLines={1}>
+            {cookie ? t('mine_profile') + (uid ? ` · ${uid}` : '') : '天依音乐'}
           </Text>
           <Text size={12} color={theme['c-font-label']} numberOfLines={1}>
             {cookie
-              ? `已关联网易云 · ${playlists.length} 个歌单`
-              : '点击关联网易云账号，同步歌单与听歌排行'}
+              ? t('mine_linked', { count: playlists.length })
+              : t('mine_connect')}
           </Text>
         </View>
         <SvgIcon name="chevron-right" size={18} color={theme['c-font-label']} />
       </TouchableOpacity>
 
-      <ListeningArchive />
+      <ListeningArchive onReportMonth={onReportMonth} />
 
       <View
         style={[
           styles.menuGroup,
           {
-            backgroundColor: theme['c-button-background'],
+            backgroundColor: surface,
             borderColor: theme['c-border-background'],
           },
         ]}
@@ -70,10 +72,12 @@ export default memo(() => {
           style={[styles.menuRow, { borderBottomColor: theme['c-border-background'] }]}
           onPress={() => setNavActiveId('nav_listening_rank')}
         >
-          <SvgIcon name="rank-bars" size={20} color={theme['c-primary-font']} />
+          <View style={[styles.menuIcon, { backgroundColor: theme['c-primary-background-active'] }]}>
+            <SvgIcon name="rank-bars" size={20} color={theme['c-primary-font']} />
+          </View>
           <View style={styles.menuText}>
             <Text size={15}>{t('nav_listening_rank')}</Text>
-            <Text size={12} color={theme['c-font-label']}>查看最近一周与所有时间听歌排行</Text>
+            <Text size={12} color={theme['c-font-label']}>{t('mine_rank_hint')}</Text>
           </View>
           <SvgIcon name="chevron-right" size={18} color={theme['c-font-label']} />
         </TouchableOpacity>
@@ -83,10 +87,12 @@ export default memo(() => {
           style={styles.menuRowLast}
           onPress={() => setNavActiveId('nav_play_history')}
         >
-          <SvgIcon name="history-clock" size={20} color={theme['c-primary-font']} />
+          <View style={[styles.menuIcon, { backgroundColor: theme['c-primary-background-active'] }]}>
+            <SvgIcon name="history-clock" size={20} color={theme['c-primary-font']} />
+          </View>
           <View style={styles.menuText}>
             <Text size={15}>{t('nav_play_history')}</Text>
-            <Text size={12} color={theme['c-font-label']}>按日期回看最近听过的歌曲</Text>
+            <Text size={12} color={theme['c-font-label']}>{t('mine_history_hint')}</Text>
           </View>
           <SvgIcon name="chevron-right" size={18} color={theme['c-font-label']} />
         </TouchableOpacity>
@@ -101,21 +107,20 @@ const styles = createStyle({
   },
   content: {
     paddingHorizontal: 14,
-    paddingBottom: 96,
     gap: 14,
   },
   profileCard: {
     flexDirection: 'row',
     alignItems: 'center',
     padding: 16,
-    borderRadius: 16,
+    borderRadius: 22,
     borderWidth: 1,
     gap: 14,
   },
   avatarWrap: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
+    width: 54,
+    height: 54,
+    borderRadius: 27,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -127,7 +132,7 @@ const styles = createStyle({
     fontWeight: '700',
   },
   menuGroup: {
-    borderRadius: 16,
+    borderRadius: 22,
     borderWidth: 1,
     overflow: 'hidden',
   },
@@ -146,6 +151,7 @@ const styles = createStyle({
     paddingVertical: 14,
     gap: 14,
   },
+  menuIcon: { width: 38, height: 38, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
   menuText: {
     flex: 1,
     gap: 2,

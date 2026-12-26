@@ -9,9 +9,9 @@ import {
   type FlatListProps,
 } from 'react-native'
 
-import { Icon } from '@/components/common/Icon'
+import { SvgIcon } from '@/components/common/SvgIcon'
 
-import { useTheme } from '@/store/theme/hook'
+import { useCardSurface, useTheme } from '@/store/theme/hook'
 import { useActiveListId, useListFetching, useMyList } from '@/store/list/hook'
 import { createStyle } from '@/utils/tools'
 import { LIST_SCROLL_POSITION_KEY } from '@/config/constant'
@@ -24,7 +24,7 @@ import Loading from '@/components/common/Loading'
 
 type FlatListType = FlatListProps<LX.List.MyListInfo>
 
-const ITEM_HEIGHT = scaleSizeH(40)
+const ITEM_HEIGHT = scaleSizeH(50)
 
 const ListItem = memo(
   ({
@@ -45,6 +45,7 @@ const ListItem = memo(
     ) => void
   }) => {
     const theme = useTheme()
+    const surface = useCardSurface()
     const moreButtonRef = useRef<TouchableOpacity>(null)
     const fetching = useListFetching(item.id)
 
@@ -69,15 +70,12 @@ const ListItem = memo(
     }
 
     return (
-      <View style={{ ...styles.listItem, height: ITEM_HEIGHT }}>
-        {active ? (
-          <Icon
-            style={styles.listActiveIcon}
-            name="chevron-right"
-            size={12}
-            color={theme['c-primary-font']}
-          />
-        ) : null}
+      <View style={[styles.listItem, { height: ITEM_HEIGHT, backgroundColor: active ? theme['c-primary-background-active'] : surface }]}>
+        <SvgIcon
+          name={active ? 'play-solid' : 'queue-list'}
+          size={17}
+          color={active ? theme['c-primary-font'] : theme['c-font-label']}
+        />
         {fetching ? (
           <Loading
             color={active ? theme['c-primary-font'] : theme['c-font']}
@@ -90,7 +88,7 @@ const ListItem = memo(
           </Text>
         </TouchableOpacity>
         <TouchableOpacity onPress={handleShowMenu} ref={moreButtonRef} style={styles.listMoreBtn}>
-          <Icon name="dots-vertical" color={theme['c-350']} size={12} />
+          <SvgIcon name="dots-vertical" color={theme['c-font-label']} size={18} />
         </TouchableOpacity>
       </View>
     )
@@ -188,14 +186,10 @@ const styles = createStyle({
     flexDirection: 'row',
     alignItems: 'center',
     paddingRight: 5,
-    paddingLeft: 5,
-    // borderBottomWidth: BorderWidths.normal,
-  },
-  listActiveIcon: {
-    // width: 18,
-    marginLeft: 3,
-    // paddingRight: 5,
-    textAlign: 'center',
+    paddingLeft: 12,
+    marginHorizontal: 10,
+    borderRadius: 16,
+    gap: 6,
   },
   loading: {
     marginLeft: 5,

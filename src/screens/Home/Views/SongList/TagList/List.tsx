@@ -2,6 +2,7 @@ import { useHeaderTopInset, useMiniPlayerInset } from '@/screens/Home/Vertical/h
 import { useEffect, useState, useRef, forwardRef, useImperativeHandle } from 'react'
 import { View, ScrollView } from 'react-native'
 
+import { useTheme } from '@/store/theme/hook'
 import { createStyle } from '@/utils/tools'
 import TagGroup, { type TagGroupProps } from './TagGroup'
 import { useI18n } from '@/lang'
@@ -19,7 +20,7 @@ export interface ListType {
 }
 
 export default forwardRef<ListType, ListProps>(({ onTagChange }, ref) => {
-  // const theme = useTheme()
+  const theme = useTheme()
   const paddingTop = useHeaderTopInset()
   const paddingBottom = useMiniPlayerInset()
   const [activeId, setActiveId] = useState('')
@@ -75,7 +76,7 @@ export default forwardRef<ListType, ListProps>(({ onTagChange }, ref) => {
 
   return (
     <ScrollView
-      style={{ flexShrink: 1, flexGrow: 0 }}
+      style={{ flex: 1, backgroundColor: theme['c-main-background'] }}
       contentContainerStyle={{ paddingTop, paddingBottom }}
       keyboardShouldPersistTaps="always"
     >

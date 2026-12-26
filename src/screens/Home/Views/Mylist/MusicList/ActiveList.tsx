@@ -1,9 +1,8 @@
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useState } from 'react'
 import { TouchableOpacity } from 'react-native'
 
-import { Icon } from '@/components/common/Icon'
-import { BorderWidths } from '@/theme'
-import { useTheme } from '@/store/theme/hook'
+import { SvgIcon } from '@/components/common/SvgIcon'
+import { useCardSurface, useTheme } from '@/store/theme/hook'
 import { useActiveListId, useListFetching } from '@/store/list/hook'
 import listState from '@/store/list/state'
 import { createStyle } from '@/utils/tools'
@@ -27,6 +26,7 @@ export interface ActiveListType {
 export default forwardRef<ActiveListType, ActiveListProps>(
   ({ onShowSearchBar, onScrollToTop, showCover, onToggleView }, ref) => {
     const theme = useTheme()
+    const surface = useCardSurface()
     const currentListId = useActiveListId()
     const fetching = useListFetching(currentListId)
     const langId = useSettingValue('common.langId')
@@ -67,24 +67,20 @@ export default forwardRef<ActiveListType, ActiveListProps>(
         style={{
           ...styles.currentList,
           opacity: visibleBar ? 1 : 0,
-          borderBottomColor: theme['c-border-background'],
+          backgroundColor: surface,
         }}
       >
-        <Icon
-          style={styles.currentListIcon}
-          color={theme['c-button-font']}
-          name="chevron-right"
-          size={12}
-        />
+        <SvgIcon name="queue-list" size={22} color={theme['c-primary-font']} />
         {fetching ? <Loading color={theme['c-button-font']} style={styles.loading} /> : null}
-        <Text style={styles.currentListText} numberOfLines={1} color={theme['c-button-font']}>
+        <Text size={16} style={styles.currentListText} numberOfLines={1}>
           {currentListName}
         </Text>
+        <SvgIcon name="chevron-down" size={16} color={theme['c-font-label']} />
         <TouchableOpacity style={styles.currentListBtns} onPress={onToggleView}>
-          <Icon color={theme['c-button-font']} name={showCover ? 'menu' : 'album'} />
+          <SvgIcon color={theme['c-button-font']} size={19} name={showCover ? 'lyric-lines' : 'album-disc'} />
         </TouchableOpacity>
         <TouchableOpacity style={styles.currentListBtns} onPress={onShowSearchBar}>
-          <Icon color={theme['c-button-font']} name="search-2" />
+          <SvgIcon color={theme['c-button-font']} size={19} name="search-glass" />
         </TouchableOpacity>
       </TouchableOpacity>
     )
@@ -93,35 +89,10 @@ export default forwardRef<ActiveListType, ActiveListProps>(
 
 const styles = createStyle({
   currentList: {
-    flexDirection: 'row',
-    paddingRight: 2,
-    height: 36,
-    alignItems: 'center',
-    borderBottomWidth: BorderWidths.normal,
-    // backgroundColor: 'rgba(0,0,0,0.2)',
+    flexDirection: 'row', marginHorizontal: 14, marginBottom: 6, paddingLeft: 14,
+    paddingRight: 4, minHeight: 52, alignItems: 'center', borderRadius: 18,
   },
-  currentListIcon: {
-    paddingLeft: 15,
-    paddingRight: 10,
-    // paddingTop: 10,
-    // paddingBottom: 0,
-  },
-  currentListText: {
-    flex: 1,
-    // minWidth: 70,
-    // paddingLeft: 10,
-    paddingRight: 10,
-    // paddingTop: 10,
-    // paddingBottom: 10,
-  },
-  loading: {
-    marginRight: 5,
-  },
-  currentListBtns: {
-    width: 46,
-    justifyContent: 'center',
-    alignItems: 'center',
-    height: '100%',
-    // backgroundColor: 'rgba(0,0,0,0.2)',
-  },
+  currentListText: { flex: 1, marginHorizontal: 10, fontWeight: '700' },
+  loading: { marginLeft: 8 },
+  currentListBtns: { width: 42, height: 44, justifyContent: 'center', alignItems: 'center' },
 })

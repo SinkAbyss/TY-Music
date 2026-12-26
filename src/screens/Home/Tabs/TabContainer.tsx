@@ -11,6 +11,7 @@ import { HomeLeafContext } from '../HomeInteractionContext'
 import SubTabBar, { type SubTabItem } from './SubTabBar'
 import LikedSongsView from './LikedSongsView'
 import DownloadPanel from './DownloadPanel'
+import ListeningMemories from './ListeningMemories'
 import MineTab from './MineTab'
 import DailyRec from '../Views/DailyRec'
 import SongList from '../Views/SongList'
@@ -58,8 +59,9 @@ export default memo(() => {
   const lastTabRef = useRef<PrimaryTabId>('discover')
   if (activePrimaryTab) lastTabRef.current = activePrimaryTab
 
+  const [reportMonth, setReportMonth] = useState('')
   const [discoverSub, setDiscoverSub] = useState<'nav_daily_rec' | 'nav_songlist' | 'nav_top'>('nav_daily_rec')
-  const [neteaseSub, setNeteaseSub] = useState<'nav_my_playlist' | 'nav_liked_songs' | 'nav_followed_artists' | 'nav_subscribed_albums'>('nav_my_playlist')
+  const [neteaseSub, setNeteaseSub] = useState<'nav_my_playlist' | 'nav_followed_artists' | 'nav_subscribed_albums'>('nav_my_playlist')
   const [librarySub, setLibrarySub] = useState<'nav_local_music' | 'nav_love' | 'nav_download'>('nav_local_music')
 
   useEffect(() => {
@@ -67,11 +69,12 @@ export default memo(() => {
       setDiscoverSub(navActiveId)
     } else if (
       navActiveId === 'nav_my_playlist'
-      || navActiveId === 'nav_liked_songs'
       || navActiveId === 'nav_followed_artists'
       || navActiveId === 'nav_subscribed_albums'
     ) {
       setNeteaseSub(navActiveId)
+    } else if (navActiveId === 'nav_liked_songs') {
+      setNeteaseSub('nav_my_playlist')
     } else if (navActiveId === 'nav_local_music' || navActiveId === 'nav_love' || navActiveId === 'nav_download') {
       setLibrarySub(navActiveId)
     }
@@ -90,11 +93,10 @@ export default memo(() => {
   )
 
   const neteaseItems = useMemo<
-    ReadonlyArray<SubTabItem<'nav_my_playlist' | 'nav_liked_songs' | 'nav_followed_artists' | 'nav_subscribed_albums'>>
+    ReadonlyArray<SubTabItem<'nav_my_playlist' | 'nav_followed_artists' | 'nav_subscribed_albums'>>
   >(
     () => [
       { id: 'nav_my_playlist', label: t('nav_my_playlist') },
-      { id: 'nav_liked_songs', label: t('nav_liked_songs') },
       { id: 'nav_followed_artists', label: t('nav_followed_artists') },
       { id: 'nav_subscribed_albums', label: t('nav_subscribed_albums') },
     ],
@@ -142,9 +144,11 @@ export default memo(() => {
             <LazyPane navId="nav_my_playlist" active={navActiveId === 'nav_my_playlist'}>
               <MyPlaylist />
             </LazyPane>
-            <LazyPane navId="nav_liked_songs" active={navActiveId === 'nav_liked_songs'}>
-              <LikedSongsView />
-            </LazyPane>
+            {navActiveId === 'nav_liked_songs' && (
+              <HomeLeafContext.Provider value={{ navId: navActiveId, active: true }}>
+                <LikedSongsView />
+              </HomeLeafContext.Provider>
+            )}
             <LazyPane navId="nav_followed_artists" active={navActiveId === 'nav_followed_artists'}>
               <FollowedArtists />
             </LazyPane>
@@ -172,10 +176,7 @@ export default memo(() => {
       </LazyPane>
 
       <LazyPane navId="nav_mine" active={navActiveId === 'nav_mine'}>
-        {/* 我的页面自带播放条留白，仅补上系统导航区。 */}
-        <View style={[styles.content, { marginBottom: mini?.safeBottom }]}>
-          <MineTab />
-        </View>
+        <MineTab onReportMonth={setReportMonth} />
       </LazyPane>
 
       {navActiveId === 'nav_search' ? (
@@ -190,6 +191,14 @@ export default memo(() => {
         <View style={[styles.overlay, { backgroundColor: overlayBg, paddingBottom: mini?.safeBottom }]}>
           <HomeLeafContext.Provider value={{ navId: navActiveId, active: true }}>
             <Setting />
+          </HomeLeafContext.Provider>
+        </View>
+      ) : null}
+
+      {navActiveId === 'nav_month' || navActiveId === 'nav_year' || navActiveId === 'nav_today' ? (
+        <View style={[styles.overlay, { backgroundColor: overlayBg }]}>
+          <HomeLeafContext.Provider value={{ navId: navActiveId, active: true }}>
+            <ListeningMemories page={navActiveId} month={reportMonth} />
           </HomeLeafContext.Provider>
         </View>
       ) : null}

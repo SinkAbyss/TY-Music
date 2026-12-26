@@ -33,7 +33,7 @@ export function move<T>(items: T[], from: number, to: number) {
 
 export function visibleMenus(order: string, status: LX.AppSetting['common.navStatus'], hideGroup: boolean) {
   const { top, children } = readOrder(order)
-  const menus = new Map(NAV_MENUS.map(menu => [menu.id, menu] as const))
+  const menus = new Map<NAV_ID_Type, (typeof NAV_MENUS)[number]>(NAV_MENUS.map(menu => [menu.id, menu] as const))
   const ids: NAV_ID_Type[] = []
   for (const id of top) {
     if (id === group) {

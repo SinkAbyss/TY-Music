@@ -2,20 +2,23 @@ import { useHeaderTopInset, useMiniPlayerInset } from '@/screens/Home/Vertical/h
 import { useHomeBack } from '@/screens/Home/HomeInteractionContext'
 import { useNavActiveId } from '@/store/common/hook'
 import liveSetting from '@/store/setting/state'
-import { memo, useEffect, useState, useCallback, useRef } from 'react'
-import {View, FlatList, RefreshControl, StyleSheet, Keyboard} from 'react-native'
+import { memo, useMemo, useEffect, useState, useCallback, useRef } from 'react'
+import {View, FlatList, RefreshControl, StyleSheet, TouchableOpacity, Keyboard} from 'react-native'
 import ListItem from './ListItem'
+import { findLikedPlaylist } from '../../Tabs/LikedSongsView'
 import wyApi from '@/utils/musicSdk/wy/user'
 import wyDailyRecApi from '@/utils/musicSdk/wy/dailyRec'
 import wyMusicDetailApi from '@/utils/musicSdk/wy/musicDetail'
 import { playOnlineList } from '@/core/list'
 import { MUSIC_TOGGLE_MODE } from '@/config/constant'
-import { updateSetting } from '@/core/common'
+import { SvgIcon } from '@/components/common/SvgIcon'
+import { setNavActiveId, updateSetting } from '@/core/common'
 import { useWySubscribedPlaylists, useWyUid } from '@/store/user/hook.ts'
 import userState from '@/store/user/state'
 import { useSettingValue } from '@/store/setting/hook'
 import { toast } from '@/utils/tools'
-import { useTheme } from '@/store/theme/hook'
+import { useI18n } from '@/lang'
+import { useCardSurface, useTheme } from '@/store/theme/hook'
 import Text from '@/components/common/Text'
 import SonglistDetail from '../../../SonglistDetail'
 import { type ListInfoItem } from '@/store/songlist/state'
@@ -33,6 +36,10 @@ export default memo(() => {
   const [loading, setLoading] = useState(true)
   const cookie = useSettingValue('common.wy_cookie')
   const theme = useTheme()
+  const surface = useCardSurface()
+  const t = useI18n()
+  const liked = findLikedPlaylist(playlists, uid)
+  const otherPlaylists = useMemo(() => playlists.filter(item => item !== liked), [playlists, liked])
   const [selectedPlaylist, setSelectedPlaylist] = useState<ListInfoItem | null>(null)
   const [scrollToMusicInfo, setScrollToMusicInfo] = useState<MusicInfoOnline | null>(null)
 
@@ -100,8 +107,8 @@ export default memo(() => {
     setSelectedPlaylist(playlistInfo)
   }, [])
 
-  const handleHeartbeatPress = useCallback(async (playlistInfo: ListInfoItem) => {
-    if (!cookie || !uid) return
+  const handleHeartbeatPress = useCallback(async () => {
+    if (!cookie || !uid || !liked) return
     try {
       toast('正在开启心动模式...')
       let ids = Array.from(userState.wy_liked_song_ids)
@@ -123,7 +130,7 @@ export default memo(() => {
         return
       }
 
-      const res = await wyDailyRecApi.getHeartbeatModeList(cookie, playlistInfo.id, randomSongId)
+      const res = await wyDailyRecApi.getHeartbeatModeList(cookie, String(liked.id), randomSongId)
       const heartbeatList = [mInfo, ...res.list].filter(Boolean) as any[]
 
       updateSetting({ 'player.togglePlayMethod': MUSIC_TOGGLE_MODE.heartbeat })
@@ -132,7 +139,7 @@ export default memo(() => {
     } catch (err: any) {
       toast(`开启心动模式失败: ${err.message}`)
     }
-  }, [cookie, uid])
+  }, [cookie, uid, liked])
 
   const handleBack = useCallback(() => {
     setSelectedPlaylist(null)
@@ -149,7 +156,7 @@ export default memo(() => {
   if (!cookie) {
     return (
       <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
-        <Text>请先设置网易云 Cookie</Text>
+        <Text>{t('wy_sign_in_first')}</Text>
       </View>
     )
   }
@@ -160,9 +167,44 @@ export default memo(() => {
         <FlatList
           contentContainerStyle={{ paddingTop, paddingBottom }}
           onScrollBeginDrag={Keyboard.dismiss}
-          data={playlists}
-          ListEmptyComponent={<Text style={{ padding: 20 }}>{loading ? '正在读取歌单…' : '暂无歌单，下拉重新加载'}</Text>}
-          renderItem={({ item }) => <ListItem item={item} onPress={handleItemPress} onHeartbeatPress={handleHeartbeatPress} />}
+          data={otherPlaylists}
+          ListHeaderComponent={
+            <View style={[styles.card, { backgroundColor: surface }]}>
+              <TouchableOpacity
+                style={[styles.rose, { backgroundColor: theme.isDark ? '#FF668521' : '#FF668516' }]}
+                onPress={() => setNavActiveId('nav_liked_songs')}
+                accessibilityRole="button"
+              >
+                <View style={styles.open}>
+                  <View style={styles.heart}>
+                    <SvgIcon name="heart-filled" size={28} color="#fff" />
+                  </View>
+                  <View style={styles.title}>
+                    <Text size={17} style={styles.bold} numberOfLines={1} adjustsFontSizeToFit>
+                      {t('nav_liked_songs')}
+                    </Text>
+                    <Text size={12} color={theme['c-font-label']}>
+                      {liked ? t('track_total', { count: liked.trackCount }) : t('mine_likes')}
+                    </Text>
+                  </View>
+                </View>
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  disabled={!liked}
+                  onPress={handleHeartbeatPress}
+                  style={[styles.heartbeat, { backgroundColor: surface, opacity: liked ? 1 : 0.5 }]}
+                >
+                  <SvgIcon name="heartbeat" size={18} color={theme['c-liked']} />
+                  <Text size={12} numberOfLines={1} adjustsFontSizeToFit style={styles.mode}>{t('play_heartbeat')}</Text>
+                </TouchableOpacity>
+                <View style={styles.arrow}>
+                  <SvgIcon name="chevron-right" size={17} color={theme['c-font-label']} />
+                </View>
+              </TouchableOpacity>
+            </View>
+          }
+          ListEmptyComponent={<Text style={{ padding: 20 }}>{loading ? t('list_loading') : t('wy_empty_lists')}</Text>}
+          renderItem={({ item }) => <ListItem item={item} onPress={handleItemPress} />}
           keyExtractor={item => String(item.id)}
           refreshControl={
             <RefreshControl
@@ -181,4 +223,16 @@ export default memo(() => {
       )}
     </View>
   )
+})
+
+const styles = StyleSheet.create({
+  card: { marginHorizontal: 14, marginVertical: 8, borderRadius: 22, overflow: 'hidden' },
+  rose: { flexDirection: 'row', alignItems: 'center', paddingLeft: 14, paddingVertical: 18 },
+  open: { flex: 1, flexDirection: 'row', gap: 12, alignItems: 'center' },
+  title: { flex: 1, gap: 5 },
+  bold: { fontWeight: '700' },
+  heart: { width: 54, height: 54, borderRadius: 17, backgroundColor: '#E75071', alignItems: 'center', justifyContent: 'center' },
+  heartbeat: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, height: 38, borderRadius: 19, maxWidth: '36%' },
+  mode: { flexShrink: 1, fontWeight: '600' },
+  arrow: { paddingHorizontal: 8, paddingVertical: 12 },
 })

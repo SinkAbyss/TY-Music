@@ -2,13 +2,16 @@ import { memo } from 'react'
 import { View, TouchableOpacity } from 'react-native'
 import Image from '@/components/common/Image'
 import Text from '@/components/common/Text'
-import { useTheme } from '@/store/theme/hook'
+import { useI18n } from '@/lang'
+import { useCardSurface, useTheme } from '@/store/theme/hook'
 import { createStyle } from '@/utils/tools'
 import { type ListInfoItem } from '@/store/songlist/state'
 import { SvgIcon } from '@/components/common/SvgIcon'
 
-export default memo(({ item, onPress, onHeartbeatPress }: { item: any, onPress: (info: ListInfoItem) => void, onHeartbeatPress?: (info: ListInfoItem) => void }) => {
+export default memo(({ item, onPress }: { item: any, onPress: (info: ListInfoItem) => void }) => {
   const theme = useTheme()
+  const surface = useCardSurface()
+  const t = useI18n()
 
   const handlePress = () => {
     const playlistInfo: ListInfoItem = {
@@ -25,60 +28,37 @@ export default memo(({ item, onPress, onHeartbeatPress }: { item: any, onPress: 
     onPress(playlistInfo)
   }
 
-  const handleHeartbeatPress = () => {
-    const playlistInfo: ListInfoItem = {
-      id: String(item.id),
-      name: item.name,
-      author: item.creator?.nickname,
-      img: item.coverImgUrl,
-      play_count: item.playCount,
-      desc: item.description,
-      source: 'wy',
-      userId: item.userId,
-      total: item.trackCount,
-    }
-    onHeartbeatPress?.(playlistInfo)
-  }
-
   return (
-    <TouchableOpacity style={styles.container} onPress={handlePress}>
+    <TouchableOpacity style={[styles.container, { backgroundColor: surface }]} onPress={handlePress}>
       <Image url={item.coverImgUrl} style={styles.artwork} />
       <View style={styles.info}>
-        <Text size={16} numberOfLines={2}>{item.name}</Text>
+        <Text size={15} style={{ fontWeight: '600' }} numberOfLines={2}>{item.name}</Text>
         {item.trackCount > 0 ? (
-          <Text size={12} color={theme['c-font-label']}>{item.trackCount} tracks</Text>
+          <Text size={12} color={theme['c-font-label']}>{t('track_total', { count: item.trackCount })}</Text>
         ) : null}
       </View>
-      {item.name.endsWith('喜欢的音乐') && onHeartbeatPress && (
-        <TouchableOpacity style={styles.heartbeatBtn} onPress={handleHeartbeatPress}>
-          <SvgIcon name="heartbeat" size={28} color={theme['c-primary']} />
-        </TouchableOpacity>
-      )}
+      <SvgIcon name="chevron-right" size={17} color={theme['c-font-label']} />
     </TouchableOpacity>
   )
 })
 
 const styles = createStyle({
   container: {
-    height: 100,
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 15,
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(0,0,0,0.05)',
+    padding: 11,
+    marginHorizontal: 14,
+    marginVertical: 4,
+    borderRadius: 18,
+    gap: 12,
   },
   artwork: {
-    width: 80,
-    height: 80,
-    borderRadius: 8,
+    width: 56,
+    height: 56,
+    borderRadius: 13,
   },
   info: {
     flex: 1,
-    marginLeft: 15,
-  },
-  heartbeatBtn: {
-    padding: 10,
-    justifyContent: 'center',
-    alignItems: 'center',
+    gap: 4,
   },
 })

@@ -1,5 +1,5 @@
 import { memo, useEffect, useRef, useCallback, useState } from 'react'
-import { TouchableOpacity, View } from 'react-native'
+import { StyleSheet, TouchableOpacity, View } from 'react-native'
 import Text from '@/components/common/Text'
 import OnlineList, { type OnlineListType } from '@/components/OnlineList'
 import wyApi from '@/utils/musicSdk/wy'
@@ -9,7 +9,8 @@ import { toast } from '@/utils/tools'
 import { useI18n } from '@/lang'
 import { autoSaveDailyPlaylist, handlePlay } from './listAction'
 import { usePlayerMusicInfo } from '@/store/player/hook'
-import { useTheme } from '@/store/theme/hook'
+import { SvgIcon } from '@/components/common/SvgIcon'
+import { useCardSurface, useTheme } from '@/store/theme/hook'
 import { navigations } from '@/navigation'
 import commonState from '@/store/common/state'
 import {
@@ -44,6 +45,9 @@ export default memo(({ isStylized, stylizedSelection }: RecSongsProps) => {
   const cookie = useSettingValue('common.wy_cookie')
   const playerMusicInfo = usePlayerMusicInfo()
   const theme = useTheme()
+  const surface = useCardSurface()
+  const [hasSongs, setHasSongs] = useState(false)
+  const onListUpdate = useCallback((list: LX.Music.MusicInfoOnline[]) => setHasSongs(list.length > 0), [])
   const [isAllSimilarSongsFetched, setIsAllSimilarSongsFetched] = useState(false)
 
   useEffect(() => {
@@ -80,6 +84,8 @@ export default memo(({ isStylized, stylizedSelection }: RecSongsProps) => {
 
     if (isStylized && stylizedSelection) {
       setIsLoading(true)
+      setHasSongs(false)
+      listRef.current?.setList([], false)
       listRef.current?.setStatus('loading')
       wyApi.dailyRec.saveStylizedTag(cookie, stylizedSelection.categoryId, stylizedSelection.tagIds).then(() => {
         return wyApi.dailyRec.getStylizedList(cookie)
@@ -297,6 +303,9 @@ export default memo(({ isStylized, stylizedSelection }: RecSongsProps) => {
     navigations.pushSimilarSongsScreen(commonState.componentIds[commonState.componentIds.length - 1]?.id!, uniqueSongs)
   }
 
+  const today = new Date()
+  const accent = theme['c-primary-font']
+  const ink = theme['c-content-background']
   const ListFooter = () => {
     if (isStylized || isLoading || !isAllSimilarSongsFetched) return null
     return (
@@ -313,6 +322,37 @@ export default memo(({ isStylized, stylizedSelection }: RecSongsProps) => {
       <OnlineList
         ref={listRef}
         listId="dailyrec_wy"
+        onListUpdate={onListUpdate}
+        ListHeaderComponent={
+          <View style={[styles.card, { backgroundColor: surface }]}>
+            <View style={[styles.hero, { backgroundColor: theme['c-primary-background'] }]}>
+              <View pointerEvents="none" style={styles.disc}>
+                <SvgIcon name="album-disc" rawSize={168} color={accent} />
+              </View>
+              <View style={styles.date}>
+                <SvgIcon name="calendar" size={16} color={accent} />
+                <Text size={13} color={accent}>{t('nav_daily_rec')}</Text>
+              </View>
+              <View style={styles.row}>
+                <Text size={36} numberOfLines={1} adjustsFontSizeToFit style={styles.digits}>
+                  {String(today.getMonth() + 1).padStart(2, '0')} / {String(today.getDate()).padStart(2, '0')}
+                </Text>
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  style={[styles.play, { backgroundColor: accent, opacity: hasSongs && !isLoading ? 1 : 0.5 }]}
+                  disabled={!hasSongs || isLoading}
+                  onPress={() => {
+                    const list = listRef.current?.getList()
+                    if (list?.length) void handlePlay(list, 0)
+                  }}
+                >
+                  <SvgIcon name="play-solid" size={16} color={ink} />
+                  <Text color={ink} size={14} style={styles.bold}>{t('play_all')}</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          </View>
+        }
         forcePlayList={true}
         playingId={playerMusicInfo.id}
         onPlayList={(index) => {
@@ -327,4 +367,15 @@ export default memo(({ isStylized, stylizedSelection }: RecSongsProps) => {
       />
     </View>
   )
+})
+
+const styles = StyleSheet.create({
+  card: { marginHorizontal: 14, marginVertical: 6, borderRadius: 22, overflow: 'hidden' },
+  hero: { padding: 18, gap: 10 },
+  disc: { position: 'absolute', right: -20, top: -26, opacity: 0.12 },
+  date: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  digits: { fontWeight: '800', fontVariant: ['tabular-nums'], flexShrink: 1 },
+  play: { flexDirection: 'row', gap: 6, alignItems: 'center', paddingHorizontal: 16, minHeight: 42, borderRadius: 21 },
+  bold: { fontWeight: '700' },
 })
