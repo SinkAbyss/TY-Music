@@ -87,7 +87,7 @@ export default function SongMenuSheet<T extends { musicInfo: LX.Music.MusicInfo 
         }}
       >
         <View style={[styles.icon, { backgroundColor: theme['c-button-background'] }]}>
-          <SvgIcon name={icon} rawSize={21} color={destructive ? theme['c-liked'] : theme['c-primary']} />
+          <SvgIcon name={icon} rawSize={21} color={destructive || icon === 'heart-filled' ? theme['c-liked'] : theme['c-primary']} />
         </View>
         <Text style={styles.label} color={destructive ? theme['c-liked'] : theme['c-font']}>{label}</Text>
       </TouchableOpacity>

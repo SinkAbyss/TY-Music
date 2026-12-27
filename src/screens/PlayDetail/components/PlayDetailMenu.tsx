@@ -1,5 +1,4 @@
 import { useImperativeHandle, forwardRef, useState } from 'react'
-import { type Position } from '@/components/common/Menu'
 import SongMenuSheet from '@/components/SongMenuSheet'
 
 export interface SelectInfo {
@@ -21,10 +20,8 @@ export interface PlayDetailMenuProps {
 }
 
 export interface PlayDetailMenuType {
-  show: (selectInfo: SelectInfo, position: Position) => void
+  show: (selectInfo: SelectInfo) => void
 }
-
-export type { Position }
 
 export default forwardRef<PlayDetailMenuType, PlayDetailMenuProps>((props, ref) => {
   const [selection, setSelection] = useState<SelectInfo | null>(null)

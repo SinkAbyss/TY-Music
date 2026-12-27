@@ -1,6 +1,7 @@
-import { forwardRef, useImperativeHandle, useMemo, useRef } from 'react'
-import { StyleSheet, View, TouchableOpacity, TouchableWithoutFeedback } from 'react-native'
+import { forwardRef, useImperativeHandle, useMemo, useRef, useState } from 'react'
+import { Animated, StyleSheet, View, TouchableOpacity, TouchableWithoutFeedback } from 'react-native'
 
+import { PullDownDismissView } from './PullDownDismissView'
 import Modal, { type ModalType } from './Modal'
 import { SvgIcon } from './SvgIcon'
 import { useI18n } from '@/lang'
@@ -18,6 +19,12 @@ const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
   },
+  bottomSheet: {
+    width: '100%',
+    maxHeight: '78%',
+    minHeight: '20%',
+    flexShrink: 1,
+  },
   modalView: {
     overflow: 'hidden',
     elevation: 6,
@@ -32,6 +39,47 @@ const styles = StyleSheet.create({
   closeBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   handle: { width: 36, height: 4, borderRadius: 2, alignSelf: 'center', marginTop: 10 },
 })
+
+const AnimatedPullDown = Animated.createAnimatedComponent(PullDownDismissView)
+
+function BottomSheet({
+  translateY,
+  children,
+  onDismiss,
+}: {
+  translateY: Animated.Value
+  children: React.ReactNode
+  onDismiss: () => void
+}) {
+  const height = useRef(0)
+  const settle = (dy: number, vy: number) => {
+    const sheetHeight = height.current || 320
+    const dismiss = dy > Math.min(96, sheetHeight * 0.3) || (dy > 16 && vy > 0.5)
+    Animated.spring(translateY, {
+      toValue: dismiss ? sheetHeight : 0,
+      velocity: (dismiss ? Math.max(0, vy) : Math.min(0, vy)) * 1000,
+      stiffness: 295,
+      damping: 34.4,
+      overshootClamping: true,
+      useNativeDriver: true,
+    }).start(({ finished }) => {
+      if (finished && dismiss) onDismiss()
+    })
+  }
+
+  return (
+    <AnimatedPullDown
+      style={[styles.bottomSheet, { transform: [{ translateY }] }]}
+      onLayout={event => { height.current = event.nativeEvent.layout.height }}
+      onPullStart={() => translateY.stopAnimation()}
+      onPullMove={({ nativeEvent }) => translateY.setValue(Math.max(0, nativeEvent.dy))}
+      onPullEnd={({ nativeEvent }) => settle(nativeEvent.dy, nativeEvent.vy)}
+      onPullCancel={() => settle(0, 0)}
+    >
+      {children}
+    </AnimatedPullDown>
+  )
+}
 
 export interface PopupProps {
   onHide?: () => void
@@ -66,9 +114,14 @@ export default forwardRef<PopupType, PopupProps>(
     const statusBarHeight = useStatusbarHeight()
 
     const modalRef = useRef<ModalType>(null)
+    const [sheetTranslateY] = useState(() => new Animated.Value(0))
 
     useImperativeHandle(ref, () => ({
       setVisible(visible: boolean) {
+        if (visible) {
+          sheetTranslateY.stopAnimation()
+          sheetTranslateY.setValue(0)
+        }
         modalRef.current?.setVisible(visible)
       },
     }))
@@ -155,10 +208,7 @@ export default forwardRef<PopupType, PopupProps>(
               justifyContent: 'flex-end',
             },
             {
-              width: '100%',
-              maxHeight: '78%',
-              minHeight: '20%',
-              // backgroundColor: 'white',
+              flexGrow: 1,
               borderTopLeftRadius: 28,
               borderTopRightRadius: 28,
             },
@@ -175,9 +225,34 @@ export default forwardRef<PopupType, PopupProps>(
     )
     const contentAfterBackdrop = position === 'bottom' || position === 'right'
 
+    const content = (
+      <View
+        style={{
+          ...styles.modalView,
+          ...modalViewStyle,
+          backgroundColor: theme['c-content-background'],
+        }}
+      >
+        {position === 'bottom' && (
+          <View style={[styles.handle, { backgroundColor: theme['c-border-background'] }]} />
+        )}
+        {!!(title || closeBtn) && (
+          <View style={styles.header}>
+            <Text size={17} style={styles.title} numberOfLines={2}>{title}</Text>
+            {closeBtnComponent}
+          </View>
+        )}
+        {children}
+      </View>
+    )
+
     return (
       <Modal
-        onHide={onHide}
+        onHide={() => {
+          sheetTranslateY.stopAnimation()
+          sheetTranslateY.setValue(0)
+          onHide()
+        }}
         keyHide={keyHide}
         bgHide={false}
         bgColor="rgba(10,20,36,0.42)"
@@ -191,24 +266,14 @@ export default forwardRef<PopupType, PopupProps>(
           }}
         >
           {contentAfterBackdrop ? backdrop : null}
-          <View
-            style={{
-              ...styles.modalView,
-              ...modalViewStyle,
-              backgroundColor: theme['c-content-background'],
-            }}
-          >
-            {position === 'bottom' && (
-              <View style={[styles.handle, { backgroundColor: theme['c-border-background'] }]} />
-            )}
-            {!!(title || closeBtn) && (
-              <View style={styles.header}>
-                <Text size={17} style={styles.title} numberOfLines={2}>{title}</Text>
-                {closeBtnComponent}
-              </View>
-            )}
-            {children}
-          </View>
+          {position === 'bottom' ? (
+            <BottomSheet
+              translateY={sheetTranslateY}
+              onDismiss={() => modalRef.current?.setVisible(false)}
+            >
+              {content}
+            </BottomSheet>
+          ) : content}
           {contentAfterBackdrop ? null : backdrop}
         </View>
       </Modal>

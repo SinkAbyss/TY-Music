@@ -115,18 +115,6 @@ export const OVERLAY_NAV_IDS = new Set<NAV_ID_Type>([
   ...MINE_OVERLAY_IDS,
 ])
 
-export const HEADER_BACK_NAV_IDS = new Set<NAV_ID_Type>([
-  'nav_songlist',
-  'nav_top',
-  'nav_liked_songs',
-  'nav_followed_artists',
-  'nav_subscribed_albums',
-  'nav_love',
-  'nav_download',
-  'nav_search',
-  ...MINE_OVERLAY_IDS,
-])
-
 const NAV_TO_TAB = new Map<NAV_ID_Type, PrimaryTabId>()
 const TAB_MAP = new Map<PrimaryTabId, PrimaryTabConfig>()
 const NAV_TO_DRAWER = new Map<NAV_ID_Type, DrawerCategoryId>()
@@ -155,7 +143,7 @@ export function isOverlayNavId(id: NAV_ID_Type): boolean {
 }
 
 export function isHeaderBackNavId(id: NAV_ID_Type): boolean {
-  return HEADER_BACK_NAV_IDS.has(id)
+  return isOverlayNavId(id) || id === 'nav_liked_songs'
 }
 
 export function getPrimaryTabForNavId(id: NAV_ID_Type): PrimaryTabId | null {
@@ -204,7 +192,8 @@ export function getBackTargetNavId(
 ): NAV_ID_Type | null {
   if (!isOverlayNavId(activeId)) {
     const tab = getPrimaryTabForNavId(activeId)
-    return tab && isHeaderBackNavId(activeId) ? getDefaultNavIdForTab(tab) : null
+    const first = tab && getDefaultNavIdForTab(tab)
+    return first === activeId ? null : first
   }
   if (MINE_OVERLAY_IDS.has(activeId)) return 'nav_mine'
   return normalizePrimaryNavId(lastTabNavId)

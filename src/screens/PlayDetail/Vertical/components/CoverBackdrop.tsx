@@ -448,33 +448,16 @@ export function PlayerBackdrop({
             <View pointerEvents="none" style={StyleSheet.absoluteFill}>
               {NativeFlowBackgroundView ? (
                 <>
-                  {/* 1. 原生 Android 13+ AGSL 自适应明暗液态流光 Shader */}
+                  {/* 原生 Android 13+ AGSL 自适应明暗液态流光 Shader */}
                   <NativeFlowBackgroundView
                     colors={flowColors}
                     isLight={isLightCover}
                     paused={flowPaused}
                     style={StyleSheet.absoluteFill}
                   />
-                  {/* 2. 极轻柔封面散景融合层：浅色封面柔和通透，深色封面丰富光影 */}
-                  {imageSource ? (
-                    <Image
-                      source={imageSource}
-                      blurRadius={26}
-                      resizeMode="cover"
-                      style={[
-                        isLightCover ? styles.ambientCoverVeilLight : styles.ambientCoverVeilDark,
-                        {
-                          width: width * 1.4,
-                          height: height * 1.15,
-                          left: -width * 0.2,
-                          top: -height * 0.08,
-                        },
-                      ]}
-                    />
-                  ) : null}
-                  {/* 3. 仅深色封面底部轻度同色系柔和过渡，浅色封面彻底不压暗 */}
+                  {/* 仅深色封面底部轻度同色系柔和过渡，浅色封面彻底不压暗 */}
                   {!isLightCover ? (
-                    <Svg width={width} height={height} style={StyleSheet.absoluteFill}>
+                    <Svg width="100%" height="100%" viewBox="0 0 100 100" preserveAspectRatio="none" style={StyleSheet.absoluteFill}>
                       <Defs>
                         <LinearGradient id={svgIds.current.scrim} x1="0" y1="0" x2="0" y2="1">
                           <Stop offset="0" stopColor={activeColors.deep} stopOpacity="0.04" />
@@ -482,13 +465,13 @@ export function PlayerBackdrop({
                           <Stop offset="1" stopColor={activeColors.deep} stopOpacity="0.34" />
                         </LinearGradient>
                       </Defs>
-                      <Rect x="0" y="0" width={width} height={height} fill={`url(#${svgIds.current.scrim})`} />
+                      <Rect x="0" y="0" width="100" height="100" fill={`url(#${svgIds.current.scrim})`} />
                     </Svg>
                   ) : null}
                 </>
               ) : (
                 <>
-                  <Svg width={width} height={height} style={StyleSheet.absoluteFill}>
+                  <Svg width="100%" height="100%" viewBox="0 0 100 100" preserveAspectRatio="none" style={StyleSheet.absoluteFill}>
                     <Defs>
                       <LinearGradient id={svgIds.current.base} x1="0" y1="0" x2="0.85" y2="1">
                         <Stop offset="0" stopColor={activeColors.primary} stopOpacity="0.96" />
@@ -496,7 +479,7 @@ export function PlayerBackdrop({
                         <Stop offset="1" stopColor={activeColors.deep} stopOpacity="1" />
                       </LinearGradient>
                     </Defs>
-                    <Rect x="0" y="0" width={width} height={height} fill={`url(#${svgIds.current.base})`} />
+                    <Rect x="0" y="0" width="100" height="100" fill={`url(#${svgIds.current.base})`} />
                   </Svg>
                   <Animated.View
                     style={[
@@ -510,7 +493,7 @@ export function PlayerBackdrop({
                       },
                     ]}
                   >
-                    <Svg width={width} height={height} style={StyleSheet.absoluteFill}>
+                    <Svg width="100%" height="100%" viewBox="0 0 100 100" preserveAspectRatio="none" style={StyleSheet.absoluteFill}>
                       <Defs>
                         <RadialGradient id={svgIds.current.orb1} cx="18%" cy="22%" r="68%">
                           <Stop offset="0" stopColor={activeColors.primary} stopOpacity="0.72" />
@@ -528,9 +511,9 @@ export function PlayerBackdrop({
                           <Stop offset="1" stopColor={activeColors.accent} stopOpacity="0" />
                         </RadialGradient>
                       </Defs>
-                      <Rect x="0" y="0" width={width} height={height} fill={`url(#${svgIds.current.orb1})`} />
-                      <Rect x="0" y="0" width={width} height={height} fill={`url(#${svgIds.current.orb2})`} />
-                      <Rect x="0" y="0" width={width} height={height} fill={`url(#${svgIds.current.orb3})`} />
+                      <Rect x="0" y="0" width="100" height="100" fill={`url(#${svgIds.current.orb1})`} />
+                      <Rect x="0" y="0" width="100" height="100" fill={`url(#${svgIds.current.orb2})`} />
+                      <Rect x="0" y="0" width="100" height="100" fill={`url(#${svgIds.current.orb3})`} />
                     </Svg>
                   </Animated.View>
                 </>
@@ -542,7 +525,7 @@ export function PlayerBackdrop({
                 source={imageSource}
                 blurRadius={blur}
                 resizeMode="cover"
-                style={{ width, height }}
+                style={StyleSheet.absoluteFill}
               />
               <View
                 style={[
@@ -558,9 +541,9 @@ export function PlayerBackdrop({
                 source={imageSource}
                 resizeMode="cover"
                 blurRadius={1}
-                style={{ width, height: height * 0.58 }}
+                style={{ width: '100%', height: '58%' }}
               />
-              <Svg width={width} height={height} style={StyleSheet.absoluteFill}>
+              <Svg width="100%" height="100%" viewBox="0 0 100 100" preserveAspectRatio="none" style={StyleSheet.absoluteFill}>
                 <Defs>
                   <LinearGradient id={svgIds.current.edges} x1="0" y1="0" x2="0" y2="1">
                     <Stop offset="0" stopColor={rootBg} stopOpacity="0.92" />
@@ -573,7 +556,7 @@ export function PlayerBackdrop({
                     <Stop offset="0.78" stopColor={rootBg} stopOpacity="0" />
                   </LinearGradient>
                 </Defs>
-                <Rect width={width} height={height} fill={`url(#${svgIds.current.edges})`} />
+                <Rect x="0" y="0" width="100" height="100" fill={`url(#${svgIds.current.edges})`} />
               </Svg>
             </>
           )}
@@ -588,13 +571,5 @@ const styles = StyleSheet.create({
   root: {
     flex: 1,
     overflow: 'hidden',
-  },
-  ambientCoverVeilDark: {
-    position: 'absolute',
-    opacity: 0.22,
-  },
-  ambientCoverVeilLight: {
-    position: 'absolute',
-    opacity: 0.11,
   },
 })

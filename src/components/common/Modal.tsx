@@ -1,5 +1,5 @@
 // import { createStyle } from '@/utils/tools'
-import { useImperativeHandle, forwardRef, useState, useMemo } from 'react'
+import { useImperativeHandle, forwardRef, useLayoutEffect, useRef, useState, useMemo } from 'react'
 import { Modal, TouchableWithoutFeedback, View, type ModalProps as _ModalProps } from 'react-native'
 import { useStatusbarHeight } from '@/store/common/hook'
 // import { useWindowSize } from '@/utils/hooks'
@@ -43,6 +43,23 @@ export interface ModalType {
   setVisible: (visible: boolean) => void
 }
 
+// RN Modal 的触摸仍可沿 React 树被外层 PanResponder 捕获。
+let visibleModalCount = 0
+
+export function isModalVisible() {
+  return visibleModalCount > 0
+}
+
+function trackModalVisibility(visible: boolean) {
+  if (!visible) return
+  visibleModalCount++
+  return () => { visibleModalCount-- }
+}
+
+export function useModalVisibility(visible: boolean) {
+  useLayoutEffect(() => trackModalVisibility(visible), [visible])
+}
+
 export default forwardRef<ModalType, ModalProps>(
   (
     {
@@ -57,28 +74,17 @@ export default forwardRef<ModalType, ModalProps>(
     ref
   ) => {
     const [visible, setVisible] = useState(false)
-    // const { window: windowSize } = useWindowSize()
+    const requested = useRef(false)
     const statusBarHeight = useStatusbarHeight()
-    const handleRequestClose = () => {
-      if (keyHide) {
-        setVisible(false)
-        onHide()
-      }
-    }
-    const handleBgClose = () => {
-      if (bgHide) {
-        setVisible(false)
-        onHide()
-      }
-    }
+    useModalVisibility(visible)
 
-    useImperativeHandle(ref, () => ({
-      setVisible(_visible) {
-        if (visible == _visible) return
-        setVisible(_visible)
-        if (!_visible) onHide()
-      },
-    }))
+    const changeVisibility = (next: boolean) => {
+      if (requested.current === next) return
+      requested.current = next
+      setVisible(next)
+      if (!next) onHide()
+    }
+    useImperativeHandle(ref, () => ({ setVisible: changeVisibility }))
 
     const memoChildren = useMemo(() => children, [children])
 
@@ -89,7 +95,7 @@ export default forwardRef<ModalType, ModalProps>(
         hardwareAccelerated={true}
         statusBarTranslucent={true}
         visible={visible}
-        onRequestClose={handleRequestClose}
+        onRequestClose={() => { if (keyHide) changeVisibility(false) }}
         {...props}
       >
         {/* <StatusBar /> */}
@@ -97,7 +103,7 @@ export default forwardRef<ModalType, ModalProps>(
         {bgHide ? (
           <TouchableWithoutFeedback
             style={{ flex: 1, paddingTop: statusBarPadding ? statusBarHeight : 0 }}
-            onPress={handleBgClose}
+            onPress={() => changeVisibility(false)}
           >
             <View style={{ flex: 1, backgroundColor: bgColor }}>{memoChildren}</View>
           </TouchableWithoutFeedback>

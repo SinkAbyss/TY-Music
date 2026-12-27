@@ -1,7 +1,6 @@
 package com.lxnetease.music.mobile.utils;
 
 import android.view.MotionEvent;
-import android.view.ViewConfiguration;
 import android.view.ViewParent;
 import com.facebook.react.uimanager.PixelUtil;
 import com.facebook.react.uimanager.ThemedReactContext;
@@ -28,15 +27,22 @@ public class HomePagerPageManager extends ReactViewManager {
   }
 
   private static final class Page extends ReactViewGroup {
-    private final int slop;
+    // 与 homeGesture.ts 的起手距离及方向判定一致。
+    private final float slop = PixelUtil.toPixelFromDIP(8);
     private float region;
     private float startX;
     private float startY;
     private boolean deciding;
+    private boolean drawerDrag;
 
     Page(ThemedReactContext context) {
       super(context);
-      slop = ViewConfiguration.get(context).getScaledTouchSlop();
+    }
+
+    @Override
+    public boolean onInterceptTouchEvent(MotionEvent event) {
+      // 取消子列表的触摸序列，保留 RootView 向 JS 分发的同一串事件。
+      return drawerDrag || super.onInterceptTouchEvent(event);
     }
 
     @Override
@@ -44,23 +50,35 @@ public class HomePagerPageManager extends ReactViewManager {
       int action = event.getActionMasked();
       ViewParent parent = getParent();
       if (action == MotionEvent.ACTION_DOWN) {
-        startX = event.getX();
-        startY = event.getY();
-        deciding = region < 0 || (region > 0 && startX <= region);
+        startX = event.getRawX();
+        startY = event.getRawY();
+        drawerDrag = false;
+        deciding = region < 0 || (region > 0 && event.getX() <= region);
         if (deciding && parent != null) parent.requestDisallowInterceptTouchEvent(true);
       } else if (deciding && action == MotionEvent.ACTION_MOVE) {
-        float dx = event.getX() - startX;
-        float dy = event.getY() - startY;
-        if (Math.abs(dx) > slop || Math.abs(dy) > slop) {
+        float dx = event.getRawX() - startX;
+        float dy = Math.abs(event.getRawY() - startY);
+        if (event.getPointerCount() == 1 && dx >= slop && dx >= dy * 1.15f) {
+          drawerDrag = true;
           deciding = false;
-          if (dx < 0 && -dx > Math.abs(dy) && parent != null) {
-            parent.requestDisallowInterceptTouchEvent(false);
-          }
+        } else if (-dx >= slop && -dx > dy) {
+          deciding = false;
+          if (parent != null) parent.requestDisallowInterceptTouchEvent(false);
+        } else if (dy >= slop && dy >= Math.abs(dx)) {
+          deciding = false;
         }
-      } else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+      } else if (
+        action == MotionEvent.ACTION_POINTER_DOWN ||
+        action == MotionEvent.ACTION_UP ||
+        action == MotionEvent.ACTION_CANCEL
+      ) {
         deciding = false;
+        drawerDrag = false;
       }
-      return super.dispatchTouchEvent(event);
+      boolean handled = super.dispatchTouchEvent(event);
+      // 子控件收到 CANCEL 后可能释放父级拦截，右滑期间不可再交给 PagerView。
+      if (drawerDrag && parent != null) parent.requestDisallowInterceptTouchEvent(true);
+      return handled;
     }
   }
 }

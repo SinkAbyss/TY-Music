@@ -6,6 +6,7 @@ import {
   TouchableWithoutFeedback,
   View,
 } from 'react-native'
+import { isModalVisible } from '@/components/common/Modal'
 import Content from './Content'
 import { HomeControlContext, useHomeDetail } from '../HomeInteractionContext'
 import PushDrawer from './PushDrawer'
@@ -193,40 +194,50 @@ export default memo(({ componentId }: { componentId: string }) => {
     let x = 0
     let y = 0
     let session: number | null = null
-    let initialDx = 0
     const terminate = () => {
       if (session !== null) drawer.terminateDrag(session)
       session = null
     }
     return PanResponder.create({
       onStartShouldSetPanResponderCapture: evt => {
+        if (isModalVisible()) return false
         controlTouched.current = false
         x = evt.nativeEvent.pageX
         y = evt.nativeEvent.pageY
         return false
       },
-      onMoveShouldSetPanResponderCapture: (evt, gs) => {
-        const capture = canStartDrawerGesture({
-          ...layout.current, x, y, dx: gs.dx, dy: gs.dy,
+      onMoveShouldSetPanResponderCapture: evt => {
+        if (isModalVisible()) return false
+        return canStartDrawerGesture({
+          ...layout.current, x, y,
+          dx: evt.nativeEvent.pageX - x,
+          dy: evt.nativeEvent.pageY - y,
           controlTouched: controlTouched.current,
           touches: evt.nativeEvent.touches.length,
           navId: commonState.navActiveId,
           playerPhase: player.phase,
           drawerPhase: drawer.phase,
         })
-        if (capture) initialDx = gs.dx
-        return capture
       },
-      onPanResponderTerminationRequest: () => false,
-      onPanResponderGrant: () => {
+      onPanResponderTerminationRequest: evt => evt.nativeEvent.touches.length > 1,
+      // Grant 会重置 gs.dx，始终以按下时的屏幕坐标为原点。
+      onPanResponderGrant: evt => {
+        if (evt.nativeEvent.touches.length !== 1) return
         session = drawer.startDrag()
-        if (session !== null) drawer.moveDrag(session, initialDx)
+        if (session !== null) drawer.moveDrag(session, evt.nativeEvent.pageX - x)
       },
-      onPanResponderMove: (_evt, gs) => {
-        if (session !== null) drawer.moveDrag(session, initialDx + gs.dx)
+      onPanResponderStart: evt => {
+        if (evt.nativeEvent.touches.length > 1) terminate()
       },
-      onPanResponderRelease: (_evt, gs) => {
-        if (session !== null) drawer.releaseDrag(session, initialDx + gs.dx, gs.vx)
+      onPanResponderMove: evt => {
+        if (evt.nativeEvent.touches.length !== 1) {
+          terminate()
+          return
+        }
+        if (session !== null) drawer.moveDrag(session, evt.nativeEvent.pageX - x)
+      },
+      onPanResponderRelease: (evt, gs) => {
+        if (session !== null) drawer.releaseDrag(session, evt.nativeEvent.pageX - x, gs.vx)
         session = null
       },
       onPanResponderTerminate: terminate,

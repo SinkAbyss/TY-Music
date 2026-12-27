@@ -1,5 +1,6 @@
 import { memo, useState, useEffect } from 'react'
 import { View, ScrollView, TouchableOpacity, Modal } from 'react-native'
+import { useModalVisibility } from '@/components/common/Modal'
 import Text from '@/components/common/Text'
 import { useI18n } from '@/lang'
 import { SvgIcon } from '@/components/common/SvgIcon'
@@ -68,6 +69,7 @@ export default memo(({ visible, onClose, onConfirm }: StylizedModalProps) => {
   const theme = useTheme()
   const surface = useCardSurface()
   const t = useI18n()
+  useModalVisibility(visible)
   const [selectedCategoryName, setSelectedCategoryName] = useState<keyof typeof CATEGORIES>('曲风')
   const [selectedTags, setSelectedTags] = useState<number[]>([])
 

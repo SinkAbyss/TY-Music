@@ -7,7 +7,7 @@ import { useI18n } from '@/lang'
 import FrostedGlass, { HeaderBackdrop } from '@/components/common/FrostedGlass'
 import { SvgIcon } from '@/components/common/SvgIcon'
 import Text from '@/components/common/Text'
-import { useHeaderState, useHomeDetail } from '../HomeInteractionContext'
+import { useHeaderState } from '../HomeInteractionContext'
 import SearchTypeSelector from '@/screens/Home/Views/Search/SearchTypeSelector'
 import {
   DRAWER_CATEGORIES,
@@ -37,9 +37,7 @@ export default memo(
   const statusBarHeight = useStatusbarHeight()
 
   const { showBack, title: pageTitle, showSearchTypes, onSearch, back } = useHeaderState(navId)
-  const detail = useHomeDetail(navId)
   const activeCat = getDrawerCategoryForNavId(navId)
-  const backVisible = detail || (showBack && !activeCat)
   const headerHeight = statusBarHeight + FLOATING_HEADER_BAR_HEIGHT
 
   const title = pageTitle || (activeCat && !isHeaderBackNavId(navId)
@@ -79,9 +77,10 @@ export default memo(
           },
         ]}
       >
-        <View pointerEvents="box-none" style={[styles.left, floating && !showSearchTypes && styles.side, backVisible && styles.withBack]}>
-          {button('menu-hamburger', t('drawer_open_menu'), onToggleDrawer)}
-          {backVisible && button('back-arrow', t('back'), back)}
+        <View pointerEvents="box-none" style={[styles.left, floating && !showSearchTypes && styles.side]}>
+          {showBack
+            ? button('back-arrow', t('back'), back)
+            : button('menu-hamburger', t('drawer_open_menu'), onToggleDrawer)}
         </View>
         <View pointerEvents="none" style={[styles.title, !floating && styles.classicTitle]}>
           <Text
@@ -115,7 +114,6 @@ const styles = StyleSheet.create({
     zIndex: 18,
   },
   left: { flexDirection: 'row', gap: 6 },
-  withBack: { minWidth: 86 },
   side: { flex: 1, minWidth: 40 },
   classicRight: { maxWidth: '60%' },
   right: { flexDirection: 'row', justifyContent: 'flex-end', height: '100%', alignItems: 'center' },

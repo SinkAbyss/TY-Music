@@ -3,8 +3,6 @@ import { useHomeBack, useHomeHeader } from '@/screens/Home/HomeInteractionContex
 import { useCallback, useLayoutEffect, useState } from 'react'
 import { useHorizontalMode } from '@/utils/hooks'
 import commonState from '@/store/common/state'
-import { setNavActiveId } from '@/core/common'
-import { getBackTargetNavId } from '@/screens/Home/tabs'
 import Vertical from './Vertical'
 import Horizontal from './Horizontal'
 import { type SettingScreenIds, type SubPage } from './Main'
@@ -56,20 +54,18 @@ export default function Settings() {
   const back = useCallback(() => {
     if (stack.children.length) {
       setStack({ ...stack, children: stack.children.slice(0, -1) })
-    } else if (!wide && stack.root && !stack.direct) {
-      setStack({ root: null, direct: false, children: [] })
     } else {
-      const target = getBackTargetNavId('nav_setting', commonState.lastNavActiveId) ?? 'nav_mine'
-      setNavActiveId(target)
+      setStack({ root: null, direct: false, children: [] })
     }
-  }, [wide, stack])
+  }, [stack])
 
   const t = useI18n()
   const title = typeof page === 'object'
     ? t(`setting_style_${page.style}`)
     : selected ? t(`setting_${page ?? selected}`) : undefined
-  useHomeHeader({ showBack: selected !== null, title })
-  useHomeBack(true, back)
+  useHomeHeader({ showBack: true, title })
+  // 目录页及账号直达子页交由首页路由，按 lastNavActiveId 返回进入设置前的来源页。
+  useHomeBack(stack.children.length > 0 || (!wide && !!stack.root && !stack.direct), back)
 
   const Layout = wide ? Horizontal : Vertical
   return <Layout selected={selected} onSelect={select} path={stack.children} open={open} />

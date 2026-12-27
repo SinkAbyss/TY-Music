@@ -165,7 +165,9 @@ export default memo(() => {
       ))}
 
       <LazyPane navId="nav_mine" active={navActiveId === 'nav_mine'}>
-        <MineTab onReportMonth={setReportMonth} />
+        <HomePagerPage style={styles.content} drawerRegion={mini ? -1 : 0}>
+          <MineTab onReportMonth={setReportMonth} />
+        </HomePagerPage>
       </LazyPane>
 
       {navActiveId === 'nav_search' ? (

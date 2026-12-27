@@ -1,12 +1,11 @@
 import {createStyle, toast} from '@/utils/tools'
-import { View, TouchableOpacity } from 'react-native'
+import { View } from 'react-native'
 import PlayModeBtn from './PlayModeBtn'
 import MusicAddBtn from './MusicAddBtn'
 import DesktopLyricBtn from './DesktopLyricBtn'
 import CommentBtn from './CommentBtn'
 import {memo, useRef, useCallback, useEffect} from 'react'
 import Btn from './Btn'
-import { type Position } from '@/screens/Home/Views/Mylist/MusicList/ListMenu'
 import PlayDetailMenu, { type PlayDetailMenuType, type SelectInfo } from '@/screens/PlayDetail/components/PlayDetailMenu'
 import playerState from '@/store/player/state'
 import { handleDislikeMusic, handleShare, handleShowMusicSourceDetail } from '@/screens/Home/Views/Mylist/MusicList/listAction'
@@ -23,7 +22,6 @@ import { usePlayMusicInfo } from '@/store/player/hook'
 
 export default memo(({ componentId }: { componentId: string }) => {
   const menuRef = useRef<PlayDetailMenuType>(null);
-  const moreBtnRef = useRef<TouchableOpacity>(null);
   const musicAddModalRef = useRef<MusicAddModalType>(null);
   const musicDownloadModalRef = useRef<MusicDownloadModalType>(null);
   const similarSongsModalRef = useRef<SimilarSongsModalType>(null);
@@ -53,15 +51,7 @@ export default memo(({ componentId }: { componentId: string }) => {
     const musicInfo = playerState.playMusicInfo.musicInfo;
     if (!musicInfo) return;
 
-    moreBtnRef.current?.measure((fx, fy, width, height, px, py) => {
-      const position: Position = {
-        x: Math.ceil(px),
-        y: Math.ceil(py),
-        w: Math.ceil(width),
-        h: Math.ceil(height),
-      };
-      menuRef.current?.show({ musicInfo: 'progress' in musicInfo ? musicInfo.metadata.musicInfo : musicInfo }, position);
-    });
+    menuRef.current?.show({ musicInfo: 'progress' in musicInfo ? musicInfo.metadata.musicInfo : musicInfo });
   }, []);
 
   const onSongInfo = (info: SelectInfo) => {
@@ -133,7 +123,7 @@ export default memo(({ componentId }: { componentId: string }) => {
         <MusicAddBtn />
         <PlayModeBtn />
         {isOneDrive || isLocal ? null : <CommentBtn />}
-        {musicInfo ? <Btn icon="dots-vertical" onPress={handleShowMenu} ref={moreBtnRef} /> : null}
+        {musicInfo ? <Btn icon="dots-vertical" onPress={handleShowMenu} /> : null}
       </View>
 
       <PlayDetailMenu

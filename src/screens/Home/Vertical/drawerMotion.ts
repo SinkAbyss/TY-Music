@@ -74,9 +74,17 @@ export function createDrawerMotion(width: number, driver: DrawerDriver, changed:
     driver.setValue(lastX)
     if (active.pendingRelease) {
       const { velocity } = active.pendingRelease
-      const open = velocity > 350 ? true : velocity < -350 ? false : lastX > width * 0.42
+      const threshold = width * (targetOpen ? 0.42 : 0.30)
+      const open = velocity > 260 || (velocity >= -350 && lastX >= threshold)
       settle(open, false, velocity)
     }
+  }
+
+  function finishDrag(session: number, dx: number, vx: number) {
+    if (session !== token || !drag || drag.pendingRelease) return
+    drag.latestDx = dx
+    drag.pendingRelease = { velocity: Math.max(-2400, Math.min(2400, vx * 1000)) }
+    if (!drag.reading) apply(drag)
   }
 
   return {
@@ -96,10 +104,13 @@ export function createDrawerMotion(width: number, driver: DrawerDriver, changed:
     startDrag() {
       if (phase === 'disposed' || phase === 'dragging') return null
       const session = ++token
-      const active: DrawerDrag = { startX: lastX, latestDx: 0, reading: true, pendingRelease: null }
+      // 静止端点的位置已知，只有中断弹簧才需要异步读取原生位移。
+      const reading = phase === 'opening' || phase === 'closing'
+      const active: DrawerDrag = { startX: lastX, latestDx: 0, reading, pendingRelease: null }
       drag = active
       phase = 'dragging'
       changed()
+      if (!reading) return session
       driver.stopAnimation(value => {
         if (session !== token || !active.reading) return
         active.reading = false
@@ -113,14 +124,10 @@ export function createDrawerMotion(width: number, driver: DrawerDriver, changed:
       drag.latestDx = dx
       if (!drag.reading) apply(drag)
     },
-    releaseDrag(session: number, dx: number, vx: number) {
-      if (session !== token || !drag || drag.pendingRelease) return
-      drag.latestDx = dx
-      drag.pendingRelease = { velocity: Math.max(-2400, Math.min(2400, vx * 1000)) }
-      if (!drag.reading) apply(drag)
-    },
+    releaseDrag: finishDrag,
     terminateDrag(session: number) {
-      if (session === token && drag && !drag.pendingRelease) settle(targetOpen)
+      // 原生取消没有松手速度。按最后一帧的实际位置结算，保留尚未回读的位移。
+      if (drag) finishDrag(session, drag.latestDx, 0)
     },
     dispose() {
       if (phase === 'disposed') return

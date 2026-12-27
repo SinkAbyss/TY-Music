@@ -42,7 +42,7 @@ export default memo(() => {
         }}
       >
         <View style={styles.left}>
-          {showBack || navId === 'nav_setting' ? (
+          {showBack ? (
             <TouchableOpacity
               style={styles.backBtn}
               onPress={back}

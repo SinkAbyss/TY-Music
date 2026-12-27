@@ -29,7 +29,7 @@ export const HomeControlContext = createContext<{ current: boolean } | null>(nul
 export function useHomeDetail(navId: NAV_ID_Type) {
   const detail = useContext(HomeDetailContext)
   const header = useContext(HomeHeaderContext)
-  return detail === navId || (header?.navId === navId && header.showBack)
+  return isHeaderBackNavId(navId) || detail === navId || (header?.navId === navId && header.showBack)
 }
 
 const openSearch = () => setNavActiveId('nav_search')
@@ -38,7 +38,7 @@ export function useHeaderState(navId: NAV_ID_Type) {
   const header = useContext(HomeHeaderContext)
   const override = header?.navId === navId ? header : null
   return {
-    showBack: override?.showBack ?? isHeaderBackNavId(navId),
+    showBack: useHomeDetail(navId),
     title: override?.title,
     showSearchTypes: navId === 'nav_search' && !override,
     onSearch: override ? override.onSearch : getSearchScope(navId) ? openSearch : undefined,

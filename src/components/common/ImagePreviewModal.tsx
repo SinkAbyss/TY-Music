@@ -1,5 +1,6 @@
 import { memo, useCallback, useEffect, useMemo, useState } from 'react'
 import { Modal, TouchableOpacity, TouchableWithoutFeedback, View } from 'react-native'
+import { useModalVisibility } from './Modal'
 import FastImage from '@d11/react-native-fast-image'
 import Image, { getSize } from './Image'
 import { useWindowSize } from '@/utils/hooks'
@@ -18,6 +19,7 @@ interface Props {
 export default memo(({ visible, url, name = 'image', onClose }: Props) => {
   const windowSize = useWindowSize()
   const theme = useTheme()
+  useModalVisibility(visible)
   const [isActionVisible, setActionVisible] = useState(false)
   const imageUrl = typeof url == 'string' && url.startsWith('/') ? `file://${url}` : url
   const maxImageSize = useMemo(() => ({

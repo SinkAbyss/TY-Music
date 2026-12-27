@@ -6,6 +6,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native'
+import { isModalVisible } from '@/components/common/Modal'
 import FastImage, { type Source as FastImageSource } from '@d11/react-native-fast-image'
 import { useTheme } from '@/store/theme/hook'
 import { useI18n } from '@/lang'
@@ -298,6 +299,7 @@ export default memo(
       }
       return PanResponder.create({
         onStartShouldSetPanResponderCapture: evt => {
+          if (isModalVisible()) return false
           multiTouch = evt.nativeEvent.touches.length !== 1
           if (multiTouch) return false
           startY = evt.nativeEvent.pageY
@@ -307,6 +309,7 @@ export default memo(
           return true
         },
         onMoveShouldSetPanResponderCapture: (evt, gs) => {
+          if (isModalVisible()) return false
           if (evt.nativeEvent.touches.length !== 1) multiTouch = true
           if (multiTouch || scrubbing.current) return false
           const { pageIndex, queuePhase } = presentation.getSnapshot()

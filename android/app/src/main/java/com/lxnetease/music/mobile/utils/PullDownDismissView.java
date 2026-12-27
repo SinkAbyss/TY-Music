@@ -7,6 +7,8 @@ import android.view.ViewConfiguration;
 import android.view.ViewGroup;
 import android.widget.ScrollView;
 
+import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
+
 import com.facebook.react.bridge.Arguments;
 import com.facebook.react.bridge.WritableMap;
 import com.facebook.react.uimanager.ThemedReactContext;
@@ -18,6 +20,7 @@ public class PullDownDismissView extends ReactViewGroup {
   private final int touchSlop;
   private final float density;
   private float downX, downY;
+  private float localX, localY;
   private VelocityTracker velocity;
   private boolean pulling;
 
@@ -27,14 +30,20 @@ public class PullDownDismissView extends ReactViewGroup {
     density = getResources().getDisplayMetrics().density;
   }
 
-  private static boolean canScrollUp(View view) {
+  // 只检查按下位置下方的滚动容器，列表滚动后抓手和标题仍可下拉。
+  private static boolean canScrollUp(View view, float x, float y) {
     if (view.getVisibility() != VISIBLE) return false;
+    if (view instanceof SwipeRefreshLayout && view.isEnabled()) return true;
     if (view.canScrollVertically(-1)) return true;
     // ReactScrollView 之下只有歌曲行，无需遍历整份列表。
     if (view instanceof ScrollView || !(view instanceof ViewGroup)) return false;
     ViewGroup group = (ViewGroup) view;
     for (int i = 0; i < group.getChildCount(); i++) {
-      if (canScrollUp(group.getChildAt(i))) return true;
+      View child = group.getChildAt(i);
+      float cx = x + group.getScrollX() - child.getX();
+      float cy = y + group.getScrollY() - child.getY();
+      if (cx >= 0 && cy >= 0 && cx < child.getWidth() && cy < child.getHeight()
+          && canScrollUp(child, cx, cy)) return true;
     }
     return false;
   }
@@ -52,7 +61,9 @@ public class PullDownDismissView extends ReactViewGroup {
     int action = event.getActionMasked();
     if (action == MotionEvent.ACTION_DOWN) {
       resetPull();
-      if (isEnabled() && !canScrollUp(this)) {
+      localX = event.getX();
+      localY = event.getY();
+      if (isEnabled() && !canScrollUp(this, localX, localY)) {
         downX = event.getRawX();
         downY = event.getRawY();
         velocity = VelocityTracker.obtain();
@@ -65,7 +76,7 @@ public class PullDownDismissView extends ReactViewGroup {
         float dy = event.getRawY() - downY;
         float dx = event.getRawX() - downX;
         track(event);
-        if (dy > touchSlop && dy > Math.abs(dx) * 1.15f && !canScrollUp(this)) {
+        if (dy > touchSlop && dy > Math.abs(dx) * 1.15f && !canScrollUp(this, localX, localY)) {
           pulling = true;
           NativeGestureUtil.notifyNativeGestureStarted(this, event);
           emit("topPullStart", null);

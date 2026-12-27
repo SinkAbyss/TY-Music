@@ -38,9 +38,14 @@ assert.deepEqual(
 assert.equal(tabs.getDrawerCategoryForNavId('nav_setting'), 'setting')
 assert.equal(tabs.getDrawerCategoryForNavId('nav_local_music'), 'library')
 assert.equal(tabs.isHeaderBackNavId('nav_search'), true)
-assert.equal(tabs.isHeaderBackNavId('nav_setting'), false)
-assert.equal(tabs.isHeaderBackNavId('nav_songlist'), true)
-assert.equal(tabs.isHeaderBackNavId('nav_top'), true)
+assert.equal(tabs.isHeaderBackNavId('nav_setting'), true)
+assert.equal(tabs.isHeaderBackNavId('nav_liked_songs'), true)
+for (const tab of tabs.PRIMARY_TABS) {
+  for (const navId of tab.navIds) {
+    assert.equal(tabs.isHeaderBackNavId(navId), false, navId)
+    assert.equal(tabs.getBackTargetNavId('nav_setting', navId), navId)
+  }
+}
 assert.equal(tabs.getSearchScope('nav_top'), 'discover')
 assert.equal(tabs.getSearchScope('nav_my_playlist'), 'netease')
 assert.equal(tabs.getSearchScope('nav_followed_artists'), 'netease')
@@ -86,7 +91,6 @@ assert.equal(tabs.resolveStartupNavId('last', null), 'nav_daily_rec')
 assert.equal(tabs.getBackTargetNavId('nav_listening_rank', 'nav_daily_rec'), 'nav_mine')
 assert.equal(tabs.getBackTargetNavId('nav_play_history', 'nav_love'), 'nav_mine')
 assert.equal(tabs.getBackTargetNavId('nav_search', 'nav_my_playlist'), 'nav_my_playlist')
-assert.equal(tabs.getBackTargetNavId('nav_setting', 'nav_mine'), 'nav_mine')
 assert.equal(tabs.getBackTargetNavId('nav_search', 'nav_onedrive'), 'nav_daily_rec')
 assert.equal(tabs.getBackTargetNavId('nav_daily_rec', 'nav_mine'), null)
 assert.equal(tabs.getBackTargetNavId('nav_mine', 'nav_daily_rec'), null)
@@ -502,6 +506,26 @@ assert.ok(playDetailVerticalSrc.includes('onMoveShouldSetPanResponderCapture'))
 assert.ok(playDetailVerticalSrc.includes("gestureModeRef.current = 'queue'"))
 assert.ok(playDetailVerticalSrc.includes("gestureModeRef.current = 'dismiss'"))
 assert.ok(playDetailVerticalSrc.includes('queueTrackY'))
+// 两层弹窗按任意顺序卸载，最后一层关闭后才恢复底层手势。
+{
+  const source = fs.readFileSync('src/components/common/Modal.tsx', 'utf8')
+  const { isModalVisible, trackModalVisibility } = load(
+    source.match(/let visibleModalCount[\s\S]*?function trackModalVisibility[\s\S]*?\n\}/)[0] +
+      '\nexport { trackModalVisibility }',
+  )
+  trackModalVisibility(false)
+  assert.equal(isModalVisible(), false)
+  const first = trackModalVisibility(true)
+  const second = trackModalVisibility(true)
+  first()
+  assert.equal(isModalVisible(), true)
+  second()
+  assert.equal(isModalVisible(), false)
+  for (const host of [homeVerticalSrc, morphSheetSrc, playDetailVerticalSrc]) {
+    assert.match(host, /onMoveShouldSetPanResponderCapture: [^\n]*\{\s*if \(isModalVisible\(\)\) return false/)
+  }
+  assert.match(morphSheetSrc, /onStartShouldSetPanResponderCapture: [^\n]*\{\s*if \(isModalVisible\(\)\) return false/)
+}
 const runtimeSrc = fs.readFileSync('src/navigation/screenRuntime.ts', 'utf8')
 assert.ok(fs.readFileSync('src/components/common/StatusBar.tsx', 'utf8').includes('Navigation.mergeOptions(componentId'))
 assert.ok(runtimeSrc.includes('registerComponentDidAppearListener'))
@@ -676,7 +700,10 @@ const settingIndexSrc = fs.readFileSync('src/screens/Home/Views/Setting/index.ts
 assert.ok(settingIndexSrc.includes('useHomeBack('))
 assert.match(settingIndexSrc, /commonState.navActiveId === 'nav_setting' && savedSettingStack\s*\? savedSettingStack/)
 assert.ok(settingIndexSrc.includes("if (commonState.navActiveId !== 'nav_setting') savedSettingStack = null"))
-assert.ok(fs.readFileSync('src/screens/Home/Vertical/Header.tsx', 'utf8').includes('floating && !showSearchTypes && styles.side'))
+const headerSrc = fs.readFileSync('src/screens/Home/Vertical/Header.tsx', 'utf8')
+assert.ok(headerSrc.includes('floating && !showSearchTypes && styles.side'))
+assert.match(headerSrc, /showBack\s*\? button\('back-arrow', t\('back'\), back\)\s*: button\('menu-hamburger'/)
+assert.ok(settingIndexSrc.includes('useHomeHeader({ showBack: true, title })'))
 const localMusicSrc = fs.readFileSync('src/screens/Home/Views/LocalMusic/index.tsx', 'utf8')
 assert.ok(localMusicSrc.includes('useHomeBack('))
 assert.match(localMusicSrc, /display: selectedGroup \? 'none' : 'flex'[\s\S]*?data=\{visibleGroups\}/)
@@ -792,12 +819,11 @@ function playerCase() {
   const { driver, reads, writes, animations } = motion()
   const drawer = createDrawerMotion(200, driver, () => {})
   drawer.releaseDrag(drawer.startDrag(), 199.5, 2)
-  reads[0](0)
   assert.equal(drawer.phase, 'open')
   assert.equal(writes.at(-1), 200)
   assert.equal(animations.length, 0)
   drawer.releaseDrag(drawer.startDrag(), -150, 0.2)
-  reads[1](200)
+  assert.equal(reads.length, 0)
   assert.equal(animations[0].to, 0)
   assert.equal(animations[0].velocity, 0)
 }
@@ -961,6 +987,21 @@ for (const [x, dx, expected] of [[86, -20, 66], [122, 15, 137]]) {
   assert.equal(drawer.phase, dx > 0 ? 'open' : 'closed')
 }
 
+// 200dp 抽屉：慢拖 30% 或轻拨展开，原生取消按最后位移结算。
+for (const [dx, vx, cancel, target] of [
+  [59, 0, false, 0], [60, 0, false, 200], [25, 0.28, false, 200],
+  [30, 0, true, 0], [100, 0, true, 200],
+]) {
+  const { driver, writes, animations } = motion()
+  const drawer = createDrawerMotion(200, driver, () => {})
+  const session = drawer.startDrag()
+  drawer.moveDrag(session, dx)
+  assert.deepEqual(writes, [dx])
+  if (cancel) drawer.terminateDrag(session)
+  else drawer.releaseDrag(session, dx, vx)
+  assert.equal(animations[0].to, target)
+}
+
 for (const action of ['terminate', 'close', 'resize', 'dispose']) {
   const { driver, reads, writes, animations } = motion()
   const drawer = createDrawerMotion(200, driver, () => {})
@@ -972,11 +1013,11 @@ for (const action of ['terminate', 'close', 'resize', 'dispose']) {
   if (action === 'resize') drawer.resize(180)
   if (action === 'dispose') drawer.dispose()
   reads[0](86)
-  if (action === 'terminate' || action === 'close') reads[1](86)
+  if (action === 'close') reads[1](86)
   drawer.releaseDrag(session, -50, -1)
   animations.forEach(animation => animation.done(true))
-  assert.deepEqual(writes, action === 'resize' ? [180] : [])
-  assert.equal(drawer.phase, { terminate: 'open', close: 'closed', resize: 'open', dispose: 'disposed' }[action])
+  assert.deepEqual(writes, action === 'resize' ? [180] : action === 'terminate' ? [66] : [])
+  assert.equal(drawer.phase, { terminate: 'closed', close: 'closed', resize: 'open', dispose: 'disposed' }[action])
 }
 for (const phase of ['closed', 'opening', 'dragging', 'open', 'closing', 'disposed']) {
   const view = deriveDrawerView(phase, false)
@@ -997,7 +1038,7 @@ const swipe = {
   playerPhase: 'closed', drawerPhase: 'closed', navId: 'nav_songlist', touches: 1,
   x: 40, y: 300, dx: 25, dy: 3, miniPlayerTop: 800 - floating.bottom - floating.height, detailOpen: false, controlTouched: false,
 }
-for (const navId of ['nav_daily_rec', 'nav_my_playlist', 'nav_local_music', 'nav_mine', 'nav_setting']) {
+for (const navId of ['nav_daily_rec', 'nav_my_playlist', 'nav_local_music', 'nav_mine']) {
   for (const x of [0, 24, 48, 49, 240, 390]) {
     assert.equal(canStartDrawerGesture({ ...swipe, navId, x }), true, navId)
     assert.equal(canStartDrawerGesture({ ...swipe, navId, x, detailOpen: true }), false, navId)
@@ -1010,7 +1051,7 @@ for (const navId of ['nav_songlist', 'nav_top', 'nav_followed_artists', 'nav_sub
     assert.equal(canStartDrawerGesture({ ...swipe, navId, x, detailOpen: true }), false, navId)
   }
 }
-for (const navId of ['nav_liked_songs', 'nav_search', 'nav_month', 'nav_year', 'nav_today', 'nav_listening_rank', 'nav_play_history']) {
+for (const navId of ['nav_setting', 'nav_liked_songs', 'nav_search', 'nav_month', 'nav_year', 'nav_today', 'nav_listening_rank', 'nav_play_history']) {
   assert.equal(canStartDrawerGesture({ ...swipe, navId, x: 8 }), false, navId)
 }
 for (const inset of [0, 24, 48]) {
@@ -1021,8 +1062,9 @@ for (const inset of [0, 24, 48]) {
     assert.equal(canStartDrawerGesture({ ...swipe, miniPlayerTop, y }), false)
   }
 }
+assert.equal(canStartDrawerGesture({ ...swipe, dx: 8, dy: 6 }), true)
 for (const changes of [
-  { dx: 13 }, { controlTouched: true }, { y: 740 }, { touches: 2 }, { dx: -15 }, { dy: 30 },
+  { dx: 7 }, { dx: 8, dy: 8 }, { controlTouched: true }, { y: 740 }, { touches: 2 }, { dx: -15 }, { dy: 30 },
   { playerPhase: 'closing' }, { playerPhase: 'open' },
 ]) assert.equal(canStartDrawerGesture({ ...swipe, ...changes }), false)
 for (const drawerPhase of ['open', 'opening']) {
@@ -1030,7 +1072,7 @@ for (const drawerPhase of ['open', 'opening']) {
   for (const changes of [
     { navId: 'nav_daily_rec' }, { navId: 'nav_setting' }, { navId: 'nav_search' }, { y: 30 },
   ]) assert.equal(canStartDrawerGesture({ ...close, ...changes }), true)
-  for (const changes of [{ y: 770 }, { controlTouched: true }, { touches: 2 }, { dx: -12 }, { dy: 30 }, { dx: 25 }, { playerPhase: 'open' }]) {
+  for (const changes of [{ y: 770 }, { controlTouched: true }, { touches: 2 }, { dx: -7 }, { dy: 30 }, { dx: 25 }, { playerPhase: 'open' }]) {
     assert.equal(canStartDrawerGesture({ ...close, ...changes }), false)
   }
 }

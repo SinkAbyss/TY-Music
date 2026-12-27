@@ -16,6 +16,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native'
+import { isModalVisible } from '@/components/common/Modal'
 import { isScreenFocused, usePlayerWindow, useScreenActive } from '@/navigation/screenRuntime'
 import { type PlayerPhase } from '@/screens/Home/Vertical/playerOverlay'
 import {
@@ -55,7 +56,6 @@ import MusicDownloadModal, {
 } from '@/screens/Home/Views/Mylist/MusicList/MusicDownloadModal'
 import SimilarSongsModal, { type SimilarSongsModalType } from '@/components/SimilarSongsModal'
 import SongInfoModal, { type SongInfoModalType } from '@/components/SongInfoModal'
-import { type Position } from '@/screens/Home/Views/Mylist/MusicList/ListMenu'
 import {
   handleDislikeMusic,
   handleShare,
@@ -190,6 +190,7 @@ const CoverPlayerControls = memo(
     componentId,
     musicInfo,
     onOpenQueue,
+    onShowMenu,
     onScrubStateChange,
     onRunShortcut,
   }: {
@@ -197,6 +198,7 @@ const CoverPlayerControls = memo(
     componentId: string
     musicInfo: LX.Music.MusicInfo | null
     onOpenQueue: () => void
+    onShowMenu: () => void
     onScrubStateChange: (dragging: boolean) => void
     onRunShortcut: (id: PlayDetailShortcutId) => void
   }) => {
@@ -403,8 +405,8 @@ const CoverPlayerControls = memo(
           </TouchableOpacity>
         </View>
 
-        {/* ③ 底排可自定义快捷工具栏（0–5 项；0 项时不占位隐藏） */}
-        {visibleShortcuts.length > 0 ? (
+        {/* ③ 自定义快捷项右侧固定保留歌曲菜单 */}
+        {musicInfo || visibleShortcuts.length > 0 ? (
           <View style={[styles.shortcutRow, { borderRadius: 20, backgroundColor: palette.surfaceGlass }]}>
             {visibleShortcuts.map(id => {
               const meta = getShortcutMeta(id)
@@ -430,6 +432,17 @@ const CoverPlayerControls = memo(
                 </TouchableOpacity>
               )
             })}
+            {musicInfo && (
+              <TouchableOpacity
+                activeOpacity={0.65}
+                style={[styles.shortcutBtn, !visibleShortcuts.length && { marginLeft: 'auto' }]}
+                accessibilityRole="button"
+                accessibilityLabel={t('song_more')}
+                onPress={onShowMenu}
+              >
+                <SvgIcon name="dots-vertical" size={22} color={palette.textSecondary} />
+              </TouchableOpacity>
+            )}
           </View>
         ) : null}
       </View>
@@ -453,7 +466,6 @@ interface StageInternalProps {
   pagerX: Animated.Value
   queueTrackY: Animated.Value
   rootPanHandlers: GestureResponderHandlers
-  onDismiss: (animated?: boolean) => void
   onOpenQueue: () => void
   onCloseQueue: () => void
   onQueueDragStart: () => void
@@ -463,7 +475,6 @@ interface StageInternalProps {
   onShowMenu: () => void
   onScrubStateChange: (dragging: boolean) => void
   onRunShortcut: (id: PlayDetailShortcutId) => void
-  moreBtnRef: React.RefObject<TouchableOpacity>
 }
 
 const PlayDetailStage = memo(
@@ -483,7 +494,6 @@ const PlayDetailStage = memo(
     pagerX,
     queueTrackY,
     rootPanHandlers,
-    onDismiss,
     onOpenQueue,
     onCloseQueue,
     onQueueDragStart,
@@ -493,9 +503,7 @@ const PlayDetailStage = memo(
     onShowMenu,
     onScrubStateChange,
     onRunShortcut,
-    moreBtnRef,
   }: StageInternalProps) => {
-    const t = useI18n()
     const palette = usePlayDetailPalette()
     const statusBarHeight = useStatusbarHeight()
     const queueVisible = queuePhase !== 'hidden'
@@ -563,7 +571,7 @@ const PlayDetailStage = memo(
             style={[styles.vScreen, { width: safeWidth, height: safeHeight }]}
             {...rootPanHandlers}
           >
-            {/* 极简顶栏：固定高度对齐 coverGeometry，封面页左右分别为收起和更多操作 */}
+            {/* 固定高度对齐 coverGeometry，左侧等宽留白使标题居中 */}
             <Animated.View
               style={[
                 styles.topBar,
@@ -575,15 +583,7 @@ const PlayDetailStage = memo(
               ]}
               nativeID={NAV_SHEAR_NATIVE_IDS.playDetail_header}
             >
-              <TouchableOpacity
-                activeOpacity={0.7}
-                style={[styles.topBtn, { backgroundColor: palette.surfaceGlass }]}
-                accessibilityRole="button"
-                accessibilityLabel={t('close')}
-                onPress={() => onDismiss(true)}
-              >
-                <SvgIcon name="chevron-down" size={23} color={palette.textPrimary} />
-              </TouchableOpacity>
+              <View style={styles.topBtn} />
 
               {pageIndex !== PAGE_COVER ? (
                 <View style={styles.compactHeaderTitle}>
@@ -610,17 +610,6 @@ const PlayDetailStage = memo(
                   onPress={onOpenSetting}
                 >
                   <SvgIcon name="sliders" size={19} color={palette.textPrimary} />
-                </TouchableOpacity>
-              ) : musicInfo ? (
-                <TouchableOpacity
-                  ref={moreBtnRef}
-                  activeOpacity={0.72}
-                  accessibilityRole="button"
-                  accessibilityLabel={t('song_more')}
-                  style={[styles.topBtn, { backgroundColor: palette.surfaceGlass }]}
-                  onPress={onShowMenu}
-                >
-                  <SvgIcon name="dots-vertical" size={23} color={palette.textPrimary} />
                 </TouchableOpacity>
               ) : (
                 <View style={styles.topBtn} />
@@ -664,6 +653,7 @@ const PlayDetailStage = memo(
                       componentId={componentId}
                       musicInfo={musicInfo}
                       onOpenQueue={onOpenQueue}
+                      onShowMenu={onShowMenu}
                       onScrubStateChange={onScrubStateChange}
                       onRunShortcut={onRunShortcut}
                     />
@@ -740,7 +730,6 @@ export default memo(
 
     const settingPopupRef = useRef<SettingPopupType>(null)
     const menuRef = useRef<PlayDetailMenuType>(null)
-    const moreBtnRef = useRef<TouchableOpacity>(null)
     const musicAddModalRef = useRef<MusicAddModalType>(null)
     const musicDownloadModalRef = useRef<MusicDownloadModalType>(null)
     const similarSongsModalRef = useRef<SimilarSongsModalType>(null)
@@ -1015,10 +1004,12 @@ export default memo(
         PanResponder.create({
           onStartShouldSetPanResponder: () => false,
           onStartShouldSetPanResponderCapture: evt => {
+            if (isModalVisible()) return false
             touchStartYRef.current = evt.nativeEvent.pageY
             return false
           },
           onMoveShouldSetPanResponderCapture: (evt, gs) => {
+            if (isModalVisible()) return false
             if (evt.nativeEvent.touches.length > 1) return false
             if (presentation.getSnapshot().queuePhase !== 'hidden' || dismissingRef.current || isScrubbingRef.current) {
               return false
@@ -1127,18 +1118,7 @@ export default memo(
     const handleShowMenu = useCallback(() => {
       const raw = playerState.playMusicInfo.musicInfo
       if (!raw) return
-      moreBtnRef.current?.measure((_fx, _fy, width, height, px, py) => {
-        const position: Position = {
-          x: Math.ceil(px),
-          y: Math.ceil(py),
-          w: Math.ceil(width),
-          h: Math.ceil(height),
-        }
-        menuRef.current?.show(
-          { musicInfo: 'progress' in raw ? raw.metadata.musicInfo : raw },
-          position,
-        )
-      })
+      menuRef.current?.show({ musicInfo: 'progress' in raw ? raw.metadata.musicInfo : raw })
     }, [])
 
     const onSongInfo = useCallback((info: SelectInfo) => {
@@ -1247,7 +1227,6 @@ export default memo(
           pagerX={pagerX}
           queueTrackY={queueTrackY}
           rootPanHandlers={rootGesturePanResponder.panHandlers}
-          onDismiss={handleDismiss}
           onOpenQueue={handleOpenQueue}
           onCloseQueue={handleCloseQueue}
           onQueueDragStart={handleQueueDragStart}
@@ -1257,7 +1236,6 @@ export default memo(
           onShowMenu={handleShowMenu}
           onScrubStateChange={handleScrubStateChange}
           onRunShortcut={handleRunShortcut}
-          moreBtnRef={moreBtnRef}
         />
       </CoverBackdrop>
     )
@@ -1474,12 +1452,13 @@ const styles = createStyle({
   shortcutRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-around',
+    justifyContent: 'space-between',
     paddingHorizontal: 8,
     minHeight: 40,
   },
   shortcutBtn: {
     width: 42,
+    flexShrink: 1,
     height: 40,
     borderRadius: 20,
     alignItems: 'center',

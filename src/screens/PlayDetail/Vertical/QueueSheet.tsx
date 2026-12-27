@@ -1,15 +1,11 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   FlatList,
-  type NativeSyntheticEvent,
   PanResponder,
-  Platform,
-  requireNativeComponent,
   TouchableOpacity,
-  UIManager,
   View,
-  type ViewProps,
 } from 'react-native'
+import { NativePullDown, PullDownDismissView as ListContainer, type PullDownProps } from '@/components/common/PullDownDismissView'
 import Text from '@/components/common/Text'
 import Image from '@/components/common/Image'
 import PlayingIcon from '@/components/common/PlayingIcon'
@@ -32,19 +28,6 @@ import { LIST_IDS, MUSIC_TOGGLE_MODE } from '@/config/constant'
 import { confirmDialog, createStyle, toast } from '@/utils/tools'
 import { usePlayDetailPalette } from './components/CoverBackdrop'
 import { usePlayMode } from './components/usePlayMode'
-
-interface PullDownProps extends ViewProps {
-  enabled?: boolean
-  onPullStart?: () => void
-  onPullMove?: (event: NativeSyntheticEvent<{ dy: number }>) => void
-  onPullEnd?: (event: NativeSyntheticEvent<{ dy: number, vy: number }>) => void
-  onPullCancel?: () => void
-}
-
-const NativePullDown = Platform.OS === 'android' && UIManager.getViewManagerConfig('TYPullDownDismissView')
-  ? requireNativeComponent<PullDownProps>('TYPullDownDismissView')
-  : null
-const ListContainer = NativePullDown ?? View
 
 function getItemLayout(_data: unknown, index: number) {
   const length = styles.row.height + styles.row.marginBottom
