@@ -43,8 +43,8 @@ export default memo(({
           value={check}
           onValueChange={onChange}
           disabled={disabled}
-          trackColor={{ true: accent, false: theme.isDark ? '#566376' : '#BAC6D5' }}
-          thumbColor={check && theme.isDark ? '#142032' : '#FFFFFF'}
+          trackColor={{ true: accent, false: theme.isMonochrome ? theme['c-350'] : theme.isDark ? '#566376' : '#BAC6D5' }}
+          thumbColor={check && theme.isMonochrome ? theme['c-on-primary'] : check && theme.isDark ? '#142032' : '#FFFFFF'}
         />
       )}
       {!!(helpTitle || helpDesc) && (

@@ -60,10 +60,12 @@ export const normalizeBackupSettingsForRestore = (
     }
   }
   const accent = finalSettings['theme.accentColor']
-  if (accent !== undefined && (typeof accent !== 'string' || !/^#[\da-f]{6}$/i.test(accent))) {
-    throw new Error('备份中的主题颜色无效，已取消恢复')
+  if (accent !== undefined && accent !== 'monochrome') {
+    if (typeof accent !== 'string' || !/^#[\da-f]{6}$/i.test(accent)) {
+      throw new Error('备份中的主题颜色无效，已取消恢复')
+    }
+    finalSettings['theme.accentColor'] = accent.toUpperCase()
   }
-  if (typeof accent === 'string') finalSettings['theme.accentColor'] = accent.toUpperCase()
 
   return {
     settings: finalSettings as Partial<LX.AppSetting>,

@@ -24,7 +24,9 @@ const CATEGORY_LABEL_KEY = new Map(
 export default memo(
   ({
     onToggleDrawer,
+    toolbarBottom,
   }: {
+    toolbarBottom: number
     onToggleDrawer?: () => void
   }) => {
   const theme = useTheme()
@@ -65,7 +67,7 @@ export default memo(
 
   return (
     <>
-      {floating && backdrop !== 'none' && <HeaderBackdrop mode={backdrop} height={headerHeight} />}
+      {floating && backdrop !== 'none' && <HeaderBackdrop mode={backdrop} height={Math.max(headerHeight, toolbarBottom)} />}
       <View
         nativeID="ty-header-foreground"
         pointerEvents="box-none"

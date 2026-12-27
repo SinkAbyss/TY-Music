@@ -99,7 +99,7 @@ function SiblingPager({ tab, navId }: { tab: PrimaryTabConfig; navId: NAV_ID_Typ
 
   const scrollEnabled = index >= 0 && !liked && !detail
   return (
-    <HomeToolbar bar={
+    <HomeToolbar visible={index >= 0} bar={
       <SubTabBar items={items} activeId={navIds[index] ?? navIds[current.current]}
         progress={progress} onChange={setNavActiveId} />
     }>

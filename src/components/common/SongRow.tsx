@@ -94,7 +94,7 @@ export default function SongRow({
         {showCover ? (
           <View style={styles.cover}>
             <Image url={item.meta.picUrl} style={styles.art} />
-            {playing && <View style={styles.wave}><PlayingIcon color="#fff" /></View>}
+            {playing && <View style={[styles.wave, theme.isMonochrome && { backgroundColor: 'rgba(0,0,0,0.52)' }]}><PlayingIcon color="#fff" /></View>}
           </View>
         ) : null}
         <View style={styles.info}>

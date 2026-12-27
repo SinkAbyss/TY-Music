@@ -9,7 +9,7 @@ import {
   type ViewProps,
   type ViewStyle,
 } from 'react-native'
-import { useCardSurface, useTheme } from '@/store/theme/hook'
+import { useTheme } from '@/store/theme/hook'
 import { useSettingValue } from '@/store/setting/hook'
 
 export const FrostedGlassPauseContext = createContext(false)
@@ -18,7 +18,7 @@ type HeaderBackdropMode = Exclude<LX.AppSetting['theme.headerBackdrop'], 'none'>
 
 interface NativeFrostedGlassProps extends ViewProps {
   surfaceMaterial?: LX.AppSetting['theme.surfaceMaterial']
-  headerBackdrop?: HeaderBackdropMode | 'toolbar'
+  headerBackdrop?: HeaderBackdropMode
   blurRadius?: number
   cornerRadius?: number
   borderWidth?: number
@@ -35,14 +35,10 @@ const NativeFrostedGlassView =
     ? requireNativeComponent<NativeFrostedGlassProps>('TYFrostedGlassView')
     : null
 
-export function HeaderBackdrop(props: { mode: HeaderBackdropMode; height: number } | { mode: 'toolbar' }) {
+export function HeaderBackdrop({ mode, height }: { mode: HeaderBackdropMode; height: number }) {
   const theme = useTheme()
-  const surface = useCardSurface()
   const paused = useContext(FrostedGlassPauseContext)
   if (!NativeFrostedGlassView) return null
-  const mode = 'height' in props
-    ? props.mode === 'mask' ? 'mask' : 'progressive'
-    : 'toolbar'
   return (
     <NativeFrostedGlassView
       pointerEvents="none"
@@ -50,11 +46,9 @@ export function HeaderBackdrop(props: { mode: HeaderBackdropMode; height: number
       cornerRadius={0}
       borderWidth={0}
       blurRadius={mode === 'mask' ? 8 : 9}
-      tintColor={mode === 'toolbar' && surface !== theme['c-content-background'] ? surface : theme['c-main-background']}
+      tintColor={theme['c-main-background']}
       paused={paused}
-      style={'height' in props
-        ? { position: 'absolute', top: 0, left: 0, right: 0, height: props.height, zIndex: 17 }
-        : styles.toolbarBackdrop}
+      style={{ position: 'absolute', top: 0, left: 0, right: 0, height, zIndex: 17 }}
     />
   )
 }
@@ -132,8 +126,6 @@ export default memo(
 )
 
 const styles = StyleSheet.create({
-  // 上沿与顶栏羽化区交叠，下沿只伸入下一行的间距，不盖住嵌套工具栏的文字。
-  toolbarBackdrop: { position: 'absolute', top: -14, bottom: -4, left: 0, right: 0, zIndex: -1 },
   base: {
     overflow: 'hidden',
   },

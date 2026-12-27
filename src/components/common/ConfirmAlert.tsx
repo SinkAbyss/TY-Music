@@ -107,7 +107,7 @@ export default forwardRef<ConfirmAlertType, ConfirmAlertProps>(
               onPress={onConfirm}
               disabled={disabledConfirm}
             >
-              <Text style={{ fontWeight: '700' }} color={theme['c-content-background']}>{confirmText || t('confirm')}</Text>
+              <Text style={{ fontWeight: '700' }} color={theme['c-on-primary']}>{confirmText || t('confirm')}</Text>
             </Button>
           ) : null}
         </View>

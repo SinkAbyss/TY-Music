@@ -110,7 +110,7 @@ export default ({ selectedList, setSelectedList }: {
   return (
     <View style={styles.container}>
       <View style={[styles.container, selectedList && { opacity: 0 }]} pointerEvents={selectedList ? 'none' : 'auto'}>
-        <HomeToolbar bar={
+        <HomeToolbar visible={!selectedList} bar={
           <HeaderBar
             ref={headerBarRef}
             onSortChange={handleSortChange}

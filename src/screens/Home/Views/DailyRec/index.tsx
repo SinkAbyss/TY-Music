@@ -90,7 +90,7 @@ export default memo(() => {
   return (
     <View style={{ flex: 1 }}>
       <View style={[{ flex: 1 }, selectedPlaylist ? { opacity: 0 } : null]} pointerEvents={selectedPlaylist ? 'none' : 'auto'}>
-        <HomeToolbar bar={
+        <HomeToolbar visible={!selectedPlaylist} bar={
           <Tabs
             activeTab={activeTab}
             onTabChange={setActiveTab}

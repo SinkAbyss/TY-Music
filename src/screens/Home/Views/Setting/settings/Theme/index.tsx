@@ -39,7 +39,7 @@ export default function ThemeSettings() {
         </SubTitle>
         <SubTitle title={t('setting_mini_player_style')}>
           <ChoiceCards
-            preview={style => BarPreview(style, false)}
+            preview={(style, mono) => BarPreview(style, false, mono)}
             value={miniStyle}
             options={[
               { value: 'floating', label: t('setting_mini_player_floating') },
@@ -50,7 +50,7 @@ export default function ThemeSettings() {
         </SubTitle>
         <SubTitle title={t('setting_header_style')}>
           <ChoiceCards
-            preview={style => BarPreview(style, true)}
+            preview={(style, mono) => BarPreview(style, true, mono)}
             value={header}
             options={[
               { value: 'floating', label: t('setting_header_floating') },

@@ -44,7 +44,7 @@ export function useCardSurface() {
   const theme = useTheme()
   const image = useBgPic()
   const mask = useSettingValue('theme.picOpacity')
-  return image ? wallpaperCard(theme.isDark, mask) : theme['c-content-background']
+  return image ? wallpaperCard(theme.isDark, mask, theme.isMonochrome) : theme['c-content-background']
 }
 
 export const useTextShadow = () => {

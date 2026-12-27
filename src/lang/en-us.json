@@ -632,6 +632,7 @@
   "sync__mode_overwrite_label": "Overwrite",
   "sync__mode_overwrite_tip": "Overwrite: ",
   "sync_status_disabled": "not connected",
+  "theme_monochrome": "Pure Black & White",
   "theme_tianyi": "Tianyi Blue",
   "timeout_exit_btn_cancel": "Cancel timing",
   "timeout_exit_btn_update": "Update timing",

@@ -305,7 +305,7 @@ export default memo(({ isStylized, stylizedSelection }: RecSongsProps) => {
 
   const today = new Date()
   const accent = theme['c-primary-font']
-  const ink = theme['c-content-background']
+  const ink = theme['c-on-primary']
   const ListFooter = () => {
     if (isStylized || isLoading || !isAllSimilarSongsFetched) return null
     return (

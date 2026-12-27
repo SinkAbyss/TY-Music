@@ -1,5 +1,6 @@
-import { memo, useEffect, useState } from 'react'
+import { memo, useEffect, useMemo, useState } from 'react'
 
+import { useBgPic } from '../common/hook'
 import themeState, { ThemeContext } from '../theme/state'
 
 export default memo(({ children }: { children: React.ReactNode }) => {
@@ -17,5 +18,12 @@ export default memo(({ children }: { children: React.ReactNode }) => {
     }
   }, [])
 
-  return <ThemeContext.Provider value={theme}>{children}</ThemeContext.Provider>
+  const wallpaper = Boolean(useBgPic())
+  const value = useMemo(() => wallpaper ? {
+    ...theme,
+    'c-font-label': theme['c-850'],
+    wallpaperShadow: theme.isDark ? 'rgba(0,0,0,0.32)' : 'rgba(255,255,255,0.42)',
+  } : theme, [theme, wallpaper])
+
+  return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>
 })

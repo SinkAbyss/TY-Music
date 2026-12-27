@@ -171,7 +171,6 @@ export default ({ componentId, info, onBack, initialScrollToInfo }: {
 }) => {
   const topInset = useHeaderTopInset()
   const floating = useFloatingHomeHeader()
-  const { toolbarProps, toolbarBackdrop, contentInset } = useHomeToolbar()
   const musicListRef = useRef<MusicListType>(null)
   const [detailInfo, setDetailInfo] = useState<DetailInfo>({
     name: info.name,
@@ -182,6 +181,7 @@ export default ({ componentId, info, onBack, initialScrollToInfo }: {
     total: Number(info.total) || 0,
   })
   const { bar, query, close } = useInlineSearch(true, detailInfo.name, `${info.source}__${info.id}`)
+  const { toolbarProps, contentInset } = useHomeToolbar(!!bar)
   const playlists = useWySubscribedPlaylists()
   const isInitialMount = useRef(true)
   const loggedInUserId = useWyUid()
@@ -280,7 +280,7 @@ export default ({ componentId, info, onBack, initialScrollToInfo }: {
   return (
     <View style={{ flex: 1 }}>
       <ListInfoContext.Provider value={info}>
-        {bar && <View {...toolbarProps}>{toolbarBackdrop}{bar}</View>}
+        {bar && <View {...toolbarProps}>{bar}</View>}
         {!bar && !floating && ListHeaderComponent}
         <HomeTopInsetContext.Provider value={bar ? contentInset : topInset}>
           <SongFilterContext.Provider value={{ query, close }}>

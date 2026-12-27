@@ -38,8 +38,10 @@ export default memo(
         style={styles.slider}
         minimumValue={minimumValue}
         maximumValue={maximumValue}
-        minimumTrackTintColor={theme['c-primary-alpha-500']}
-        maximumTrackTintColor={theme['c-primary-alpha-500']}
+        minimumTrackTintColor={theme[theme.isMonochrome ? 'c-primary' : 'c-primary-alpha-500']}
+        maximumTrackTintColor={theme.isMonochrome
+          ? (theme.isDark ? 'rgba(255,255,255,0.26)' : 'rgba(20,22,26,0.2)')
+          : theme['c-primary-alpha-500']}
         thumbTintColor={theme['c-primary']}
         onSlidingStart={onSlidingStart}
         onSlidingComplete={onSlidingComplete}

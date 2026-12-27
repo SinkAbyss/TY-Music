@@ -29,7 +29,7 @@ export default ({ neteaseOnly }: { neteaseOnly: boolean }) => {
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const tipSearchTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const [selectedList, setSelectedList] = useState<ListInfoItem | null>(null)
-  const { toolbarProps, toolbarBackdrop, contentInset } = useHomeToolbar()
+  const { toolbarProps, contentInset } = useHomeToolbar(!selectedList)
 
   const closeDetail = useCallback(() => setSelectedList(null), [])
   useHomeBack(Boolean(selectedList), closeDetail)
@@ -144,7 +144,6 @@ export default ({ neteaseOnly }: { neteaseOnly: boolean }) => {
     <View style={styles.container}>
       <View style={[styles.content, selectedList && { opacity: 0 }]} pointerEvents={selectedList ? 'none' : 'auto'}>
         <View {...toolbarProps}>
-          {toolbarBackdrop}
           <HeaderBar
             neteaseOnly={neteaseOnly}
             ref={headerBarRef}

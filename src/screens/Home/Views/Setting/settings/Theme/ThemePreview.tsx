@@ -6,6 +6,7 @@ import { useI18n } from '@/lang'
 export default function ThemePreview({ theme }: { theme: LX.ActiveTheme }) {
   const t = useI18n()
   const accent = theme['c-primary-font']
+  const buttonInk = theme[theme.isMonochrome ? 'c-on-primary' : 'c-button-font']
   const song = t('setting_theme_preview_song')
   return (
     <View
@@ -22,9 +23,9 @@ export default function ThemePreview({ theme }: { theme: LX.ActiveTheme }) {
         <Text size={13} color={theme['c-font']} style={styles.title} numberOfLines={1}>
           {t('setting_theme_preview')}
         </Text>
-        <View style={[styles.button, { backgroundColor: theme['c-button-background'] }]}>
-          <SvgIcon name="play-solid" size={11} color={theme['c-button-font']} />
-          <Text size={12} color={theme['c-button-font']}>{t('play_all')}</Text>
+        <View style={[styles.button, { backgroundColor: theme[theme.isMonochrome ? 'c-primary' : 'c-button-background'] }]}>
+          <SvgIcon name="play-solid" size={11} color={buttonInk} />
+          <Text size={12} color={buttonInk}>{t('play_all')}</Text>
         </View>
       </View>
       <View style={[styles.song, { backgroundColor: theme['c-primary-background-active'] }]}>

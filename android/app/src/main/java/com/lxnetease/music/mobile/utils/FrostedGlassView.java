@@ -34,6 +34,8 @@ import android.widget.ImageView;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.RequiresApi;
+import androidx.core.view.GravityCompat;
+import androidx.drawerlayout.widget.DrawerLayout;
 
 import com.facebook.react.uimanager.PointerEvents;
 import com.facebook.react.views.view.ReactViewGroup;
@@ -61,6 +63,7 @@ public class FrostedGlassView extends ReactViewGroup {
   private static final float WINDOW_SNAPSHOT_SCALE = 0.5f;
   private static final int MAX_SNAPSHOT_DIM = 1080;
   private static final long MIN_CAPTURE_INTERVAL_MS = 32L;
+  private static final float HEADER_FADE_DP = 10f;
   private static final int MAX_TRAVERSE_DEPTH = 48;
 
   private static boolean sIsCapturingBackdrop = false;
@@ -344,8 +347,8 @@ public class FrostedGlassView extends ReactViewGroup {
     if (view == null || depth > MAX_TRAVERSE_DEPTH) return;
     if (view instanceof FrostedGlassView || view instanceof MorphClipView) return;
     // 顶栏与各级工具栏前景不能再次模糊到共享快照里。
-    if (view instanceof ReactViewGroup &&
-        "ty-header-foreground".equals(view.getTag(com.facebook.react.R.id.view_tag_native_id))) return;
+    Object nativeId = view.getTag(com.facebook.react.R.id.view_tag_native_id);
+    if ("ty-header-foreground".equals(nativeId) || "ty-toolbar-foreground".equals(nativeId)) return;
     if (view.getVisibility() != View.VISIBLE || view.getAlpha() <= 0.01f) return;
 
     int vw = view.getWidth();
@@ -706,14 +709,15 @@ public class FrostedGlassView extends ReactViewGroup {
 
     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
     private static final class ProgressiveBlur {
-      // 两次一维高斯采样。按当前行缩放采样间距，状态栏保留大半径，标题下方平滑收至零。
+      // 两次一维高斯采样。标题和工具栏使用相同半径，只在整块幕布的最下沿收至零。
       private static final String AGSL =
         "uniform shader content;\n" +
         "uniform float2 size;\n" +
+        "uniform float fade;\n" +
         "uniform float2 axis;\n" +
         "half4 main(float2 p) {\n" +
-        "  float y = clamp(p.y / size.y, 0.0, 1.0);\n" +
-        "  float2 stride = axis * (1.0 - smoothstep(0.0, 1.0, y * y));\n" +
+        "  float y = smoothstep(size.y - fade, size.y, p.y);\n" +
+        "  float2 stride = axis * (1.0 - y);\n" +
         "  float2 lo = float2(0.5);\n" +
         "  float2 hi = size - lo;\n" +
         "  float4 sum = float4(content.eval(p));\n" +
@@ -729,15 +733,16 @@ public class FrostedGlassView extends ReactViewGroup {
         "  return half4(sum / total);\n" +
         "}\n";
 
-      private static RenderEffect pass(int w, int h, float x, float y) {
+      private static RenderEffect pass(int w, int h, float x, float y, float fade) {
         RuntimeShader shader = new RuntimeShader(AGSL);
         shader.setFloatUniform("size", w, h);
+        shader.setFloatUniform("fade", fade);
         shader.setFloatUniform("axis", x, y);
         return RenderEffect.createRuntimeShaderEffect(shader, "content");
       }
 
-      static RenderEffect create(int w, int h, float radius) {
-        return RenderEffect.createChainEffect(pass(w, h, 0f, radius), pass(w, h, radius, 0f));
+      static RenderEffect create(int w, int h, float radius, float fade) {
+        return RenderEffect.createChainEffect(pass(w, h, 0f, radius, fade), pass(w, h, radius, 0f, fade));
       }
     }
 
@@ -748,13 +753,13 @@ public class FrostedGlassView extends ReactViewGroup {
       RenderEffect blur = null;
       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && "progressive".equals(mode)) {
         try {
-          blur = ProgressiveBlur.create(w, h, radius);
+          blur = ProgressiveBlur.create(w, h, radius, HEADER_FADE_DP * pxPerDp);
         } catch (IllegalArgumentException ignored) {
           // 着色器编译失败时沿用 Android 12 的均匀模糊，仍保留底部羽化。
         }
       }
       if (blur == null) blur = RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.CLAMP);
-      RenderEffect mask = RenderEffect.createShaderEffect(headerGradient(h, pxPerDp, Color.WHITE, mode));
+      RenderEffect mask = RenderEffect.createShaderEffect(headerGradient(h, pxPerDp, Color.WHITE));
       node.setRenderEffect(RenderEffect.createBlendModeEffect(blur, mask, BlendMode.DST_IN));
       appliedHeaderBackdrop = mode;
       appliedBlurPx = radius;
@@ -926,23 +931,11 @@ public class FrostedGlassView extends ReactViewGroup {
     borderRect.set(inset, inset, Math.max(inset, w - inset), Math.max(inset, h - inset));
   }
 
-  // 模糊和主题色共用同一条羽化曲线。顶栏仅下沿淡出，工具栏上下沿都与相邻区域融合。
-  private static LinearGradient headerGradient(int height, float pxPerDp, int color, String mode) {
+  // 颜色和模糊共用一条底部羽化曲线，中间没有透明过渡。
+  private static LinearGradient headerGradient(int height, float pxPerDp, int color) {
     int rgb = color & 0x00FFFFFF;
-    if ("toolbar".equals(mode)) {
-      float top = Math.min(0.5f, 14f * pxPerDp / height);
-      float bottom = Math.min(0.5f, 10f * pxPerDp / height);
-      return new LinearGradient(
-        0f, 0f, 0f, height,
-        new int[] { rgb, rgb | 0x28000000, rgb | 0xD7000000, rgb | 0xFF000000,
-          rgb | 0xFF000000, rgb | 0xD7000000, rgb | 0x28000000, rgb },
-        new float[] { 0f, top * 0.25f, top * 0.75f, top,
-          1f - bottom, 1f - bottom * 0.75f, 1f - bottom * 0.25f, 1f },
-        Shader.TileMode.CLAMP
-      );
-    }
     return new LinearGradient(
-      0f, Math.max(0f, height - 22f * pxPerDp), 0f, height,
+      0f, Math.max(0f, height - HEADER_FADE_DP * pxPerDp), 0f, height,
       new int[] { rgb | 0xFF000000, rgb | 0xD7000000, rgb | 0x80000000, rgb | 0x28000000, rgb },
       null, Shader.TileMode.CLAMP
     );
@@ -953,7 +946,7 @@ public class FrostedGlassView extends ReactViewGroup {
     int tint = tintColor != null ? tintColor : defaultTint;
     tintPaint.setColor(tint);
     tintPaint.setShader(headerBackdrop != null && getHeight() > 0
-      ? headerGradient(getHeight(), dpToPx(1f), tint, headerBackdrop)
+      ? headerGradient(getHeight(), dpToPx(1f), tint)
       : null);
   }
 
@@ -1171,7 +1164,10 @@ public class FrostedGlassView extends ReactViewGroup {
   protected void onSizeChanged(int w, int h, int oldw, int oldh) {
     super.onSizeChanged(w, h, oldw, oldh);
     rebuildClipPath(w, h);
-    if (headerBackdrop != null) updateTintPaint();
+    if (headerBackdrop != null) {
+      hasSnapshot = false;
+      updateTintPaint();
+    }
     rebuildGradients(w, h);
     invalidateOutline();
     if (w > 0 && h > 0 && !hasSnapshot && !paused && coordinator != null) {
@@ -1184,6 +1180,34 @@ public class FrostedGlassView extends ReactViewGroup {
   public void draw(Canvas canvas) {
     if (sIsCapturingBackdrop) return;
     super.draw(canvas);
+  }
+
+  // 幕布位于分页容器上方。沿原生布局坐标把工具栏前景画回幕布上方，
+  // 触摸、输入焦点和横滑仍由原分页内的控件处理。只遍历首页中与幕布相交的分支。
+  private void drawToolbarForeground(ViewGroup group, Canvas canvas) {
+    if (group instanceof DrawerLayout) {
+      DrawerLayout dl = (DrawerLayout) group;
+      if (dl.isDrawerVisible(GravityCompat.START) || dl.isDrawerVisible(GravityCompat.END)) return;
+    }
+    for (int i = 0; i < group.getChildCount(); i++) {
+      View child = group.getChildAt(i);
+      if (!(child instanceof ViewGroup) || child instanceof FrostedGlassView ||
+          child.getVisibility() != VISIBLE || child.getAlpha() <= 0.01f) continue;
+      Object nativeId = child.getTag(com.facebook.react.R.id.view_tag_native_id);
+      if ("ty-header-foreground".equals(nativeId)) continue;
+      int save = canvas.save();
+      try {
+        canvas.translate(child.getX() - group.getScrollX(), child.getY() - group.getScrollY());
+        if (!canvas.clipRect(0, 0, child.getWidth(), child.getHeight())) continue;
+        if ("ty-toolbar-foreground".equals(nativeId)) {
+          child.draw(canvas);
+        } else {
+          drawToolbarForeground((ViewGroup) child, canvas);
+        }
+      } finally {
+        canvas.restoreToCount(save);
+      }
+    }
   }
 
   @Override
@@ -1208,10 +1232,10 @@ public class FrostedGlassView extends ReactViewGroup {
     if (headerBackdrop != null) {
       // 快照已包含全屏底色或壁纸，只有无模糊时才需要渐隐衬底。
       if (!drewBlur) {
-        int alpha = tintColor == null ? 255 : Color.alpha(tintColor);
-        tintPaint.setAlpha("toolbar".equals(headerBackdrop) ? Math.min(alpha, 244) : 196);
+        tintPaint.setAlpha(196);
         canvas.drawRect(boundsRect, tintPaint);
       }
+      if (getParent() instanceof ViewGroup) drawToolbarForeground((ViewGroup) getParent(), canvas);
       return;
     }
 

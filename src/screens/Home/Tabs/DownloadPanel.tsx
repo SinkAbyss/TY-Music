@@ -17,7 +17,7 @@ import { confirmDialog, createStyle, toast } from '@/utils/tools'
 const filters = ['all', 'downloading', 'pending', 'error', 'completed'] as const
 
 export default memo(() => {
-  const { toolbarProps, toolbarBackdrop, contentInset } = useHomeToolbar()
+  const { toolbarProps, contentInset } = useHomeToolbar()
   const paddingBottom = useMiniPlayerInset()
   const t = useI18n()
   const tasks = useDownloadTasks()
@@ -93,7 +93,6 @@ export default memo(() => {
   return (
     <View style={styles.container}>
       <View {...toolbarProps}>
-        {toolbarBackdrop}
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}

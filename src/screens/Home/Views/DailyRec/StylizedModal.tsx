@@ -217,7 +217,7 @@ export default memo(({ visible, onClose, onConfirm }: StylizedModalProps) => {
               ]}
               onPress={handleConfirm}
             >
-              <Text color={theme['c-content-background']}>{t('confirm')}</Text>
+              <Text color={theme['c-on-primary']}>{t('confirm')}</Text>
             </TouchableOpacity>
           </View>
         </TouchableOpacity>

@@ -333,7 +333,7 @@ export default memo(() => {
     )
   }, [displayedEntries, selectedGroup, playEntries])
 
-  const { toolbarProps, toolbarBackdrop, contentInset } = useHomeToolbar()
+  const { toolbarProps, contentInset } = useHomeToolbar()
   const mini = useContext(MiniPlayerContext)
   const showSongs = viewMode === 'songs' || inGroup
   const showLocate = showSongs && currentPlayingIndex >= 0
@@ -359,7 +359,6 @@ export default memo(() => {
 
   return <View style={styles.container}>
     <View {...toolbarProps}>
-      {toolbarBackdrop}
       {bar}
       <View style={styles.modeBar}>
         {viewModes.map(mode => {

@@ -31,10 +31,13 @@ function lightAccentText(seed: RGB) {
 }
 
 const paper = [255, 255, 255]
+const ink = [20, 22, 26]
+const charcoal = [21, 23, 27]
 const slate = [27, 35, 48]
 
-export function wallpaperCard(dark: boolean, mask: number) {
-  return alpha(dark ? [20, 28, 40] : paper, ((dark ? 46 : 68) - 0.12 * mask) / 100)
+export function wallpaperCard(dark: boolean, mask: number, monochrome: boolean) {
+  const card = dark ? (monochrome ? charcoal : [20, 28, 40]) : paper
+  return alpha(card, ((dark ? 46 : 68) - 0.12 * mask) / 100)
 }
 
 const luminance = (color: RGB) => {
@@ -46,8 +49,9 @@ const luminance = (color: RGB) => {
 }
 
 export function buildAccentTheme(hex: string, isDark: boolean): LX.ActiveTheme {
+  const isMonochrome = hex === 'monochrome'
   const value = /^#[\da-f]{6}$/i.test(hex) ? parseInt(hex.slice(1), 16) : 0x66ccff
-  const seed = [value >> 16, (value >> 8) & 255, value & 255]
+  const seed = isMonochrome ? (isDark ? paper : ink) : [value >> 16, (value >> 8) & 255, value & 255]
   const lum = luminance(seed)
   // 仅对极端近白/近黑防隐形，天依蓝等正常亮色保持原色不发灰。
   const control = !isDark && lum > 0.85
@@ -55,10 +59,10 @@ export function buildAccentTheme(hex: string, isDark: boolean): LX.ActiveTheme {
     : isDark && lum < 0.06
       ? mix(seed, [255, 255, 255], 0.58)
       : seed
-  const main = mix(isDark ? [15, 21, 32] : [247, 251, 255], control, 0.02)
-  const card = isDark ? slate : paper
-  const text = isDark ? [238, 243, 248] : [24, 30, 38]
-  const accent = isDark ? control : lightAccentText(seed)
+  const main = isMonochrome ? (isDark ? [10, 11, 13] : paper) : mix(isDark ? [15, 21, 32] : [247, 251, 255], control, 0.02)
+  const card = isMonochrome ? (isDark ? charcoal : [245, 246, 248]) : isDark ? slate : paper
+  const text = isMonochrome ? seed : isDark ? [238, 243, 248] : [24, 30, 38]
+  const accent = isMonochrome || isDark ? control : lightAccentText(seed)
   const primary = rgb(accent)
   const colors = createThemeColors(rgb(control), rgb(text), isDark) as LX.ThemeColors
   return {
@@ -66,7 +70,9 @@ export function buildAccentTheme(hex: string, isDark: boolean): LX.ActiveTheme {
     id: `${isDark ? 'dark' : 'light'}-${hex}`,
     name: hex,
     isDark,
-    'c-app-background': rgb(mix(main, control, 0.035)),
+    isMonochrome,
+    'c-on-primary': isMonochrome ? rgb(isDark ? ink : paper) : rgb(card),
+    'c-app-background': isMonochrome ? rgb(main) : rgb(mix(main, control, 0.035)),
     'c-main-background': rgb(main),
     'c-content-background': rgb(card),
     'c-font': rgb(text),
@@ -86,10 +92,10 @@ export function buildAccentTheme(hex: string, isDark: boolean): LX.ActiveTheme {
     'c-button-background-active': alpha(control, 0.13),
     'c-list-header-border-bottom': alpha(control, 0.16),
     'c-border-background': alpha(text, isDark ? 0.11 : 0.085),
-    'c-liked': isDark ? '#f87171' : '#ef4444',
+    'c-liked': isMonochrome ? primary : isDark ? '#f87171' : '#ef4444',
     'c-badge-primary': rgb(control),
-    'c-badge-secondary': isDark ? '#4fd1c5' : '#38b2ac',
-    'c-badge-tertiary': isDark ? '#f6ad55' : '#e6a23c',
+    'c-badge-secondary': isMonochrome ? primary : isDark ? '#4fd1c5' : '#38b2ac',
+    'c-badge-tertiary': isMonochrome ? primary : isDark ? '#f6ad55' : '#e6a23c',
     'bg-image-position': 'center',
     'bg-image-size': 'cover',
   }

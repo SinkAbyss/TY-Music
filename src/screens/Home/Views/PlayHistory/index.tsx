@@ -311,7 +311,7 @@ export default memo(() => {
                     backgroundColor: active
                       ? theme['c-primary-background-hover']
                       : isInRange
-                        ? theme['c-primary-light-100-alpha-300']
+                        ? theme[theme.isMonochrome ? 'c-primary-background' : 'c-primary-light-100-alpha-300']
                         : 'transparent',
                   }}
                   onPress={() => handlePickDate(dateText)}

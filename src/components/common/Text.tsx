@@ -29,18 +29,22 @@ export interface TextProps extends _TextProps {
 //   }
 // }
 
+function useShadowStyle(theme: LX.ActiveTheme, color?: ColorValue) {
+  const enabled = useTextShadow()
+  const onWallpaper = theme.wallpaperShadow &&
+    (!color || color === theme['c-font'] || color === theme['c-font-label'] || color === theme['c-primary-font'])
+  if (!enabled && !onWallpaper) return
+  return {
+    textShadowColor: onWallpaper ? theme.wallpaperShadow : theme['c-primary-dark-300-alpha-800'],
+    textShadowOffset: enabled ? { width: 0.2, height: 0.2 } : { width: 0, height: 0 },
+    textShadowRadius: enabled ? 2 : 1.5,
+  }
+}
+
 export default memo(({ style, size = 15, color, children, ...props }: TextProps) => {
   const theme = useTheme()
-  const textShadow = useTextShadow()
-  style = StyleSheet.compose(textShadow ? {
-    // fontFamily: 'System',
-    textShadowColor: theme['c-primary-dark-300-alpha-800'],
-    textShadowOffset: { width: 0.2, height: 0.2 },
-    textShadowRadius: 2,
-    fontSize: setSpText(size),
-    color: color ?? theme['c-font'],
-  } : {
-    // fontFamily: 'System',
+  style = StyleSheet.compose({
+    ...useShadowStyle(theme, color),
     fontSize: setSpText(size),
     color: color ?? theme['c-font'],
   }, style)
@@ -65,16 +69,8 @@ export interface AnimatedTextProps extends _AnimatedTextProps {
 }
 export const AnimatedText = ({ style, size = 15, color, children, ...props }: AnimatedTextProps) => {
   const theme = useTheme()
-  const textShadow = useTextShadow()
-  style = StyleSheet.compose(textShadow ? {
-    // fontFamily: 'System',
-    textShadowColor: theme['c-primary-dark-300-alpha-800'],
-    textShadowOffset: { width: 0.2, height: 0.2 },
-    textShadowRadius: 2,
-    fontSize: setSpText(size),
-    color: color ?? theme['c-font'],
-  } : {
-    // fontFamily: 'System',
+  style = StyleSheet.compose({
+    ...useShadowStyle(theme, color),
     fontSize: setSpText(size),
     color: color ?? theme['c-font'],
   }, style as TextStyle)
@@ -100,21 +96,12 @@ export interface AnimatedColorTextProps extends _AnimatedTextProps {
 }
 export const AnimatedColorText = ({ style, size = 15, opacity: _opacity, color: _color, children, ...props }: AnimatedColorTextProps) => {
   const theme = useTheme()
-  const textShadow = useTextShadow()
 
   const [color] = useAnimateColor(_color ?? theme['c-font'])
   const [opacity] = useAnimateNumber(_opacity ?? 1, DEFAULT_DURATION, false)
 
-  style = StyleSheet.compose(textShadow ? {
-    // fontFamily: 'System',
-    textShadowColor: theme['c-primary-dark-300-alpha-800'],
-    textShadowOffset: { width: 0.2, height: 0.2 },
-    textShadowRadius: 2,
-    fontSize: setSpText(size),
-    color: color as unknown as ColorValue,
-    opacity,
-  } : {
-    // fontFamily: 'System',
+  style = StyleSheet.compose({
+    ...useShadowStyle(theme, _color),
     fontSize: setSpText(size),
     color: color as unknown as ColorValue,
     opacity,
