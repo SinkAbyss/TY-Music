@@ -1,6 +1,6 @@
 import { useHeaderTopInset, useMiniPlayerInset } from '@/screens/Home/Vertical/homeOverlayBridge'
 import { useHomeBack } from '@/screens/Home/HomeInteractionContext'
-import { useNavActiveId } from '@/store/common/hook'
+import commonState from '@/store/common/state'
 import liveSetting from '@/store/setting/state'
 import { memo, useMemo, useEffect, useState, useCallback, useRef } from 'react'
 import {View, FlatList, RefreshControl, StyleSheet, TouchableOpacity, Keyboard} from 'react-native'
@@ -39,12 +39,23 @@ export default memo(() => {
   const surface = useCardSurface()
   const t = useI18n()
   const liked = findLikedPlaylist(playlists, uid)
-  const otherPlaylists = useMemo(() => playlists.filter(item => item !== liked), [playlists, liked])
+  const [group, setGroup] = useState<'created' | 'saved'>('created')
+  const groups = useMemo(() => {
+    const created: typeof playlists = []
+    const saved: typeof playlists = []
+    for (const item of playlists) {
+      if (item === liked) continue
+      if (String(item.userId) === String(uid)) created.push(item)
+      else saved.push(item)
+    }
+    return { created, saved }
+  }, [playlists, liked, uid])
   const [selectedPlaylist, setSelectedPlaylist] = useState<ListInfoItem | null>(null)
   const [scrollToMusicInfo, setScrollToMusicInfo] = useState<MusicInfoOnline | null>(null)
 
   useEffect(() => {
     const handleJumpPosition = async () => {
+      if (commonState.navActiveId !== 'nav_my_playlist') return
       let listId = playerState.playMusicInfo.listId
       if (listId === LIST_IDS.TEMP) listId = listState.tempListMeta.id
       if (!listId?.startsWith('wy__')) return
@@ -56,6 +67,7 @@ export default memo(() => {
       } | undefined = playlists.find(p => String(p.id) === playlistId)
 
       if (targetPlaylist) {
+        if (targetPlaylist !== liked) setGroup(String(targetPlaylist.userId) === String(uid) ? 'created' : 'saved')
         const playlistInfo: ListInfoItem = {
           id: String(targetPlaylist.id),
           name: targetPlaylist.name,
@@ -78,7 +90,7 @@ export default memo(() => {
     return () => {
       global.app_event.off('jumpListPosition', handleJumpPosition)
     }
-  }, [playlists])
+  }, [playlists, liked, uid])
 
   const refreshRevision = useRef(0)
   const onRefresh = useCallback(() => {
@@ -95,6 +107,7 @@ export default memo(() => {
   }, [cookie, uid])
 
   useEffect(() => {
+    setGroup('created')
     setSelectedPlaylist(null)
     setScrollToMusicInfo(null)
     if (cookie && uid && !userState.wy_subscribed_playlists.length) onRefresh()
@@ -145,12 +158,6 @@ export default memo(() => {
     setSelectedPlaylist(null)
     setScrollToMusicInfo(null)
   }, [])
-  const navId = useNavActiveId()
-  useEffect(() => {
-    if (navId === 'nav_liked_songs' || navId === 'nav_followed_artists' || navId === 'nav_subscribed_albums') {
-      handleBack()
-    }
-  }, [navId, handleBack])
   useHomeBack(Boolean(cookie && selectedPlaylist), handleBack)
 
   if (!cookie) {
@@ -167,7 +174,7 @@ export default memo(() => {
         <FlatList
           contentContainerStyle={{ paddingTop, paddingBottom }}
           onScrollBeginDrag={Keyboard.dismiss}
-          data={otherPlaylists}
+          data={groups[group]}
           ListHeaderComponent={
             <View style={[styles.card, { backgroundColor: surface }]}>
               <TouchableOpacity
@@ -201,6 +208,23 @@ export default memo(() => {
                   <SvgIcon name="chevron-right" size={17} color={theme['c-font-label']} />
                 </View>
               </TouchableOpacity>
+              <View style={styles.segments}>
+                {(['created', 'saved'] as const).map(id => (
+                  <TouchableOpacity
+                    key={id}
+                    accessibilityRole="tab"
+                    accessibilityState={{ selected: group === id }}
+                    onPress={() => setGroup(id)}
+                    style={[styles.segment, group === id && { backgroundColor: theme['c-primary-background-active'] }]}
+                  >
+                    <Text size={14} numberOfLines={1} adjustsFontSizeToFit
+                      style={group === id && styles.bold}
+                      color={theme[group === id ? 'c-primary-font' : 'c-font-label']}>
+                      {t(id === 'created' ? 'playlist_created' : 'playlist_saved')} ({groups[id].length})
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
             </View>
           }
           ListEmptyComponent={<Text style={{ padding: 20 }}>{loading ? t('list_loading') : t('wy_empty_lists')}</Text>}
@@ -217,7 +241,7 @@ export default memo(() => {
         />
       </View>
       {selectedPlaylist && (
-        <View style={[StyleSheet.absoluteFill, { backgroundColor: theme['c-content-background'] }]}>
+        <View style={StyleSheet.absoluteFill}>
           <SonglistDetail info={selectedPlaylist} onBack={handleBack} initialScrollToInfo={scrollToMusicInfo} />
         </View>
       )}
@@ -227,6 +251,8 @@ export default memo(() => {
 
 const styles = StyleSheet.create({
   card: { marginHorizontal: 14, marginVertical: 8, borderRadius: 22, overflow: 'hidden' },
+  segments: { flexDirection: 'row', padding: 5, gap: 4 },
+  segment: { flex: 1, minHeight: 42, borderRadius: 16, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 5 },
   rose: { flexDirection: 'row', alignItems: 'center', paddingLeft: 14, paddingVertical: 18 },
   open: { flex: 1, flexDirection: 'row', gap: 12, alignItems: 'center' },
   title: { flex: 1, gap: 5 },

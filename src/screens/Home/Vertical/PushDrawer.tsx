@@ -76,7 +76,7 @@ export default memo(
             <SvgIcon
               name={cat.icon}
               rawSize={25}
-              color={active ? theme['c-primary-font'] : cat.accentColor}
+              color={active ? theme['c-primary'] : cat.accentColor}
             />
           </View>
           <Text

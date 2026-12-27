@@ -82,7 +82,7 @@ function Rows({ items, section, draft, change, reorder, onDrag }: {
             <View style={styles.toggle}>
               {locked(id) ? <Text size={11} color={theme['c-font-label']}>{t('sidebar_always')}</Text> :
                 <Switch accessibilityLabel={t(id)} value={checked} onValueChange={v => change(id, v)}
-                  trackColor={{ false: theme['c-350'], true: theme['c-primary-font'] }} />}
+                  trackColor={{ false: theme['c-350'], true: theme['c-primary'] }} />}
             </View>
           </View>
         )

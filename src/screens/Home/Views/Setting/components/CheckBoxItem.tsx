@@ -13,7 +13,7 @@ export default memo(({
 }: CheckBoxProps) => {
   const theme = useTheme()
   const t = useI18n()
-  const accent = theme['c-primary-font']
+  const accent = theme['c-primary']
   const locked = disabled || (need && check)
   return (
     <View style={[styles.row, { marginBottom, marginRight }]}>
@@ -29,7 +29,7 @@ export default memo(({
         }]}
       >
         <View style={styles.label}>
-          {label ? <Text size={15 * size} color={need && check ? accent : theme['c-font']}>{label}</Text> : children}
+          {label ? <Text size={15 * size} color={need && check ? theme['c-primary-font'] : theme['c-font']}>{label}</Text> : children}
         </View>
         {need && (
           <View style={[styles.radio, { borderColor: check ? accent : theme['c-font-label'] }]}>

@@ -1,6 +1,7 @@
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { memo, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { View, PanResponder } from 'react-native'
 import { createStyle } from '@/utils/tools'
+import { HomeControlContext } from '@/screens/Home/HomeInteractionContext'
 import { useTheme } from '@/store/theme/hook'
 import { scaleSizeW, scaleSizeH } from '@/utils/pixelRatio'
 import { useDrag } from '@/utils/hooks'
@@ -59,6 +60,7 @@ const PreassBar = memo(
       onDragState,
       setDragProgress
     )
+    const control = useContext(HomeControlContext)
     const revisionRef = useRef(0)
     const dragTrackRef = useRef({ id: playerState.musicInfo.id, revision: 0 })
 
@@ -86,6 +88,7 @@ const PreassBar = memo(
           onDrag(gestureState.dx)
         },
         onPanResponderGrant: (evt, gestureState) => {
+          if (control) control.current = true
           dragTrackRef.current = { id: playerState.musicInfo.id, revision: revisionRef.current }
           onDragStart(gestureState.dx, evt.nativeEvent.locationX)
         },
@@ -169,7 +172,7 @@ const Progress = ({
   const onSetProgress = useCallback((progress: number) => {
     global.app_event.setProgress(progress * durationRef.current)
   }, [])
-  const activeColor = customActiveColor ?? (theme.isDark ? theme['c-font'] : theme['c-primary'])
+  const activeColor = customActiveColor ?? theme['c-primary']
   return (
     <View style={styles.progress}>
       <View style={{ height: barHeight, justifyContent: 'center' }}>

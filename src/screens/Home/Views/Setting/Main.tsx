@@ -23,17 +23,17 @@ function VersionAbout() {
 }
 
 export const pages = {
-  appearance: [Appearance, 'palette', '#276CD2', '#8DBDFF'],
-  list: [List, 'queue-list', '#7350C0', '#C9AAFF'],
-  lyric_desktop: [LyricDesktop, 'lyric-lines', '#B1437B', '#FFABD1'],
-  player: [Player, 'wave', '#087E75', '#7DDFD2'],
-  netease: [NetEase, 'tab-netease', '#CA4343', '#FF9999'],
-  sources: [Sources, 'layers', '#475ED0', '#AEB9FF'],
-  download: [Download, 'download-tray', '#0C8052', '#74DEB1'],
-  backup: [Backup, 'backup', '#146EAA', '#83CBFF'],
-  storage: [Maintenance, 'storage', '#A35D0A', '#FFD089'],
-  advanced: [Advanced, 'flask', '#7651B3', '#CBAAFF'],
-  version: [VersionAbout, 'info-circle', '#20679A', '#84D7FF'],
+  appearance: [Appearance, 'palette', '#168FFF', '#61BBFF'],
+  list: [List, 'queue-list', '#8754FF', '#B596FF'],
+  lyric_desktop: [LyricDesktop, 'lyric-lines', '#F34194', '#FF80BE'],
+  player: [Player, 'wave', '#00BBA6', '#36E4D0'],
+  netease: [NetEase, 'tab-netease', '#FF424D', '#FF7882'],
+  sources: [Sources, 'layers', '#536CFF', '#8EABFF'],
+  download: [Download, 'download-tray', '#09BD71', '#42E59E'],
+  backup: [Backup, 'backup', '#009BFF', '#51C7FF'],
+  storage: [Maintenance, 'storage', '#FF9115', '#FFBC54'],
+  advanced: [Advanced, 'flask', '#A34BFA', '#CA8EFF'],
+  version: [VersionAbout, 'info-circle', '#00AAEC', '#56D9FF'],
 } as const
 
 export type SettingScreenIds = keyof typeof pages

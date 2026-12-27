@@ -1,12 +1,11 @@
 import { HomeToolbar } from '@/screens/Home/HomeToolbar'
 import { useHomeBack } from '@/screens/Home/HomeInteractionContext'
-import { memo, useRef, useState, useCallback, useEffect } from 'react'
+import { memo, useState, useCallback, useEffect } from 'react'
 import { TouchableOpacity, View, StyleSheet } from 'react-native'
 import Text from '@/components/common/Text'
 import { createStyle } from '@/utils/tools'
 import { SvgIcon } from '@/components/common/SvgIcon'
 import { useCardSurface, useTheme } from '@/store/theme/hook'
-import PagerView, { type PagerViewOnPageSelectedEvent } from 'react-native-pager-view'
 import RecPlaylists from './RecPlaylists'
 import RecSongs from './RecSongs'
 import StylizedModal, { type StylizedSelection, loadStylizedSelection } from './StylizedModal'
@@ -50,7 +49,7 @@ const Tabs = ({
       {activeTab === 'songs' && (
         <View style={styles.actions}>
           <TouchableOpacity style={styles.filter} onPress={onOpenModal}>
-            <SvgIcon name="sliders" size={16} color={theme['c-primary-font']} />
+            <SvgIcon name="sliders" size={16} color={theme['c-primary']} />
             <Text size={12} numberOfLines={1} adjustsFontSizeToFit color={theme['c-primary-font']}>
               {t('daily_filter')}
             </Text>
@@ -78,22 +77,7 @@ export default memo(() => {
     })
   }, [])
 
-  const pagerViewRef = useRef<PagerView>(null)
   const [selectedPlaylist, setSelectedPlaylist] = useState<ListInfoItem | null>(null)
-  const theme = useTheme()
-  const handleTabChange = (newTab: 'songs' | 'playlists') => {
-    if (activeTab === newTab) return
-    setActiveTab(newTab)
-    pagerViewRef.current?.setPage(newTab === 'songs' ? 0 : 1)
-  }
-
-  const onPageSelected = useCallback((event: PagerViewOnPageSelectedEvent) => {
-    const newTab = event.nativeEvent.position === 0 ? 'songs' : 'playlists'
-    if (newTab !== activeTab) {
-      setActiveTab(newTab)
-    }
-  }, [activeTab])
-
   const handleOpenDetail = useCallback((playlistInfo: ListInfoItem) => {
     setSelectedPlaylist(playlistInfo)
   }, [])
@@ -110,26 +94,18 @@ export default memo(() => {
         <HomeToolbar bar={
           <Tabs
             activeTab={activeTab}
-            onTabChange={handleTabChange}
+            onTabChange={setActiveTab}
             isStylized={isStylized}
             setIsStylized={setIsStylized}
             onOpenModal={() => setShowStylizedModal(true)}
           />
         }>
-          <PagerView
-            ref={pagerViewRef}
-            style={{ flex: 1 }}
-            initialPage={0}
-            onPageSelected={onPageSelected}
-            scrollEnabled={true}
-          >
-            <View key="1">
-              <RecSongs isStylized={isStylized} stylizedSelection={stylizedSelection} />
-            </View>
-            <View key="2">
-              <RecPlaylists onOpenDetail={handleOpenDetail} />
-            </View>
-          </PagerView>
+          <View style={{ flex: 1, display: activeTab === 'songs' ? 'flex' : 'none' }}>
+            <RecSongs isStylized={isStylized} stylizedSelection={stylizedSelection} />
+          </View>
+          <View style={{ flex: 1, display: activeTab === 'playlists' ? 'flex' : 'none' }}>
+            <RecPlaylists onOpenDetail={handleOpenDetail} />
+          </View>
         </HomeToolbar>
         <StylizedModal
           visible={showStylizedModal}
@@ -142,7 +118,7 @@ export default memo(() => {
         />
       </View>
       {selectedPlaylist && (
-        <View style={[StyleSheet.absoluteFill, { backgroundColor: theme['c-content-background'] }]}>
+        <View style={StyleSheet.absoluteFill}>
           <SonglistDetail info={selectedPlaylist} onBack={handleCloseDetail} initialScrollToInfo={null} />
         </View>
       )}

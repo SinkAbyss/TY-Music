@@ -61,9 +61,9 @@ export default forwardRef<SearchInputType, SearchInputProps>(
     return (
       <View style={[styles.pill, {
         backgroundColor: surface,
-        borderColor: focused ? theme['c-primary-font'] : theme['c-border-background'],
+        borderColor: focused ? theme['c-primary'] : theme['c-border-background'],
       }]}>
-        <SvgIcon name="search-glass" rawSize={20} color={focused ? theme['c-primary-font'] : theme['c-font-label']} />
+        <SvgIcon name="search-glass" rawSize={20} color={focused ? theme['c-primary'] : theme['c-font-label']} />
         <Input
           ref={inputRef}
           placeholder={t('search_placeholder')}

@@ -1208,7 +1208,8 @@ public class FrostedGlassView extends ReactViewGroup {
     if (headerBackdrop != null) {
       // 快照已包含全屏底色或壁纸，只有无模糊时才需要渐隐衬底。
       if (!drewBlur) {
-        tintPaint.setAlpha("toolbar".equals(headerBackdrop) ? 244 : 196);
+        int alpha = tintColor == null ? 255 : Color.alpha(tintColor);
+        tintPaint.setAlpha("toolbar".equals(headerBackdrop) ? Math.min(alpha, 244) : 196);
         canvas.drawRect(boundsRect, tintPaint);
       }
       return;

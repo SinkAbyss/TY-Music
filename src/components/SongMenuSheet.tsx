@@ -20,16 +20,16 @@ interface Actions<T> {
   onPlay?: (info: T) => void
   onPlayLater?: (info: T) => void
   onAdd: (info: T) => void
-  onDownload: (info: T) => void
+  onDownload?: (info: T) => void
   onLike?: (info: T) => void
   onBeforeComment?: () => void
   onSongInfo?: (info: T) => void
   onCopyName: (info: T) => void
-  onArtistDetail: (info: T) => void
-  onAlbumDetail: (info: T) => void
-  onSimilarSongs: (info: T) => void
-  onPlayMv: (info: T) => void
-  onMusicSourceDetail: (info: T) => void
+  onArtistDetail?: (info: T) => void
+  onAlbumDetail?: (info: T) => void
+  onSimilarSongs?: (info: T) => void
+  onPlayMv?: (info: T) => void
+  onMusicSourceDetail?: (info: T) => void
   onDislikeMusic: (info: T) => void
   onMove?: (info: T) => void
   onChangePosition?: (info: T) => void
@@ -87,7 +87,7 @@ export default function SongMenuSheet<T extends { musicInfo: LX.Music.MusicInfo 
         }}
       >
         <View style={[styles.icon, { backgroundColor: theme['c-button-background'] }]}>
-          <SvgIcon name={icon} rawSize={21} color={destructive ? theme['c-liked'] : theme['c-primary-font']} />
+          <SvgIcon name={icon} rawSize={21} color={destructive ? theme['c-liked'] : theme['c-primary']} />
         </View>
         <Text style={styles.label} color={destructive ? theme['c-liked'] : theme['c-font']}>{label}</Text>
       </TouchableOpacity>
@@ -112,7 +112,7 @@ export default function SongMenuSheet<T extends { musicInfo: LX.Music.MusicInfo 
         <ScrollView style={styles.scroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           {action('play-solid', t('play'), actions.onPlay)}
           {playLater && action('play-later', t('play_later'), actions.onPlayLater)}
-          {addTo && !isOneDriveMusicInfo(song) && action('plus-circle', t('add_to'), actions.onAdd)}
+          {addTo && !isOneDriveMusicInfo(song) && action('plus-circle', t(song.source === 'local' ? 'playlist_add_local' : 'add_to'), actions.onAdd)}
           {download && song.source !== 'local' && action('download-tray', t('download'), actions.onDownload)}
           {song.source !== 'local' && Boolean((musicSdk as any)[song.source]?.comment) && action('comment-bubble', t('play_detail_shortcut_comment'), () => {
             actions.onBeforeComment?.()

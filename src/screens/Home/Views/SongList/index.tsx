@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useHomeBack } from '../../HomeInteractionContext'
 import settingState from '@/store/setting/state'
 import { type ListInfoItem } from '@/store/songlist/state'
 import Content from './Content'
@@ -17,6 +18,8 @@ export default () => {
   const drawer = useRef<DrawerLayoutFixedType>(null)
   const [selectedList, setSelectedList] = useState<ListInfoItem | null>(null)
   const theme = useTheme()
+  const [tagsOpen, setTagsOpen] = useState(false)
+  useHomeBack(tagsOpen, () => drawer.current?.closeDrawer())
 
   useEffect(() => {
     const handleFixDrawer = (id: CommonState['navActiveId']) => {
@@ -68,7 +71,9 @@ export default () => {
       visibleNavNames={[COMPONENT_IDS.home]}
       widthPercentage={0.8}
       widthPercentageMax={MAX_WIDTH}
-      drawerLockMode={selectedList ? 'locked-closed' : 'unlocked'}
+      drawerLockMode={tagsOpen ? 'unlocked' : 'locked-closed'}
+      onDrawerOpen={() => setTagsOpen(true)}
+      onDrawerClose={() => setTagsOpen(false)}
       drawerPosition={settingState.setting['common.drawerLayoutPosition']}
       renderNavigationView={navigationView}
       drawerBackgroundColor={theme['c-content-background']}

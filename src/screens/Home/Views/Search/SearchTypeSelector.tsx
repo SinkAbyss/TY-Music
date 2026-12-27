@@ -56,7 +56,7 @@ export default () => {
             >
               {label}
             </Text>
-            <View style={[styles.indicator, { backgroundColor: active ? theme['c-primary-font'] : 'transparent' }]} />
+            <View style={[styles.indicator, { backgroundColor: active ? theme['c-primary'] : 'transparent' }]} />
           </TouchableOpacity>
         )
       })}

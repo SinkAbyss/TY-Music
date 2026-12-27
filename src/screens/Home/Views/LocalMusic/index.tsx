@@ -26,6 +26,11 @@ import { clearPlayedList } from '@/core/player/playedList'
 import { LIST_IDS, MUSIC_TOGGLE_MODE } from '@/config/constant'
 import { HomeExpandProgressContext, MiniPlayerContext } from '@/screens/Home/Vertical/homeOverlayBridge'
 import { createStyle, getRowInfo, toast } from '@/utils/tools'
+import SongMenuSheet from '@/components/SongMenuSheet'
+import MusicAddModal, { type MusicAddModalType } from '@/components/MusicAddModal'
+import MetadataEditModal, { type MetadataEditType } from '@/components/MetadataEditModal'
+import { addTempPlayList } from '@/core/player/tempPlayList'
+import { handleShare, handleDislikeMusic } from '../Mylist/MusicList/listAction'
 import MusicListItem, { ITEM_HEIGHT } from '../Mylist/MusicList/ListItem'
 import { usePlayMusicInfo } from '@/store/player/hook'
 import { type BadgeType } from '@/components/common/Badge'
@@ -55,6 +60,9 @@ export default memo(() => {
   const extraPaths = useMemo(() => parseLocalPaths(savedPaths), [savedPaths])
   const defaultPath = normalizeLocalPath(downloadPath || `${RNFetchBlob.fs.dirs.MusicDir}/LX-N Music`)
   const paths = useMemo(() => [...new Set([defaultPath, ...extraPaths])], [defaultPath, extraPaths])
+  const addModal = useRef<MusicAddModalType>(null)
+  const metadataModal = useRef<MetadataEditType>(null)
+  const [selection, setSelection] = useState<{ musicInfo: LX.Music.MusicInfoLocal } | null>(null)
   const fileSelect = useRef<FileSelectType>(null)
   const generation = useRef(0)
   // 自动触发合并到当前检查之后，防止大目录扫描被重复取消而无法完成。
@@ -310,6 +318,10 @@ export default memo(() => {
     return displayedEntries.findIndex(entry => entry.musicInfo.id === playingId)
   }, [displayedEntries, playMusicInfo.musicInfo?.id])
 
+  const playSong = (song: LX.Music.MusicInfo, index = displayedEntries.findIndex(entry => entry.musicInfo.id === song.id)) => {
+    if (index >= 0) void playEntries(displayedEntries, index, selectedGroup ? `local_music_${selectedGroup.key}` : 'local_music')
+  }
+
   const handleShufflePlay = useCallback(() => {
     if (!displayedEntries.length) return
     const randomIdx = Math.floor(Math.random() * displayedEntries.length)
@@ -326,8 +338,9 @@ export default memo(() => {
   const showSongs = viewMode === 'songs' || inGroup
   const showLocate = showSongs && currentPlayingIndex >= 0
   const locateBottom = mini?.classic ? mini.height + 16 : styles.locateBtnWrap.bottom
+  const capsuleTop = contentInset + 4
   const listPadding = {
-    paddingTop: contentInset + 52,
+    paddingTop: capsuleTop + styles.capsulePill.height + 16,
     paddingBottom: mini?.classic && showLocate
       ? locateBottom + styles.locateBtn.height
       : mini?.listInset ?? 96,
@@ -410,7 +423,7 @@ export default memo(() => {
           style={[styles.groupHeader, { borderBottomColor: theme['c-border-background'] }]}
           onPress={leaveGroup}
         >
-          <SvgIcon name="back-arrow" size={18} color={theme['c-primary-font']} />
+          <SvgIcon name="back-arrow" size={18} color={theme['c-primary']} />
           <Text size={14} color={theme['c-primary-font']} style={styles.groupHeaderTitle} numberOfLines={1}>
             {selectedGroup.title} ({selectedGroup.count})
           </Text>
@@ -445,7 +458,7 @@ export default memo(() => {
                     <SvgIcon
                       name={viewMode === 'folders' ? 'folder' : viewMode === 'artists' ? 'artist' : 'album-disc'}
                       size={20}
-                      color={theme['c-primary-font']}
+                      color={theme['c-primary']}
                     />
                   </View>
                 )}
@@ -479,16 +492,17 @@ export default memo(() => {
           renderItem={({ item, index }) => <MusicListItem
             item={item.musicInfo} index={index}
             activeIndex={playMusicInfo.musicInfo?.id === item.musicInfo.id ? index : -1}
-            onPress={(_musicInfo, itemIndex) => { void playEntries(displayedEntries, itemIndex, selectedGroup ? `local_music_${selectedGroup.key}` : 'local_music') }}
+            onPress={playSong}
+            onShowMenu={() => setSelection({ musicInfo: item.musicInfo })}
             selectedList={[]} rowInfo={getRowInfo('single')}
             isShowAlbumName={isShowAlbumName} isShowInterval={isShowInterval}
-            showCover hideMenu showSource={false} qualityTag={getQualityTag(item, t)}
+            showCover showSource={false} qualityTag={getQualityTag(item, t)}
           />}
         />
       )}
 
       {/* 列表顶部悬浮实时毛玻璃操作胶囊：滚动列表从胶囊下方虚化穿过 */}
-      <View pointerEvents="box-none" style={[styles.floatingCapsuleBar, { top: contentInset + 8 }]}>
+      <View pointerEvents="box-none" style={[styles.floatingCapsuleBar, { top: capsuleTop }]}>
         <TouchableOpacity
           activeOpacity={0.78}
           disabled={!displayedEntries.length}
@@ -497,7 +511,7 @@ export default memo(() => {
           accessibilityLabel={t('local_shuffle_play')}
         >
           <FrostedGlass cornerRadius={18} style={styles.capsulePill}>
-            <SvgIcon name="shuffle" size={17} color={theme['c-primary-font']} />
+            <SvgIcon name="shuffle" size={17} color={theme['c-primary']} />
             <Text size={12.5} style={styles.capsuleText}>
               {t('track_total', { count: displayedEntries.length })}
             </Text>
@@ -516,7 +530,7 @@ export default memo(() => {
             <SvgIcon
               name="refresh-cw"
               size={15}
-              color={loading ? theme['c-primary-font'] : theme['c-font']}
+              color={loading ? theme['c-primary'] : theme['c-font']}
             />
           </TouchableOpacity>
           <View style={[styles.capsuleDivider, { backgroundColor: theme['c-border-background'] }]} />
@@ -530,7 +544,7 @@ export default memo(() => {
             <SvgIcon
               name="folder"
               size={15}
-              color={managePaths ? theme['c-primary-font'] : theme['c-font']}
+              color={managePaths ? theme['c-primary'] : theme['c-font']}
             />
           </TouchableOpacity>
         </FrostedGlass>
@@ -553,6 +567,18 @@ export default memo(() => {
       ) : null}
     </View>
     <FileSelect ref={fileSelect} />
+    {selection && (
+      <SongMenuSheet selection={selection} actions={{
+        onPlay: ({ musicInfo }) => playSong(musicInfo),
+        onPlayLater: ({ musicInfo }) => addTempPlayList([{ listId: null, musicInfo, isTop: true }]),
+        onAdd: ({ musicInfo }) => addModal.current?.show({ musicInfo, listId: '', isMove: false }),
+        onEditMetadata: ({ musicInfo }) => metadataModal.current?.show(musicInfo.meta.filePath),
+        onCopyName: ({ musicInfo }) => handleShare(musicInfo),
+        onDislikeMusic: ({ musicInfo }) => { void handleDislikeMusic(musicInfo) },
+      }} />
+    )}
+    <MusicAddModal ref={addModal} />
+    <MetadataEditModal ref={metadataModal} onUpdate={() => { void scan(true) }} />
   </View>
 })
 

@@ -26,13 +26,13 @@ export function ChoiceCards<T extends string>({ value, options, onChange, previe
             accessibilityState={{ checked: selected }}
             onPress={() => onChange(option.value)}
             style={[styles.card, options.length === 4 ? styles.half : styles.fill, {
-              borderColor: selected ? color : theme['c-border-background'],
+              borderColor: selected ? theme['c-primary'] : theme['c-border-background'],
               backgroundColor: theme[selected ? 'c-primary-background' : 'c-button-background'],
             }]}
           >
             <View style={styles.preview}>{preview(option.value)}</View>
             <View style={styles.caption}>
-              {selected && <SvgIcon name="check" rawSize={16} color={color} />}
+              {selected && <SvgIcon name="check" rawSize={16} color={theme['c-primary']} />}
               <Text size={13} color={color} style={styles.label}>{option.label}</Text>
             </View>
           </TouchableOpacity>

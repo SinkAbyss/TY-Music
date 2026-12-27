@@ -39,7 +39,7 @@ function CustomColor() {
                 style={styles.touch}
                 onPress={() => apply(hex)}
               >
-                <View style={[styles.ring, active && { borderColor: theme['c-primary-font'] }]}>
+                <View style={[styles.ring, active && { borderColor: theme['c-primary'] }]}>
                   <View style={[styles.swatch, { backgroundColor: hex }]} />
                 </View>
               </TouchableOpacity>
@@ -70,7 +70,7 @@ function CustomColor() {
             <Text size={13} style={styles.name} numberOfLines={1}>
               {color === ACCENT_PRESETS[0] ? `${t('theme_tianyi')}  ${color}` : color}
             </Text>
-            <SvgIcon name="sliders" size={15} color={theme['c-primary-font']} />
+            <SvgIcon name="sliders" size={15} color={theme['c-primary']} />
             <Text size={13} color={theme['c-primary-font']}>
               {t('setting_theme_picker')}
             </Text>

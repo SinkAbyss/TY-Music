@@ -143,7 +143,7 @@ export default memo(() => {
                     onPress={() => handleMove(idx, -1)}
                     style={[styles.arrowBtn, idx === 0 ? styles.disabled : null]}
                   >
-                    <SvgIcon name="back-arrow" rawSize={18} color={theme['c-primary-font']} />
+                    <SvgIcon name="back-arrow" rawSize={18} color={theme['c-primary']} />
                   </TouchableOpacity>
                   <Text size={12} color={theme['c-font']}>
                     {t(meta.labelKey)}
@@ -153,7 +153,7 @@ export default memo(() => {
                     onPress={() => handleMove(idx, 1)}
                     style={[styles.arrowBtn, idx === selected.length - 1 ? styles.disabled : null]}
                   >
-                    <SvgIcon name="chevron-right" rawSize={18} color={theme['c-primary-font']} />
+                    <SvgIcon name="chevron-right" rawSize={18} color={theme['c-primary']} />
                   </TouchableOpacity>
                 </View>
               )
@@ -178,7 +178,7 @@ export default memo(() => {
                     backgroundColor: checked
                       ? theme['c-primary-background-active']
                       : theme['c-button-background'],
-                    borderColor: checked ? theme['c-primary-font'] : theme['c-border-background'],
+                    borderColor: checked ? theme['c-primary'] : theme['c-border-background'],
                   },
                   disabled ? styles.disabled : null,
                 ]}
@@ -186,7 +186,7 @@ export default memo(() => {
                 <SvgIcon
                   name={item.icon}
                   size={16}
-                  color={checked ? theme['c-primary-font'] : theme['c-font-label']}
+                  color={checked ? theme['c-primary'] : theme['c-font-label']}
                 />
                 <Text
                   size={12}

@@ -189,7 +189,7 @@ export default memo(({ visible, onClose, onConfirm }: StylizedModalProps) => {
                       style={[
                         styles.tagItem,
                         { borderColor: theme['c-border-background'] },
-                        isSelected && { borderColor: theme['c-primary-font'], backgroundColor: theme['c-primary-background-active'] }
+                        isSelected && { borderColor: theme['c-primary'], backgroundColor: theme['c-primary-background-active'] }
                       ]}
                       onPress={() => handleSelectTag(tagId as number)}
                     >

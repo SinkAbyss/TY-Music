@@ -237,7 +237,6 @@ export class AppEvent extends Event {
       const targetNavId: NAV_ID_Type = isSubscribed ? 'nav_my_playlist' : 'nav_songlist'
 
       if (commonState.navActiveId !== targetNavId) {
-        global.lx.jumpMyListPosition = true
         setNavActiveId(targetNavId)
       }
     } else if (listId.startsWith('dailyrec_wy')) {

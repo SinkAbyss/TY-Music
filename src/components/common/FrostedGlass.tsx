@@ -9,7 +9,7 @@ import {
   type ViewProps,
   type ViewStyle,
 } from 'react-native'
-import { useTheme } from '@/store/theme/hook'
+import { useCardSurface, useTheme } from '@/store/theme/hook'
 import { useSettingValue } from '@/store/setting/hook'
 
 export const FrostedGlassPauseContext = createContext(false)
@@ -37,6 +37,7 @@ const NativeFrostedGlassView =
 
 export function HeaderBackdrop(props: { mode: HeaderBackdropMode; height: number } | { mode: 'toolbar' }) {
   const theme = useTheme()
+  const surface = useCardSurface()
   const paused = useContext(FrostedGlassPauseContext)
   if (!NativeFrostedGlassView) return null
   const mode = 'height' in props
@@ -49,7 +50,7 @@ export function HeaderBackdrop(props: { mode: HeaderBackdropMode; height: number
       cornerRadius={0}
       borderWidth={0}
       blurRadius={mode === 'mask' ? 8 : 9}
-      tintColor={theme['c-main-background']}
+      tintColor={mode === 'toolbar' && surface !== theme['c-content-background'] ? surface : theme['c-main-background']}
       paused={paused}
       style={'height' in props
         ? { position: 'absolute', top: 0, left: 0, right: 0, height: props.height, zIndex: 17 }

@@ -19,7 +19,6 @@ export default memo(
     isShowAlbumName,
     isShowInterval,
     showCover,
-    hideMenu = false,
     showSource = true,
     qualityTag,
   }: {
@@ -38,8 +37,6 @@ export default memo(
     isShowAlbumName: boolean
     isShowInterval: boolean
     showCover: boolean
-    // 本地音乐复用歌单行，只展示音质并隐藏操作入口。
-    hideMenu?: boolean
     showSource?: boolean
     qualityTag?: { type: BadgeType, text: string }
   }) => {
@@ -61,8 +58,8 @@ export default memo(
         supported={supported}
         qualityTag={qualityTag}
         onPress={() => onPress(item, index)}
-        onLongPress={() => onLongPress?.(item, index)}
-        onShowMenu={hideMenu ? undefined : position => onShowMenu?.(item, index, position)}
+        onLongPress={onLongPress && (() => onLongPress(item, index))}
+        onShowMenu={onShowMenu && (position => onShowMenu(item, index, position))}
       />
     )
   },
@@ -70,7 +67,7 @@ export default memo(
     return !!(
       prevProps.rowInfo.rowWidth === nextProps.rowInfo.rowWidth &&
       prevProps.item === nextProps.item &&
-      prevProps.hideMenu === nextProps.hideMenu &&
+      prevProps.onShowMenu === nextProps.onShowMenu &&
       prevProps.showSource === nextProps.showSource &&
       prevProps.qualityTag === nextProps.qualityTag &&
       prevProps.onPress === nextProps.onPress &&

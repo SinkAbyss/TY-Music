@@ -40,7 +40,7 @@ export const LyricColors = ({ value, change }: { value: string; change: (color: 
           <View
             style={[
               styles.colorContent,
-              { borderColor: value === color[0] ? theme['c-primary-font'] : theme['c-border-background'] },
+              { borderColor: value === color[0] ? theme['c-primary'] : theme['c-border-background'] },
             ]}
           >
             <View style={[styles.image, { backgroundColor: color[0] }]} />

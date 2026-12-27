@@ -7,7 +7,7 @@ import {
   View,
 } from 'react-native'
 import Content from './Content'
-import { FLOATING_HEADER_BAR_HEIGHT } from './Header'
+import { HomeControlContext, useHomeDetail } from '../HomeInteractionContext'
 import PushDrawer from './PushDrawer'
 import MorphingPlayerSheet from './MorphingPlayerSheet'
 import {
@@ -23,7 +23,7 @@ import { createPlayerOverlay, derivePlayerView } from './playerOverlay'
 import { createDrawerMotion, deriveDrawerView } from './drawerMotion'
 import { canStartDrawerGesture } from '../homeGesture'
 import { useTheme } from '@/store/theme/hook'
-import { useBgPic, useNavActiveId, useStatusbarHeight } from '@/store/common/hook'
+import { useBgPic, useNavActiveId } from '@/store/common/hook'
 import { useWindowSize } from '@/utils/hooks'
 import { setNavActiveId } from '@/core/common'
 import { setPendingSettingScreen } from '@/screens/Home/Views/Setting'
@@ -69,7 +69,8 @@ const lastSubNavByCategory: Record<DrawerCategoryId, NAV_ID_Type> = {
 export default memo(({ componentId }: { componentId: string }) => {
   const theme = useTheme()
   const navActiveId = useNavActiveId()
-  const statusBarHeight = useStatusbarHeight()
+  const detailOpen = useHomeDetail(navActiveId)
+  const controlTouched = useRef(false)
   const hasPageBg = Boolean(useBgPic() || theme['bg-image'])
   const { width: winWidth, height: winHeight } = useWindowSize()
   const mini = useMiniPlayerWindow(componentId)
@@ -79,9 +80,8 @@ export default memo(({ componentId }: { componentId: string }) => {
   const drawerWidth = Math.min(212, Math.max(176, Math.round(winWidth * 0.48)))
 
   const miniPlayerTop = height - mini.bottom - mini.height
-  const headerBottom = statusBarHeight + FLOATING_HEADER_BAR_HEIGHT
-  const layout = useRef({ miniPlayerTop, headerBottom })
-  layout.current = { miniPlayerTop, headerBottom }
+  const layout = useRef({ miniPlayerTop, detailOpen })
+  layout.current = { miniPlayerTop, detailOpen }
   const [, redraw] = useReducer(n => n + 1, 0)
   const [drawerX] = useState(() => new Animated.Value(0))
   const [expandProgress] = useState(() => new Animated.Value(0))
@@ -200,6 +200,7 @@ export default memo(({ componentId }: { componentId: string }) => {
     }
     return PanResponder.create({
       onStartShouldSetPanResponderCapture: evt => {
+        controlTouched.current = false
         x = evt.nativeEvent.pageX
         y = evt.nativeEvent.pageY
         return false
@@ -207,6 +208,7 @@ export default memo(({ componentId }: { componentId: string }) => {
       onMoveShouldSetPanResponderCapture: (evt, gs) => {
         const capture = canStartDrawerGesture({
           ...layout.current, x, y, dx: gs.dx, dy: gs.dy,
+          controlTouched: controlTouched.current,
           touches: evt.nativeEvent.touches.length,
           navId: commonState.navActiveId,
           playerPhase: player.phase,
@@ -270,7 +272,9 @@ export default memo(({ componentId }: { componentId: string }) => {
               ]}
             >
               <MiniPlayerContext.Provider value={mini}>
-                <Content onToggleDrawer={handleToggleDrawer} />
+                <HomeControlContext.Provider value={controlTouched}>
+                  <Content onToggleDrawer={handleToggleDrawer} />
+                </HomeControlContext.Provider>
               </MiniPlayerContext.Provider>
               {mountMask ? (
                 <TouchableWithoutFeedback onPress={() => {

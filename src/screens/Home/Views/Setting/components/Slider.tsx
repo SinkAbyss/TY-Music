@@ -24,9 +24,9 @@ export default memo(
         style={styles.slider}
         minimumValue={minimumValue}
         maximumValue={maximumValue}
-        minimumTrackTintColor={theme['c-primary-font']}
+        minimumTrackTintColor={theme['c-primary']}
         maximumTrackTintColor={theme['c-border-background']}
-        thumbTintColor={theme['c-primary-font']}
+        thumbTintColor={theme['c-primary']}
         onSlidingStart={onSlidingStart}
         onSlidingComplete={onSlidingComplete}
         onValueChange={onValueChange}

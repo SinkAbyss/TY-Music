@@ -650,7 +650,7 @@ assert.match(copyBg, /finally \{[\s\S]*?tempFile\.delete\(\)/)
 const customBgSrc = fs.readFileSync('src/screens/Home/Views/Setting/settings/Theme/CustomBg.tsx', 'utf8')
 assert.ok(customBgSrc.includes('pickBackgroundImage'))
 
-// 批次 A 的歌单右划保护已扩大到整个日推，两个子页及详情都不允许拉出抽屉。
+// 同级分页与主抽屉共享首页触摸区域。
 assert.ok(homeVerticalSrc.includes('canStartDrawerGesture('))
 assert.ok(homeVerticalSrc.includes("hasPageBg ? 'transparent' : theme['c-main-background']"))
 assert.ok(pushDrawerSrc.includes('transparentBg'))
@@ -988,13 +988,31 @@ for (const phase of ['closed', 'opening', 'dragging', 'open', 'closing', 'dispos
 }
 
 const dailySrc = fs.readFileSync('src/screens/Home/Views/DailyRec/index.tsx', 'utf8')
-assert.match(dailySrc, /<PagerView[\s\S]*?scrollEnabled=\{true\}/)
+assert.doesNotMatch(dailySrc, /<PagerView/)
+const pagerSrc = fs.readFileSync('src/screens/Home/Tabs/TabContainer.tsx', 'utf8')
+assert.match(pagerSrc, /<PagerView[\s\S]*?scrollEnabled=\{scrollEnabled\}/)
+assert.match(pagerSrc, /nativeEvent.position \+ nativeEvent.offset/)
 assert.doesNotMatch(dailySrc, /[Pp]anResponder|visibleNavs|common\.homePageScroll|setNavActiveId/)
 const swipe = {
   playerPhase: 'closed', drawerPhase: 'closed', navId: 'nav_songlist', touches: 1,
-  x: 40, y: 300, dx: 25, dy: 3, miniPlayerTop: 800 - floating.bottom - floating.height, headerBottom: 78,
+  x: 40, y: 300, dx: 25, dy: 3, miniPlayerTop: 800 - floating.bottom - floating.height, detailOpen: false, controlTouched: false,
 }
-assert.equal(canStartDrawerGesture(swipe), true)
+for (const navId of ['nav_daily_rec', 'nav_my_playlist', 'nav_local_music', 'nav_mine', 'nav_setting']) {
+  for (const x of [0, 24, 48, 49, 240, 390]) {
+    assert.equal(canStartDrawerGesture({ ...swipe, navId, x }), true, navId)
+    assert.equal(canStartDrawerGesture({ ...swipe, navId, x, detailOpen: true }), false, navId)
+    assert.equal(canStartDrawerGesture({ ...swipe, navId, x, controlTouched: true }), false, navId)
+  }
+}
+for (const navId of ['nav_songlist', 'nav_top', 'nav_followed_artists', 'nav_subscribed_albums', 'nav_love', 'nav_download']) {
+  for (const x of [0, 24, 48, 49, 240]) {
+    assert.equal(canStartDrawerGesture({ ...swipe, navId, x }), x <= 48, navId)
+    assert.equal(canStartDrawerGesture({ ...swipe, navId, x, detailOpen: true }), false, navId)
+  }
+}
+for (const navId of ['nav_liked_songs', 'nav_search', 'nav_month', 'nav_year', 'nav_today', 'nav_listening_rank', 'nav_play_history']) {
+  assert.equal(canStartDrawerGesture({ ...swipe, navId, x: 8 }), false, navId)
+}
 for (const inset of [0, 24, 48]) {
   const mini = coverGeomMod.computeMiniPlayerGeometry('classic', inset)
   const miniPlayerTop = 800 - mini.height
@@ -1004,16 +1022,15 @@ for (const inset of [0, 24, 48]) {
   }
 }
 for (const changes of [
-  { x: 24 }, { y: 180 }, { y: 740 }, { touches: 2 }, { dx: -15 }, { dy: 30 },
-  { navId: 'nav_search' }, { navId: 'nav_setting' }, { playerPhase: 'closing' },
-  ...[25, 48, 72, 220].map(x => ({ navId: 'nav_daily_rec', x })),
+  { dx: 13 }, { controlTouched: true }, { y: 740 }, { touches: 2 }, { dx: -15 }, { dy: 30 },
+  { playerPhase: 'closing' }, { playerPhase: 'open' },
 ]) assert.equal(canStartDrawerGesture({ ...swipe, ...changes }), false)
 for (const drawerPhase of ['open', 'opening']) {
   const close = { ...swipe, drawerPhase, dx: -25 }
   for (const changes of [
-    { navId: 'nav_daily_rec' }, { navId: 'nav_setting' }, { navId: 'nav_search' }, { y: 30 }, { y: 770 },
+    { navId: 'nav_daily_rec' }, { navId: 'nav_setting' }, { navId: 'nav_search' }, { y: 30 },
   ]) assert.equal(canStartDrawerGesture({ ...close, ...changes }), true)
-  for (const changes of [{ touches: 2 }, { dx: -12 }, { dy: 30 }, { dx: 25 }, { playerPhase: 'open' }]) {
+  for (const changes of [{ y: 770 }, { controlTouched: true }, { touches: 2 }, { dx: -12 }, { dy: 30 }, { dx: 25 }, { playerPhase: 'open' }]) {
     assert.equal(canStartDrawerGesture({ ...close, ...changes }), false)
   }
 }

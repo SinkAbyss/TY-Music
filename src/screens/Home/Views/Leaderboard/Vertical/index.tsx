@@ -1,5 +1,6 @@
 import { HomeToolbar } from '@/screens/Home/HomeToolbar'
-import { useEffect, useRef } from 'react'
+import { useHomeBack } from '../../../HomeInteractionContext'
+import { useEffect, useRef, useState } from 'react'
 import { View } from 'react-native'
 import { createStyle } from '@/utils/tools'
 
@@ -26,6 +27,8 @@ const MAX_WIDTH = scaleSizeW(200)
 export default () => {
   const drawer = useRef<DrawerLayoutFixedType>(null)
   const theme = useTheme()
+  const [boardsOpen, setBoardsOpen] = useState(false)
+  useHomeBack(boardsOpen, () => drawer.current?.closeDrawer())
   const musicListRef = useRef<MusicListType>(null)
   const isUnmountedRef = useRef(false)
   const boardsListRef = useRef<BoardsListType>(null)
@@ -128,6 +131,9 @@ export default () => {
       // drawerWidth={width}
       widthPercentage={0.82}
       widthPercentageMax={MAX_WIDTH}
+      drawerLockMode={boardsOpen ? 'unlocked' : 'locked-closed'}
+      onDrawerOpen={() => setBoardsOpen(true)}
+      onDrawerClose={() => setBoardsOpen(false)}
       drawerPosition={settingState.setting['common.drawerLayoutPosition']}
       renderNavigationView={navigationView}
       drawerBackgroundColor={theme['c-content-background']}

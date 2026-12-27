@@ -1,19 +1,18 @@
-import { forwardRef, useEffect, useImperativeHandle, useMemo, useState } from 'react'
+import { forwardRef, useImperativeHandle, useMemo, useState } from 'react'
 import { TouchableOpacity } from 'react-native'
 
 import { SvgIcon } from '@/components/common/SvgIcon'
 import { useCardSurface, useTheme } from '@/store/theme/hook'
-import { useActiveListId, useListFetching } from '@/store/list/hook'
-import listState from '@/store/list/state'
+import { useListFetching, useMyList } from '@/store/list/hook'
 import { createStyle } from '@/utils/tools'
-import { getListPrevSelectId } from '@/utils/data'
-import { setActiveList } from '@/core/list'
 import Text from '@/components/common/Text'
 import { LIST_IDS } from '@/config/constant'
 import Loading from '@/components/common/Loading'
 import { useSettingValue } from '@/store/setting/hook'
 
 export interface ActiveListProps {
+  listId: string
+  onBack: () => void
   onShowSearchBar: () => void
   onScrollToTop: () => void
   showCover: boolean
@@ -24,10 +23,10 @@ export interface ActiveListType {
 }
 
 export default forwardRef<ActiveListType, ActiveListProps>(
-  ({ onShowSearchBar, onScrollToTop, showCover, onToggleView }, ref) => {
+  ({ listId: currentListId, onBack, onShowSearchBar, onScrollToTop, showCover, onToggleView }, ref) => {
     const theme = useTheme()
     const surface = useCardSurface()
-    const currentListId = useActiveListId()
+    const lists = useMyList()
     const fetching = useListFetching(currentListId)
     const langId = useSettingValue('common.langId')
     const currentListName = useMemo(() => {
@@ -39,9 +38,9 @@ export default forwardRef<ActiveListType, ActiveListProps>(
         case LIST_IDS.LOVE:
           return global.i18n.t('list_name_love')
         default:
-          return listState.allList.find((l) => l.id === currentListId)?.name ?? ''
+          return lists.find((l) => l.id === currentListId)?.name ?? ''
       }
-    }, [currentListId, langId])
+    }, [currentListId, langId, lists])
     const [visibleBar, setVisibleBar] = useState(true)
 
     useImperativeHandle(ref, () => ({
@@ -50,19 +49,9 @@ export default forwardRef<ActiveListType, ActiveListProps>(
       },
     }))
 
-    const showList = () => {
-      global.app_event.changeLoveListVisible(true)
-    }
-
-    useEffect(() => {
-      void getListPrevSelectId().then((id) => {
-        setActiveList(id)
-      })
-    }, [])
-
     return (
       <TouchableOpacity
-        onPress={showList}
+        onPress={onBack}
         onLongPress={onScrollToTop}
         style={{
           ...styles.currentList,
@@ -70,12 +59,11 @@ export default forwardRef<ActiveListType, ActiveListProps>(
           backgroundColor: surface,
         }}
       >
-        <SvgIcon name="queue-list" size={22} color={theme['c-primary-font']} />
+        <SvgIcon name="back-arrow" size={22} color={theme['c-primary']} />
         {fetching ? <Loading color={theme['c-button-font']} style={styles.loading} /> : null}
         <Text size={16} style={styles.currentListText} numberOfLines={1}>
           {currentListName}
         </Text>
-        <SvgIcon name="chevron-down" size={16} color={theme['c-font-label']} />
         <TouchableOpacity style={styles.currentListBtns} onPress={onToggleView}>
           <SvgIcon color={theme['c-button-font']} size={19} name={showCover ? 'lyric-lines' : 'album-disc'} />
         </TouchableOpacity>

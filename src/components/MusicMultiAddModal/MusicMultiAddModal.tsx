@@ -39,7 +39,9 @@ export default forwardRef<MusicMultiAddModalType, MusicMultiAddModalProps>(({ on
   const t = useI18n()
   const dialogRef = useRef<DialogType>(null)
   const [selectInfo, setSelectInfo] = useState<SelectInfo>(initSelectInfo)
-  const [playlistType, setPlaylistType] = useState<'local' | 'online'>('local')
+  const [preferredType, setPlaylistType] = useState<'local' | 'online'>('local')
+  const hasLocalFile = selectInfo.selectedList.some(song => song.source === 'local')
+  const playlistType = hasLocalFile ? 'local' : preferredType
   const theme = useTheme()
   const subscribedPlaylists = useWySubscribedPlaylists()
 
@@ -161,14 +163,16 @@ export default forwardRef<MusicMultiAddModalType, MusicMultiAddModalProps>(({ on
       {selectInfo.selectedList.length ? (
         <>
           <Title selectedList={selectInfo.selectedList} isMove={selectInfo.isMove} />
-          <View style={{ flexDirection: 'row', justifyContent: 'center', paddingVertical: 10 }}>
-            <Button onPress={() => handlePlaylistTypeChange('local')} style={{ marginRight: 10, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 4, backgroundColor: playlistType === 'local' ? theme['c-button-background-active'] : theme['c-button-background'] }}>
-              <Text color={theme['c-button-font']}>本地歌单</Text>
-            </Button>
-            <Button onPress={() => handlePlaylistTypeChange('online')} style={{ paddingHorizontal: 10, paddingVertical: 5, borderRadius: 4, backgroundColor: playlistType === 'online' ? theme['c-button-background-active'] : theme['c-button-background'] }}>
-              <Text color={theme['c-button-font']}>在线歌单</Text>
-            </Button>
-          </View>
+          {!hasLocalFile && (
+            <View style={{ flexDirection: 'row', justifyContent: 'center', paddingVertical: 10 }}>
+              <Button onPress={() => handlePlaylistTypeChange('local')} style={{ marginRight: 10, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 4, backgroundColor: playlistType === 'local' ? theme['c-button-background-active'] : theme['c-button-background'] }}>
+                <Text color={theme['c-button-font']}>本地歌单</Text>
+              </Button>
+              <Button onPress={() => handlePlaylistTypeChange('online')} style={{ paddingHorizontal: 10, paddingVertical: 5, borderRadius: 4, backgroundColor: playlistType === 'online' ? theme['c-button-background-active'] : theme['c-button-background'] }}>
+                <Text color={theme['c-button-font']}>在线歌单</Text>
+              </Button>
+            </View>
+          )}
           <List listId={selectInfo.listId} onPress={handleSelect} playlistType={playlistType} />
         </>
       ) : null}

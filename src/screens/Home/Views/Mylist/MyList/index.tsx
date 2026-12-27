@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef } from 'react'
 import ListMenu, { type ListMenuType } from './ListMenu'
 import ListNameEdit, { type ListNameEditType } from './ListNameEdit'
 import List from './List'
@@ -7,34 +7,20 @@ import { handleRemove, handleSync } from './listAction'
 import ListMusicSort, { type ListMusicSortType } from './ListMusicSort'
 import DuplicateMusic, { type DuplicateMusicType } from './DuplicateMusic'
 
-export default () => {
-  const [visible, setVisible] = useState(false)
+export default ({ onOpen }: { onOpen: (id: string) => void }) => {
   const listMenuRef = useRef<ListMenuType>(null)
   const listNameEditRef = useRef<ListNameEditType>(null)
   const listMusicSortRef = useRef<ListMusicSortType>(null)
   const duplicateMusicRef = useRef<DuplicateMusicType>(null)
   const listImportExportRef = useRef<ListImportExportType>(null)
 
-  useEffect(() => {
-    let isInited = false
-    const changeVisible = (visibleList: boolean) => {
-      if (visibleList && !isInited) {
-        requestAnimationFrame(() => {
-          setVisible(true)
-        })
-        isInited = true
-      }
-    }
-    global.app_event.on('changeLoveListVisible', changeVisible)
-
-    return () => {
-      global.app_event.off('changeLoveListVisible', changeVisible)
-    }
-  }, [])
-
-  return visible ? (
+  return (
     <>
-      <List onShowMenu={(info, position) => listMenuRef.current?.show(info, position)} />
+      <List
+        onOpen={onOpen}
+        onCreate={() => listNameEditRef.current?.showCreate(0)}
+        onShowMenu={(info, position) => listMenuRef.current?.show(info, position)}
+      />
       <ListNameEdit ref={listNameEditRef} />
       <ListMusicSort ref={listMusicSortRef} />
       <DuplicateMusic ref={duplicateMusicRef} />
@@ -57,7 +43,6 @@ export default () => {
           listImportExportRef.current?.selectFile(info, position)
         }
       />
-      {/* <ImportExport actionType={actionType} visible={isShowChoosePath} hide={() => setShowChoosePath(false)} selectedListRef={selectedListRef} /> */}
     </>
-  ) : null
+  )
 }

@@ -14,17 +14,18 @@ const colors = {
 export type BadgeType = keyof typeof colors
 
 export default memo(({ type = 'normal', children }: { type?: BadgeType; children: string }) => {
-  const index = useTheme().isDark ? 2 : 0
+  const theme = useTheme()
+  const index = theme.isDark ? 2 : 0
   const palette = colors[type]
   return (
     <Text
       size={10}
       numberOfLines={1}
       adjustsFontSizeToFit
-      color={palette[index]}
+      color={type === 'normal' ? theme['c-primary-font'] : palette[index]}
       style={{
         flexShrink: 1, alignSelf: 'center', marginRight: 5, paddingHorizontal: 5, paddingVertical: 1,
-        borderRadius: 5, fontWeight: '700', backgroundColor: palette[index + 1],
+        borderRadius: 5, fontWeight: '700', backgroundColor: type === 'normal' ? theme['c-primary-background-active'] : palette[index + 1],
       }}
     >
       {children}

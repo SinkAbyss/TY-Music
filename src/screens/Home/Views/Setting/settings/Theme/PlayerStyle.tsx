@@ -50,11 +50,11 @@ export function PlayerAppearance({ open }: { open: OpenSubPage }) {
               accessibilityState={{ checked: active }}
               onPress={() => updateSetting({ 'theme.playerBackground': tone })}
               style={[styles.tone, {
-                borderColor: active ? theme['c-primary-font'] : theme['c-border-background'],
+                borderColor: active ? theme['c-primary'] : theme['c-border-background'],
                 backgroundColor: active ? theme['c-primary-background-active'] : theme['c-button-background'],
               }]}
             >
-              <SvgIcon name={icon} size={22} color={color} />
+              <SvgIcon name={icon} size={22} color={active ? theme['c-primary'] : color} />
               <Text size={13} color={color} style={styles.center}>{t(`setting_tone_${tone}`)}</Text>
             </TouchableOpacity>
           )
@@ -223,12 +223,12 @@ export function StylePicker({ open }: { open: OpenSubPage }) {
             accessibilityLabel={t(`setting_style_${style}`)}
             accessibilityState={{ selected: active }}
             onPress={() => open({ style })}
-            style={[styles.card, { backgroundColor: theme[active ? 'c-primary-background' : 'c-button-background'], borderColor: active ? theme['c-primary-font'] : theme['c-border-background'] }]}
+            style={[styles.card, { backgroundColor: theme[active ? 'c-primary-background' : 'c-button-background'], borderColor: active ? theme['c-primary'] : theme['c-border-background'] }]}
           >
             <Preview artwork={artwork} style={style} small />
             <View style={styles.caption}>
               <Text size={14} style={{ flexShrink: 1 }} color={active ? theme['c-primary-font'] : theme['c-font']}>{t(`setting_style_${style}`)}</Text>
-              {active && <SvgIcon name="check" rawSize={19} color={theme['c-primary-font']} />}
+              {active && <SvgIcon name="check" rawSize={19} color={theme['c-primary']} />}
             </View>
           </TouchableOpacity>
         )
@@ -275,7 +275,7 @@ export function StyleDetail({ style }: { style: PlayerStyle }) {
         }}
         style={[styles.apply, { backgroundColor: current ? theme['c-button-background'] : theme['c-primary-background-active'] }]}
       >
-        {current && <SvgIcon name="check" rawSize={18} color={theme['c-primary-font']} />}
+        {current && <SvgIcon name="check" rawSize={18} color={theme['c-primary']} />}
         <Text color={theme['c-primary-font']}>
           {t(current ? 'setting_style_current' : 'setting_style_apply')}
         </Text>

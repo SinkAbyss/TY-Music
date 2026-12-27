@@ -1,6 +1,6 @@
 import { useRef } from 'react'
 import { View, TouchableOpacity, StyleSheet } from 'react-native'
-import { useCardSurface, useTheme } from '@/store/theme/hook'
+import { useTheme } from '@/store/theme/hook'
 import { useI18n } from '@/lang'
 import { scaleSizeH } from '@/utils/pixelRatio'
 import { LIST_ITEM_HEIGHT } from '@/config/constant'
@@ -59,7 +59,6 @@ export default function SongRow({
   onShowMenu?: (position: Position) => void
 }) {
   const theme = useTheme()
-  const surface = useCardSurface()
   const t = useI18n()
   const more = useRef<TouchableOpacity>(null)
   const onlineTag = useQualityTag(item)
@@ -74,11 +73,10 @@ export default function SongRow({
   }
 
   return (
-    <View style={[styles.row, { width, height: ITEM_HEIGHT, backgroundColor: surface }]}>
+    <View style={[styles.row, { width, height: ITEM_HEIGHT, paddingRight: onShowMenu ? 0 : 14 }]}>
       {selected || playing ? (
         <View pointerEvents="none" style={[styles.tint, {
           backgroundColor: selected ? theme['c-button-background-selected'] : theme['c-primary-background'],
-          borderColor: selected ? accent : 'transparent',
         }]} />
       ) : null}
       <TouchableOpacity
@@ -88,7 +86,7 @@ export default function SongRow({
       >
         {rank || !showCover ? (
           <View style={styles.index}>
-            {playing && !showCover ? <PlayingIcon color={accent} /> : (
+            {playing && !showCover ? <PlayingIcon color={theme['c-primary']} /> : (
               <Text size={12} numberOfLines={1} color={rank && rank.position <= 3 ? accent : muted}>{rank?.position ?? index + 1}</Text>
             )}
           </View>
@@ -118,7 +116,7 @@ export default function SongRow({
         {rank ? (
           <View style={styles.rank}>
             {rank.count != null && <Text size={11} color={muted} numberOfLines={1}>{t('rank_count', { count: rank.count })}</Text>}
-            {rank.score > 0 && <View style={{ height: 3, marginTop: 3, borderRadius: 2, backgroundColor: accent, width: `${rank.score}%` }} />}
+            {rank.score > 0 && <View style={{ height: 3, marginTop: 3, borderRadius: 2, backgroundColor: theme['c-primary'], width: `${rank.score}%` }} />}
           </View>
         ) : isShowInterval ? (
           <Text size={11} color={playing ? accent : muted} numberOfLines={1}>{item.interval}</Text>
@@ -145,7 +143,7 @@ export default function SongRow({
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', paddingLeft: 10, borderRadius: 14 },
-  tint: { ...StyleSheet.absoluteFillObject, borderRadius: 14, borderWidth: 1 },
+  tint: { ...StyleSheet.absoluteFillObject, borderRadius: 14 },
   main: { flex: 1, height: '100%', flexDirection: 'row', alignItems: 'center' },
   dim: { opacity: 0.6 },
   index: { width: 32, alignItems: 'center', marginRight: 6 },

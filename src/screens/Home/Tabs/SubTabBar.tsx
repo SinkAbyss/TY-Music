@@ -1,5 +1,5 @@
-import { memo } from 'react'
-import { TouchableOpacity, View } from 'react-native'
+import { memo, useState } from 'react'
+import { Animated, TouchableOpacity, View } from 'react-native'
 import { useCardSurface, useTheme } from '@/store/theme/hook'
 import Text from '@/components/common/Text'
 import { createStyle } from '@/utils/tools'
@@ -13,16 +13,21 @@ export default memo(function SubTabBar<T extends string>({
   items,
   activeId,
   onChange,
+  progress,
 }: {
   items: ReadonlyArray<SubTabItem<T>>
   activeId: T
+  progress: Animated.Value
   onChange: (id: T) => void
 }) {
   const theme = useTheme()
 
   const surface = useCardSurface()
+  const [width, setWidth] = useState(0)
+  const tabWidth = width / items.length
   return (
-    <View style={[styles.wrap, { backgroundColor: surface }]}>
+    <View style={[styles.wrap, { backgroundColor: surface }]}
+      onLayout={event => setWidth(event.nativeEvent.layout.width)}>
       {items.map(item => {
         const active = item.id === activeId
         return (
@@ -43,15 +48,22 @@ export default memo(function SubTabBar<T extends string>({
             >
               {item.label}
             </Text>
-            <View style={[styles.indicator, active && { backgroundColor: theme['c-primary-font'] }]} />
           </TouchableOpacity>
         )
       })}
+      {width > 0 && (
+        <Animated.View pointerEvents="none" style={[styles.indicator, {
+          left: (tabWidth - styles.indicator.width) / 2,
+          backgroundColor: theme['c-primary'],
+          transform: [{ translateX: Animated.multiply(progress, tabWidth) }],
+        }]} />
+      )}
     </View>
   )
 }) as <T extends string>(props: {
   items: ReadonlyArray<SubTabItem<T>>
   activeId: T
+  progress: Animated.Value
   onChange: (id: T) => void
 }) => JSX.Element
 

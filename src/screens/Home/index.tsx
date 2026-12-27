@@ -21,7 +21,7 @@ import YouTubeLoginManager from "@/components/YouTubeLoginManager.tsx";
 import VideoPlayerManager from "@/components/VideoPlayerManager.tsx";
 import GlobalSearchSuggestions from '@/components/GlobalSearchSuggestions';
 import StartupGreeting from '@/components/StartupGreeting';
-import { HomeHeaderContext, HomeInteractionContext, type HomeHeader } from './HomeInteractionContext'
+import { HomeDetailContext, HomeHeaderContext, HomeInteractionContext, type HomeHeader } from './HomeInteractionContext'
 import { createHomeBack } from './homeBack'
 import { getHomeLayers, openHomePlayerOverlay, subscribeOverlay } from './Vertical/homeOverlayBridge'
 import { derivePlayerView } from './Vertical/playerOverlay'
@@ -35,6 +35,7 @@ interface Props {
 export default ({ componentId }: Props) => {
   const isHorizontalMode = useHorizontalMode()
   const t = useI18n()
+  const [detail, setDetail] = useState<HomeHeader['navId'] | null>(null)
   const [header, setHeader] = useState<HomeHeader | null>(null)
   const [router] = useState(createHomeBack)
   useLayoutEffect(() => {
@@ -78,6 +79,7 @@ export default ({ componentId }: Props) => {
   }), [componentId, router, t])
   const interaction = useMemo(() => ({
     setHeader,
+    setDetail,
     register: router.register,
     registerQueue: router.registerQueue,
     back,
@@ -94,7 +96,9 @@ export default ({ componentId }: Props) => {
         <View style={{ flex: 1, zIndex: aboveHome ? 101 : 0 }}>
           <PageContent>
             <HomeHeaderContext.Provider value={header}>
-              {isHorizontalMode ? <Horizontal componentId={componentId} /> : <Vertical componentId={componentId} />}
+              <HomeDetailContext.Provider value={detail}>
+                {isHorizontalMode ? <Horizontal componentId={componentId} /> : <Vertical componentId={componentId} />}
+              </HomeDetailContext.Provider>
             </HomeHeaderContext.Provider>
           </PageContent>
         </View>

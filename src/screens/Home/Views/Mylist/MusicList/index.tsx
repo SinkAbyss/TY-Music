@@ -1,8 +1,6 @@
 import { HomeToolbar } from '@/screens/Home/HomeToolbar'
 import { useCallback, useRef } from 'react'
 
-import listState from '@/store/list/state'
-import settingState from '@/store/setting/state'
 import ListMenu, { type ListMenuType, type Position, type SelectInfo } from './ListMenu'
 import {
   handleDislikeMusic,
@@ -23,7 +21,6 @@ import ListMusicMultiAdd, {
 } from '@/components/MusicMultiAddModal'
 import {createStyle, toast} from '@/utils/tools'
 import { SongFilterContext } from '@/components/songFilter'
-import { useActiveListId } from '@/store/list/hook'
 import { useInlineSearch } from '../../../InlineSearch'
 import { View } from 'react-native'
 import ActiveList, { type ActiveListType } from './ActiveList'
@@ -42,19 +39,20 @@ import {getMvUrl} from "@/utils/musicSdk/wy/mv.js";
 import commonState from '@/store/common/state';
 import SimilarSongsModal, { type SimilarSongsModalType } from '@/components/SimilarSongsModal'
 
-export default () => {
+export default ({ listId, target, onBack }: {
+  listId: string
+  target?: { id: string }
+  onBack: () => void
+}) => {
   const activeListRef = useRef<ActiveListType>(null)
-  const activeListId = useActiveListId()
-  const { bar, open, query, close } = useInlineSearch(true, undefined, activeListId)
+  const { bar, open, query, close } = useInlineSearch(true, undefined, listId)
   const listRef = useRef<ListType>(null)
   const multipleModeBarRef = useRef<MultipleModeBarType>(null)
   const listMusicAddRef = useRef<ListMusicAddType>(null)
   const listMusicMultiAddRef = useRef<ListAddMultiType>(null)
   const musicPositionModalRef = useRef<MusicPositionModalType>(null)
-  let musicDownloadModalRef = null
-  if (settingState.setting['download.enable']) {
-    musicDownloadModalRef = useRef<MusicDownloadModalType>(null)
-  }
+  const musicDownloadModalRef = useRef<MusicDownloadModalType>(null)
+  const downloadEnabled = useSettingValue('download.enable')
   const metadataEditTypeRef = useRef<MetadataEditType>(null)
   const listMenuRef = useRef<ListMenuType>(null)
   const musicToggleModalRef = useRef<MusicToggleModalType>(null)
@@ -96,6 +94,7 @@ export default () => {
   }, []);
 
   const handlePlayMv = useCallback((info: SelectInfo) => {
+    if (info.musicInfo.source !== 'wy') return
     const mvId = info.musicInfo.meta.mv;
     if (!mvId) return;
     getMvUrl(mvId).then(data => {
@@ -111,14 +110,14 @@ export default () => {
         {
           musicInfo,
           index,
-          listId: listState.activeListId,
+          listId,
           single: false,
           selectedList: listRef.current!.getSelectedList(),
         },
         position
       )
     },
-    []
+    [listId]
   )
   const handleAddMusic = useCallback((info: SelectInfo) => {
     if (info.selectedList.length) {
@@ -168,6 +167,8 @@ export default () => {
           <View style={{ zIndex: 2 }}>
             <ActiveList
               ref={activeListRef}
+              listId={listId}
+              onBack={onBack}
               onShowSearchBar={open}
               onScrollToTop={hancelScrollToTop}
               showCover={showCover}
@@ -186,6 +187,8 @@ export default () => {
           <SongFilterContext.Provider value={{ query, close }}>
             <List
               ref={listRef}
+              listId={listId}
+              target={target}
               onShowMenu={showMenu}
               onMuiltSelectMode={hancelMultiSelect}
               onSelectAll={(isAll) => multipleModeBarRef.current?.setIsSelectAll(isAll)}
@@ -208,7 +211,7 @@ export default () => {
           )
         }}
       />
-      {musicDownloadModalRef && (
+      {downloadEnabled && (
         <MusicDownloadModal ref={musicDownloadModalRef} onDownloadInfo={(info) => {}} />
       )}
       <ListMenu
@@ -230,7 +233,7 @@ export default () => {
         onCopyName={(info) => {
           handleShare(info.musicInfo)
         }}
-        onDownload={(info) => musicDownloadModalRef?.current?.show(info.musicInfo)}
+        onDownload={(info) => musicDownloadModalRef.current?.show(info.musicInfo)}
         onMusicSourceDetail={(info) => {
           void handleShowMusicSourceDetail(info.musicInfo)
         }}
