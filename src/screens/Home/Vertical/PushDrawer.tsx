@@ -76,7 +76,7 @@ export default memo(
             <SvgIcon
               name={cat.icon}
               rawSize={25}
-              color={active ? theme['c-primary'] : theme.isMonochrome ? theme['c-font-label'] : cat.accentColor}
+              color={active ? theme['c-primary'] : cat.accentColor}
             />
           </View>
           <Text
@@ -115,7 +115,7 @@ export default memo(
               <SvgIcon
                 name="tab-mine"
                 rawSize={24}
-                color={wyCookie ? (theme.isMonochrome ? theme['c-primary'] : '#E54D42') : theme['c-font-label']}
+                color={wyCookie ? '#E54D42' : theme['c-font-label']}
               />
             </FrostedGlass>
           </TouchableOpacity>

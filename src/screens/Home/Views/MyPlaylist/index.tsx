@@ -178,13 +178,13 @@ export default memo(() => {
           ListHeaderComponent={
             <View style={[styles.card, { backgroundColor: surface }]}>
               <TouchableOpacity
-                style={[styles.rose, { backgroundColor: theme.isMonochrome ? theme['c-primary-background'] : theme.isDark ? '#FF668521' : '#FF668516' }]}
+                style={[styles.rose, { backgroundColor: theme.isDark ? '#FF668521' : '#FF668516' }]}
                 onPress={() => setNavActiveId('nav_liked_songs')}
                 accessibilityRole="button"
               >
                 <View style={styles.open}>
-                  <View style={[styles.heart, theme.isMonochrome && { backgroundColor: theme['c-primary'] }]}>
-                    <SvgIcon name="heart-filled" size={28} color={theme.isMonochrome ? theme['c-on-primary'] : '#fff'} />
+                  <View style={styles.heart}>
+                    <SvgIcon name="heart-filled" size={28} color="#fff" />
                   </View>
                   <View style={styles.title}>
                     <Text size={17} style={styles.bold} numberOfLines={1} adjustsFontSizeToFit>

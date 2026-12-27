@@ -30,7 +30,7 @@ export function ChoiceCards<T extends string>({ value, options, onChange, previe
               backgroundColor: theme[selected ? 'c-primary-background' : 'c-button-background'],
             }]}
           >
-            <View style={styles.preview}>{preview(option.value, theme.isMonochrome)}</View>
+            <View style={styles.preview}>{preview(option.value, false)}</View>
             <View style={styles.caption}>
               {selected && <SvgIcon name="check" rawSize={16} color={theme['c-primary']} />}
               <Text size={13} color={color} style={styles.label}>{option.label}</Text>

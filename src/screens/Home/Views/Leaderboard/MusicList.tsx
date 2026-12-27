@@ -131,8 +131,8 @@ export default forwardRef<MusicListType, {}>((props, ref) => {
             >
               <View style={styles.art}>
                 <Image url={song.meta.picUrl} style={styles.image} />
-                <View style={[styles.medal, { backgroundColor: theme.isMonochrome ? theme['c-primary'] : ['#B15512', '#56657B', '#985640'][index] }]}>
-                  <Text color={theme.isMonochrome ? theme['c-on-primary'] : '#FFF'} size={13} style={styles.bold}>0{index + 1}</Text>
+                <View style={[styles.medal, { backgroundColor: ['#B15512', '#56657B', '#985640'][index] }]}>
+                  <Text color="#FFF" size={13} style={styles.bold}>0{index + 1}</Text>
                 </View>
               </View>
               <Text size={13} numberOfLines={1} style={styles.bold}>{song.name}</Text>

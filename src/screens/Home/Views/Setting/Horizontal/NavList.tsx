@@ -25,7 +25,7 @@ export default function NavList({ selected, onSelect, compact }: Props) {
           <View style={[styles.card, { borderColor, backgroundColor }]}>
             {ids.map((id, index) => {
               const [, icon, light, dark] = pages[id]
-              const color = theme.isMonochrome ? accent : theme.isDark ? dark : light
+              const color = theme.isDark ? dark : light
               const active = selected === id
               const title = t(`setting_${id}`)
               return (
@@ -37,7 +37,7 @@ export default function NavList({ selected, onSelect, compact }: Props) {
                   onPress={() => onSelect(id)}
                   style={[styles.row, compact && styles.compact, active && { backgroundColor: theme['c-primary-background-hover'] }]}
                 >
-                  <View style={[styles.icon, { backgroundColor: theme.isMonochrome ? theme['c-primary-background'] : color + '1C' }]}>
+                  <View style={[styles.icon, { backgroundColor: color + '1C' }]}>
                     <SvgIcon name={icon} color={color} rawSize={21} />
                   </View>
                   <View style={[styles.body, { borderColor }, index > 0 && styles.divider]}>

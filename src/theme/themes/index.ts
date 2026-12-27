@@ -92,10 +92,10 @@ export function buildAccentTheme(hex: string, isDark: boolean): LX.ActiveTheme {
     'c-button-background-active': alpha(control, 0.13),
     'c-list-header-border-bottom': alpha(control, 0.16),
     'c-border-background': alpha(text, isDark ? 0.11 : 0.085),
-    'c-liked': isMonochrome ? primary : isDark ? '#f87171' : '#ef4444',
+    'c-liked': isDark ? '#f87171' : '#ef4444',
     'c-badge-primary': rgb(control),
-    'c-badge-secondary': isMonochrome ? primary : isDark ? '#4fd1c5' : '#38b2ac',
-    'c-badge-tertiary': isMonochrome ? primary : isDark ? '#f6ad55' : '#e6a23c',
+    'c-badge-secondary': isDark ? '#4fd1c5' : '#38b2ac',
+    'c-badge-tertiary': isDark ? '#f6ad55' : '#e6a23c',
     'bg-image-position': 'center',
     'bg-image-size': 'cover',
   }
