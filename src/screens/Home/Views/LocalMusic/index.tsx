@@ -361,7 +361,7 @@ export default memo(() => {
     <View {...toolbarProps}>
       {toolbarBackdrop}
       {bar}
-      <View style={[styles.modeBar, { backgroundColor: surface }]}>
+      <View style={styles.modeBar}>
         {viewModes.map(mode => {
           const selected = viewMode === mode.id
           return (

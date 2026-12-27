@@ -2,7 +2,6 @@ import { useMemo } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { useTheme } from '@/store/theme/hook'
 import ImageBackground from '@/components/common/ImageBackground'
-import { useWindowSize } from '@/utils/hooks'
 import { defaultHeaders } from './common/Image'
 import SizeView from './SizeView'
 import { useBgPic } from '@/store/common/hook'
@@ -40,7 +39,6 @@ function getMaskStyle(color: string, opacity: number) {
 
 export default ({ children }: Props) => {
   const theme = useTheme()
-  const windowSize = useWindowSize()
   const rawPic = useBgPic()
   const pic = rawPic
     ? rawPic.startsWith('/')
@@ -64,8 +62,8 @@ export default ({ children }: Props) => {
           style={[
             StyleSheet.absoluteFill,
             {
-              width: windowSize.width,
-              height: windowSize.height,
+              width: '100%',
+              height: '100%',
               backgroundColor: theme['c-content-background'],
             },
           ]}
@@ -94,7 +92,7 @@ export default ({ children }: Props) => {
         </View>
       </View>
     )
-  }, [children, pic, theme, windowSize.height, windowSize.width, blur, picOpacity])
+  }, [children, pic, theme, blur, picOpacity])
 
   return (
     <>

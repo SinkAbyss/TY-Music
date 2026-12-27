@@ -1,6 +1,6 @@
 import { memo, useState } from 'react'
 import { Animated, TouchableOpacity, View } from 'react-native'
-import { useCardSurface, useTheme } from '@/store/theme/hook'
+import { useTheme } from '@/store/theme/hook'
 import Text from '@/components/common/Text'
 import { createStyle } from '@/utils/tools'
 
@@ -21,12 +21,10 @@ export default memo(function SubTabBar<T extends string>({
   onChange: (id: T) => void
 }) {
   const theme = useTheme()
-
-  const surface = useCardSurface()
   const [width, setWidth] = useState(0)
   const tabWidth = width / items.length
   return (
-    <View style={[styles.wrap, { backgroundColor: surface }]}
+    <View style={styles.wrap}
       onLayout={event => setWidth(event.nativeEvent.layout.width)}>
       {items.map(item => {
         const active = item.id === activeId

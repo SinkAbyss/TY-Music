@@ -7,7 +7,7 @@ import { View } from 'react-native'
 import { createStyle } from '@/utils/tools'
 // import { BorderWidths } from '@/theme'
 import SourceSelector, { type SourceSelectorType } from './SourceSelector'
-import { useCardSurface, useTheme } from '@/store/theme/hook'
+import { useTheme } from '@/store/theme/hook'
 // import { BorderWidths } from '@/theme'
 import ActiveListName, { type ActiveListNameType } from './ActiveListName'
 
@@ -24,7 +24,6 @@ export default forwardRef<HeaderBarType, HeaderBarProps>(({ onShowBound, onSourc
   const activeListNameRef = useRef<ActiveListNameType>(null)
   const sourceSelectorRef = useRef<SourceSelectorType>(null)
   const theme = useTheme()
-  const surface = useCardSurface()
 
   useImperativeHandle(
     ref,
@@ -38,7 +37,7 @@ export default forwardRef<HeaderBarType, HeaderBarProps>(({ onShowBound, onSourc
   )
 
   return (
-    <View style={[styles.currentList, { backgroundColor: surface }]}>
+    <View style={styles.currentList}>
       <ActiveListName ref={activeListNameRef} onShowBound={onShowBound} />
       <SourceSelector
         ref={sourceSelectorRef}

@@ -9,7 +9,7 @@ import { createStyle } from '@/utils/tools'
 // import { BorderWidths } from '@/theme'
 import SourceSelector, { type SourceSelectorType, type SourceSelectorProps } from './SourceSelector'
 import {ListInfoItem, type Source} from '@/store/songlist/state'
-import { useCardSurface, useTheme } from '@/store/theme/hook'
+import { useTheme } from '@/store/theme/hook'
 import Tag, { type TagType, type TagProps } from './Tag'
 import OpenList, { type OpenListType } from './OpenList'
 // import { BorderWidths } from '@/theme'
@@ -32,7 +32,6 @@ export default forwardRef<HeaderBarType, HeaderBarProps>(
     const openListRef = useRef<OpenListType>(null)
     const sourceSelectorRef = useRef<SourceSelectorType>(null)
     const theme = useTheme()
-    const surface = useCardSurface()
 
     useImperativeHandle(
       ref,
@@ -48,7 +47,7 @@ export default forwardRef<HeaderBarType, HeaderBarProps>(
     )
 
     return (
-      <View style={[styles.searchBar, { backgroundColor: surface }]}>
+      <View style={styles.searchBar}>
         <SortTab ref={sortTabRef} onSortChange={onSortChange} />
         <Tag ref={tagRef} onTagChange={onTagChange} />
         <OpenList ref={openListRef} onOpenDetail={onOpenDetail} />

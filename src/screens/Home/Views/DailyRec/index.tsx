@@ -5,7 +5,7 @@ import { TouchableOpacity, View, StyleSheet } from 'react-native'
 import Text from '@/components/common/Text'
 import { createStyle } from '@/utils/tools'
 import { SvgIcon } from '@/components/common/SvgIcon'
-import { useCardSurface, useTheme } from '@/store/theme/hook'
+import { useTheme } from '@/store/theme/hook'
 import RecPlaylists from './RecPlaylists'
 import RecSongs from './RecSongs'
 import StylizedModal, { type StylizedSelection, loadStylizedSelection } from './StylizedModal'
@@ -27,10 +27,9 @@ const Tabs = ({
   onOpenModal: () => void
 }) => {
   const theme = useTheme()
-  const surface = useCardSurface()
   const t = useI18n()
   return (
-    <View style={[styles.tabsContainer, { backgroundColor: surface }]}>
+    <View style={styles.tabsContainer}>
       {(['songs', 'playlists'] as const).map(id => (
         <TouchableOpacity
           key={id}
