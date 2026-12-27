@@ -1,7 +1,7 @@
 {
   "name": "ty-music",
-  "version": "1.1.0",
-  "versionCode": 74,
+  "version": "1.2.0",
+  "versionCode": 75,
   "private": true,
   "scripts": {
     "dev": "react-native run-android --active-arch-only",
